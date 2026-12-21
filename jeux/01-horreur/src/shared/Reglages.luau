@@ -112,4 +112,10 @@ return table.freeze({
 		"Tu n'aurais pas dû faire de bruit.",
 	}),
 	MESSAGE_GAME_OVER = "Le manoir t'a gardé.",
+	MESSAGE_DEBUT_PARTIE = "Trouve le balai. Et surtout, ne fais pas de bruit.",
+
+	-- Menu Réglages (client/Interface/ColonneGauche) : volumes en % du volume prévu ci-dessus
+	REGLAGES_PAS_VOLUME = 10,            -- un clic sur − ou + (en %)
+	REGLAGES_TOUCHE_CLAVIER = Enum.KeyCode.P,
+	REGLAGES_TOUCHE_MANETTE = Enum.KeyCode.ButtonY,
 })

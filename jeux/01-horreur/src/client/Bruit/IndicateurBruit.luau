@@ -170,6 +170,16 @@ function IndicateurBruit.nouveau(R: any, parent: Instance): Indicateur
 
 	ecran.Parent = parent
 
+	-- caché au lobby et pendant l'intro, comme le HUD (pas de joueur en aperçu Edit)
+	local joueurLocal = game:GetService("Players").LocalPlayer
+	if joueurLocal then
+		local function majVisibilite()
+			ecran.Enabled = joueurLocal:GetAttribute("EnJeu") == true
+		end
+		table.insert(connexions, joueurLocal:GetAttributeChangedSignal("EnJeu"):Connect(majVisibilite))
+		majVisibilite()
+	end
+
 	-- Lueur du stade maximum : une respiration lente (sinus), branchée seulement quand il le faut
 	local pulsation: RBXScriptConnection? = nil
 	local temps = 0

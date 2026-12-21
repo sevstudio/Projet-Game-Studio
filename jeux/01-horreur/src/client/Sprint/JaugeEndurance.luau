@@ -98,6 +98,13 @@ function JaugeEndurance.nouveau(reglages: any): Jauge
 	local joueur = Players.LocalPlayer
 	ecran.Parent = joueur:WaitForChild("PlayerGui")
 
+	-- caché au lobby et pendant l'intro, comme le HUD
+	local function majVisibilite()
+		ecran.Enabled = joueur:GetAttribute("EnJeu") == true
+	end
+	joueur:GetAttributeChangedSignal("EnJeu"):Connect(majVisibilite)
+	majVisibilite()
+
 	local affichee = 1          -- valeur lissée
 	local transparence = TRANSPARENCE_CACHEE
 	local inactif = 0           -- secondes pleine et sans courir

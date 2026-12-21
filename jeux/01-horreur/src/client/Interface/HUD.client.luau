@@ -21,6 +21,7 @@ local TweenService = game:GetService("TweenService")
 
 local Reglages = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Reglages"))
 local E = require(script.Parent:WaitForChild("ElementsInterface"))
+local Notification = require(script.Parent.Parent:WaitForChild("Outils"):WaitForChild("Notification") :: ModuleScript) :: any
 
 local joueur = Players.LocalPlayer
 
@@ -79,9 +80,16 @@ sursaut.Parent = compteur
 
 ecran.Parent = joueur:WaitForChild("PlayerGui")
 
--- caché dans la cour et pendant l'intro
+-- caché dans la cour et pendant l'intro ; à l'entrée en partie, un rappel de l'objectif
+-- (drapeau à part : l'intro rallume elle-même l'écran juste avant que EnJeu passe à vrai)
+local etaitEnJeu = false
 local function majVisibilite()
-	ecran.Enabled = joueur:GetAttribute("EnJeu") == true
+	local enJeu = joueur:GetAttribute("EnJeu") == true
+	if enJeu and not etaitEnJeu then
+		Notification.afficher(Reglages.MESSAGE_DEBUT_PARTIE, 4)
+	end
+	etaitEnJeu = enJeu
+	ecran.Enabled = enJeu
 end
 joueur:GetAttributeChangedSignal("EnJeu"):Connect(majVisibilite)
 majVisibilite()
