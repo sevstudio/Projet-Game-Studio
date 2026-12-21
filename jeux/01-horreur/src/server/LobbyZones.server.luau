@@ -214,6 +214,15 @@ evenement("ChoisirJoueurs").OnServerEvent:Connect(function(joueur: Player, n: un
 	end
 end)
 
+-- « Jouer maintenant » : seul le créateur du groupe peut avancer le départ, et seulement s'il est
+-- déjà dans un cercle avec un décompte en cours (le départ a lieu au prochain tour de boucle)
+evenement("LancerGroupe").OnServerEvent:Connect(function(joueur: Player)
+	local zone = zoneMenee(joueur)
+	if zone and zone.depart then
+		zone.depart = math.min(zone.depart, workspace:GetServerTimeNow())
+	end
+end)
+
 -- Au moment où le mur est là : les membres un peu trop au bord sont rentrés, les autres sont mis dehors
 local function degager(zone: Zone)
 	local rayon = zone.anneau.Size.Y / 2

@@ -42,7 +42,9 @@ end
 local function creerEtiquette(): (BillboardGui, TextLabel)
 	local billboard = Instance.new("BillboardGui")
 	billboard.Name = "EtiquetteOutil"
-	billboard.AlwaysOnTop = false
+	-- au premier plan : un objet posé contre un mur cachait son étiquette dans le mur. Sans
+	-- risque : l'objet n'est ciblé que s'il est déjà visible depuis la caméra et la tête.
+	billboard.AlwaysOnTop = true
 	billboard.MaxDistance = DISTANCE_MAX_ETIQUETTE
 	billboard.Size = TAILLE_ETIQUETTE
 	billboard.StudsOffsetWorldSpace = DECALAGE_ETIQUETTE

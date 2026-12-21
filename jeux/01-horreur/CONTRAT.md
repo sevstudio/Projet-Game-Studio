@@ -20,7 +20,7 @@
 
 - `ServerStorage.TempsVictoire` (BindableEvent, serveur : userId, mode, secondes) : Vies -> Classement.server, qui tient les OrderedDataStore `Temps_<mode>` (suffixe `_Studio` en Studio) et remplit `Workspace.Lobby.Tableaux`.
 
-**RemoteEvent client -> serveur** : `ReplicatedStorage.CommencerPartie` (aucun argument), envoyé par le lobby, sans effet après la première fois. `ReplicatedStorage.ChoisirMode` (nom du mode) et `ChoisirJoueurs` (1 à 4), acceptés seulement du premier joueur d'un cercle (le mode : manoir vide).
+**RemoteEvent client -> serveur** : `ReplicatedStorage.CommencerPartie` (aucun argument), envoyé par le lobby, sans effet après la première fois. `ReplicatedStorage.ChoisirMode` (nom du mode) et `ChoisirJoueurs` (1 à 4), acceptés seulement du premier joueur d'un cercle (le mode : manoir vide). `ReplicatedStorage.LancerGroupe` (aucun argument) : le premier joueur d'un cercle avance le départ à maintenant, seulement si un décompte est en cours.
 
 **RemoteEvents serveur -> client** : `ReplicatedStorage.Evenements`, créés par `server/Evenements.luau`. Aucun n'est écouté côté serveur.
 | Nom | Envoyé à | Arguments | Quand |

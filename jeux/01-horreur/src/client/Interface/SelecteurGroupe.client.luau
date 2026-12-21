@@ -1,7 +1,8 @@
 --!strict
 --[[
 	Rôle    : panneau affiché au premier joueur d'un cercle de la cour : combien de joueurs (1 à 4)
-	          et quel mode (Facile, Normal, Difficile). Parchemin et boutons de la DA du manoir.
+	          et quel mode (Facile, Normal, Difficile), et « Jouer maintenant » pour partir sans attendre
+	          la fin du décompte (LancerGroupe, revérifié par le serveur). Parchemin et boutons de la DA.
 	          Le serveur (LobbyZones) pose les attributs « ChoixJoueurs » et « ChoixMode » ;
 	          un clic envoie ChoisirJoueurs ou ChoisirMode, revérifiés côté serveur,
 	          et le bouton allumé ne suit que sa réponse.
@@ -19,7 +20,7 @@ local Reglages = require(Partage:WaitForChild("Reglages"))
 local Modes = require(Partage:WaitForChild("Modes"))
 local E = require(script.Parent:WaitForChild("ElementsInterface"))
 
-local LARGEUR, HAUTEUR = 520, 272 -- pixels de dessin, réduits d'un bloc sur petit écran
+local LARGEUR, HAUTEUR = 520, 336 -- pixels de dessin, réduits d'un bloc sur petit écran
 
 local joueur = Players.LocalPlayer
 
@@ -97,6 +98,7 @@ end
 
 local choisirJoueurs = ReplicatedStorage:WaitForChild("ChoisirJoueurs") :: RemoteEvent
 local choisirMode = ReplicatedStorage:WaitForChild("ChoisirMode") :: RemoteEvent
+local lancerGroupe = ReplicatedStorage:WaitForChild("LancerGroupe") :: RemoteEvent
 
 local nombres: { number } = {}
 for n = 1, Reglages.LOBBY_MAX_JOUEURS do
@@ -111,6 +113,13 @@ titre("TitreMode", "Quel mode ?", 128)
 local boutonsMode = rangee("Modes", 162, Modes.ORDRE :: any, function(nom)
 	choisirMode:FireServer(nom)
 end)
+local jouer = rangee("Lancer", 236, { "Jouer maintenant" }, function()
+	lancerGroupe:FireServer()
+end)["Jouer maintenant"]
+jouer.Image = E.IMAGES.boutonActif -- le bouton principal se distingue des choix
+local libelleJouer = jouer:FindFirstChild("Libelle") :: TextLabel
+libelleJouer.Text = "Jouer maintenant"
+libelleJouer.TextColor3 = Color3.fromRGB(255, 222, 140)
 
 -- Le choix actif se voit à la coche et à l'or, pas seulement à la couleur
 local function marquer(boutons: { [any]: ImageButton }, choix: any)
