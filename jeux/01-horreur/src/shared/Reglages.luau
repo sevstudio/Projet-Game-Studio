@@ -113,17 +113,18 @@ return table.freeze({
 		"Tu n'aurais pas dû faire de bruit.",
 	}),
 	MESSAGE_GAME_OVER = "Le manoir t'a gardé.",
+	-- fin de partie vue par le joueur devenu le monstre
+	MESSAGE_MONSTRE_GAGNE = "Il ne reste plus personne.",
+	MESSAGE_MONSTRE_PERD = "Ils se sont échappés.",
 	MESSAGE_DEBUT_PARTIE = "Trouve le balai. Et surtout, ne fais pas de bruit.",
 
-	-- Devenir le monstre (server/MonstreJoueur, server/Monstre/Pilotage). À équilibrer en jouant à plusieurs.
+	-- Devenir le monstre, jusqu'à la fin de la partie (server/MonstreJoueur, server/Monstre/Pilotage). À équilibrer en jouant à plusieurs.
 	PRODUIT_MONSTRE = 0,             -- À REMPLIR par Romain : ID du developer product (Creator Hub) ; 0 = « bientôt »
 	MONSTRE_JOUEURS_MIN = 2,         -- joueurs dans le manoir pour pouvoir le devenir
-	MONSTRE_DUREE = 60,              -- secondes de pilotage par achat
-	MONSTRE_REPOS = 90,              -- secondes de répit pour le groupe entre deux pilotes
 	MONSTRE_VITESSE_MARCHE = 14,     -- moins que la marche des joueurs (16)...
 	MONSTRE_VITESSE_COURSE = 26,     -- ... et que leur sprint (32), mais il court plus longtemps
 	MONSTRE_ENDURANCE = table.freeze({ -- même règle que les joueurs (Sprint/Endurance ; eux : 7 s)
-		DUREE_JAUGE = 10,
+		DUREE_JAUGE = 12, -- 10 au départ, + 2 s demandées par Romain le 23/12
 		DELAI_RECHARGE = 1.5,
 		DUREE_RECHARGE = 14,
 		SEUIL_REPRISE = 0.3,

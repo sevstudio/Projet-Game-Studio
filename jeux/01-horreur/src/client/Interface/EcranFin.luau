@@ -5,7 +5,7 @@
 	          Il ne décide rien : la séquence screamer (Client/Screamer, agent B3) l'affiche à la
 	          réception de PartieTerminee et le masque au Respawn suivant (le serveur renvoie alors au lobby).
 	          Utilisation :
-	            EcranFin.afficher()
+	            EcranFin.afficher()          -- ou afficher(message) : fin du joueur devenu le monstre, sans bougies
 	            EcranFin.masquer(Reglages.DUREE_FONDU_SORTIE)
 	Origine : ÉCRIT PAR CLAUDE
 	Auteur  : Romain Lesur
@@ -79,11 +79,14 @@ local function creer(): E.PleinEcran
 end
 
 -- Noir immédiat avec le message de fin
-function EcranFin.afficher()
+function EcranFin.afficher(message: string?)
 	if not plein or not plein.ecran.Parent then
 		plein = creer()
 	end
-	;(plein :: E.PleinEcran).montrer()
+	local p = plein :: E.PleinEcran
+	;(p.groupe:FindFirstChild("Titre") :: TextLabel).Text = message or Reglages.MESSAGE_GAME_OVER
+	;(p.groupe:FindFirstChild("Vies") :: Frame).Visible = message == nil
+	p.montrer()
 end
 
 -- Fondu vers le jeu (dureeFondu en secondes, 0 = disparition immédiate)

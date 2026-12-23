@@ -3,7 +3,7 @@
 	Rôle    : « Devenir le monstre » : achat (developer product) et départ du pilotage (Monstre/Pilotage).
 	          Un achat donne un TOUR, sauvegardé avec le numéro du reçu dans la même écriture (DataStore
 	          « ToursMonstre ») : un reçu livré deux fois ne donne qu'un tour, et un tour acheté au mauvais moment est
-	          gardé. Le tour est retiré au départ. Attribut du Player « ToursMonstre » : tours en réserve (affichage).
+	          gardé. Le tour est retiré au départ et vaut jusqu'à la fin de la partie. Attribut du Player « ToursMonstre » : tours en réserve (affichage).
 	          Le client n'envoie que « je veux » (DevenirMonstre) et une direction (PiloterMonstre) ; la course arrive
 	          par la même demande que le sprint normal (RemoteSprint).
 	          Test dans Studio sans payer ni être deux : même attribut que les outils (Outils/PaiementStudio).
@@ -127,7 +127,6 @@ local function chargerTours(joueur: Player)
 end
 
 -- ============ Départ ============
-local prochainDepart = -math.huge -- le monstre se repose entre deux pilotes
 local enCours: { [Player]: boolean } = {}
 local departs: { [Player]: string } = {} -- numéro du départ en attente : réessayer ne retire pas un second tour
 local demandesEnCours = 0 -- le serveur attend qu'elles finissent avant de fermer
@@ -157,10 +156,6 @@ local function refus(joueur: Player): string?
 	elseif monstre:GetAttribute("CibleId") == joueur.UserId then
 		return "Pas pendant qu'il te poursuit." -- ce n'est pas une sortie de secours payante
 	end
-	local attente = prochainDepart - os.clock()
-	if attente > 0 then
-		return ("Le monstre se repose encore %d s."):format(math.ceil(attente))
-	end
 	local enJeu = 0
 	for _, autre in Players:GetPlayers() do
 		if autre:GetAttribute("EnJeu") == true then
@@ -177,9 +172,8 @@ local function partir(joueur: Player): boolean
 	if not Pilotage.prendre(joueur, racineMonstre) then
 		return false
 	end
-	prochainDepart = os.clock() + Reglages.MONSTRE_DUREE + Reglages.MONSTRE_REPOS
 	for _, autre in Players:GetPlayers() do
-		annoncer(autre, if autre == joueur then "Tu es le monstre. Attrape-les !"
+		annoncer(autre, if autre == joueur then "Tu es le monstre jusqu'à la fin. Attrape-les tous !"
 			else joueur.DisplayName .. " est devenu le monstre !")
 	end
 	return true

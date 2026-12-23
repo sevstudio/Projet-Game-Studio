@@ -1,6 +1,7 @@
 --!strict
 --[[
-	Rôle    : affiche un court message en bas de l'écran (« Tu as ramassé le balai. »).
+	Rôle    : affiche un court message en bas de l'écran (« Tu as ramassé le balai. »), juste au-dessus de la
+	          jauge de course (même repère en pixels : ils ne se recouvrent à aucune taille d'écran).
 	          Une seule ScreenGui, créée au premier appel. Un nouveau message remplace
 	          l'ancien. Un compteur de génération empêche un ancien délai d'effacer un
 	          message plus récent.
@@ -10,10 +11,15 @@
 ]]
 
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+
+local ReglagesSprint = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Sprint"):WaitForChild("ReglagesSprint"))
 
 local DUREE_DEFAUT = 2.5
 local DUREE_FONDU = 0.25
+local BAS = ReglagesSprint.JAUGE_DECALAGE_BAS + 18 + 10 -- hauteur de la jauge (JaugeEndurance) + un peu d'air
+local MARGE_TEXTE = 12 -- entre le bord du parchemin et le texte
 local INFO_FONDU = TweenInfo.new(DUREE_FONDU, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 
 local Notification = {}
@@ -27,14 +33,14 @@ local function creerInterface(): (ScreenGui, TextLabel)
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "NotificationOutils"
 	gui.ResetOnSpawn = false
-	gui.IgnoreGuiInset = false
+	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- comme la jauge
 	gui.DisplayOrder = 10
 
 	-- petit parchemin (9-slice) derrière le texte ; son opacité suit celle du texte
 	local texte = Instance.new("TextLabel")
 	texte.Name = "Message"
 	texte.AnchorPoint = Vector2.new(0.5, 1)
-	texte.Position = UDim2.new(0.5, 0, 0.85, 0)
+	texte.Position = UDim2.new(0.5, 0, 1, -BAS - MARGE_TEXTE)
 	texte.Size = UDim2.fromScale(0.4, 0.07)
 	texte.BackgroundTransparency = 1
 	texte.TextTransparency = 1
@@ -52,9 +58,7 @@ local function creerInterface(): (ScreenGui, TextLabel)
 
 	local fond = Instance.new("ImageLabel")
 	fond.Name = "Fond"
-	fond.AnchorPoint = Vector2.new(0.5, 0.5)
-	fond.Position = UDim2.fromScale(0.5, 0.5)
-	fond.Size = UDim2.new(1, 56, 1, 24)
+	fond.AnchorPoint = Vector2.new(0.5, 1)
 	fond.BackgroundTransparency = 1
 	fond.Image = "rbxassetid://75709046270365"
 	fond.ImageTransparency = 1
@@ -62,8 +66,8 @@ local function creerInterface(): (ScreenGui, TextLabel)
 	fond.SliceCenter = Rect.new(70, 40, 312, 81)
 	fond.SliceScale = 0.55
 	-- frère du texte (et non enfant : un enfant serait dessiné par-dessus lui)
-	fond.Position = texte.Position - UDim2.fromScale(0, 0.035)
-	fond.Size = UDim2.new(0.4, 56, 0.07, 24)
+	fond.Position = UDim2.new(0.5, 0, 1, -BAS)
+	fond.Size = UDim2.new(0.4, 56, 0.07, 2 * MARGE_TEXTE)
 	local bornes = Instance.new("UISizeConstraint")
 	bornes.MinSize = Vector2.new(256, 56)
 	bornes.MaxSize = Vector2.new(616, 80)

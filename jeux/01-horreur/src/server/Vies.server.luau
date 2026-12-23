@@ -12,6 +12,8 @@
 	          Victoire : écran de félicitations, puis retour au lobby au clic (ChoixFin « Lobby ») ou après
 	          DELAI_RETOUR_LOBBY. Retour au lobby : téléportation vers un serveur public (le lobby) depuis le
 	          serveur de partie réservé ; dans Studio (pas de téléportation), nouveau personnage au Lobby.SpawnLobby.
+	          Joueur devenu le monstre (Monstre/Pilotage) : sa fin est à l'envers. Les autres sortent, ou il n'en reste
+	          aucun : écran de fin avec son message (PartieTerminee), puis lobby ; ni félicitations ni classement.
 	          Chaque prise a un numéro par joueur : un task.delay d'une prise abandonnée (joueur parti,
 	          personnage recréé) ne fait plus rien.
 	          L'ancien ServerStorage.PartieEchoueeEvent est retiré : personne ne l'écoutait (cherché dans src/
@@ -31,6 +33,7 @@ local TweenService = game:GetService("TweenService")
 local Reglages = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Reglages"))
 local Modes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Modes"))
 local Evenements = require(script.Parent:WaitForChild("Evenements"))
+local Pilotage = require(script.Parent:WaitForChild("Monstre"):WaitForChild("Pilotage"))
 
 -- Absent de Reglages : marge au-dessus du spawn pour ne pas apparaître dans le sol (studs)
 local MARGE_SPAWN = 0.5
@@ -197,6 +200,38 @@ TeleportService.TeleportInitFailed:Connect(function(joueur: Player, _resultat, m
 	end
 end)
 
+-- Fin de partie du joueur qui est le monstre
+local function finMonstre(joueur: Player, message: string)
+	joueur:SetAttribute("Invulnerable", true)
+	local numero = nouveauNumero(joueur)
+	Evenements.PartieTerminee:FireClient(joueur, message)
+	task.delay(Reglages.DUREE_GAME_OVER, function()
+		if estActuel(joueur, numero) then
+			retourAuLobby(joueur)
+		end
+	end)
+end
+
+-- Plus personne à chasser (attrapés ou partis) : la partie du monstre est finie.
+-- Il faut avoir vu une proie depuis son départ : seul, avec /monstre, on doit pouvoir se promener.
+task.spawn(function()
+	local avaitProie = false
+	while true do
+		task.wait(1)
+		local pilote = Pilotage.pilote()
+		local reste = false
+		for _, autre in Players:GetPlayers() do
+			if autre ~= pilote and autre:GetAttribute("EnJeu") == true and autre:GetAttribute("Vies") ~= 0 then
+				reste = true
+			end
+		end
+		if pilote and avaitProie and not reste and not workspace:GetAttribute("PorteOuverte") then
+			finMonstre(pilote, Reglages.MESSAGE_MONSTRE_GAGNE)
+		end
+		avaitProie = pilote ~= nil and reste
+	end
+end)
+
 local function surContact(joueur: unknown)
 	-- BindableEvent serveur : seul MonstreIA l'émet, mais on vérifie quand même ce qu'on reçoit
 	if typeof(joueur) ~= "Instance" or not (joueur :: Instance):IsA("Player") then
@@ -320,13 +355,15 @@ local function gagner(joueur: Player, personnage: Model, racine: BasePart): numb
 end
 
 -- Au classement, un groupe est représenté par le créateur de son cercle (attribut ChefGroupe, LobbyZones)
-local function gagnerEnEquipe()
+local function gagnerEnEquipe(pilote: Player?)
 	local temps: { [number]: number } = {}
 	for _, joueur in Players:GetPlayers() do
 		local personnage = joueur.Character
 		local humanoid = personnage and personnage:FindFirstChildOfClass("Humanoid")
 		local racine = personnage and personnage:FindFirstChild("HumanoidRootPart")
-		if joueur:GetAttribute("EnJeu") == true and personnage and humanoid and humanoid.Health > 0
+		if joueur == pilote then
+			finMonstre(joueur, Reglages.MESSAGE_MONSTRE_PERD)
+		elseif joueur:GetAttribute("EnJeu") == true and personnage and humanoid and humanoid.Health > 0
 			and racine and racine:IsA("BasePart") then
 			local duree = gagner(joueur, personnage, racine)
 			local chef = joueur:GetAttribute("ChefGroupe")
@@ -413,6 +450,7 @@ local function surveillerPorte()
 		end
 		porteOuverte = true
 		invite.Enabled = false
+		local pilote = Pilotage.pilote() -- lu avant : la porte ouverte lui rend son corps
 		workspace:SetAttribute("PorteOuverte", true) -- le client joue la serrure (EffetCle)
 		if bloqueur and bloqueur:IsA("BasePart") then
 			bloqueur.CanCollide = false
@@ -420,7 +458,7 @@ local function surveillerPorte()
 		TweenService:Create(angle, TweenInfo.new(Reglages.DUREE_OUVERTURE_PORTE, Enum.EasingStyle.Sine, Enum.EasingDirection.Out),
 			{ Value = Reglages.ANGLE_PORTE }):Play()
 		task.wait(Reglages.DUREE_OUVERTURE_PORTE)
-		gagnerEnEquipe()
+		gagnerEnEquipe(pilote)
 	end)
 
 	-- Partie relancée (une tache redevient sale) : la porte se referme

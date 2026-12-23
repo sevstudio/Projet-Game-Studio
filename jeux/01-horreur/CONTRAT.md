@@ -29,9 +29,9 @@
 | JoueurAttrape | le joueur pris | viesRestantes | au contact, s'il n'est pas invulnérable |
 | CriLointain | tous les autres joueurs | clé du son (CRI_DETECTION ou CRI_ATTRAPAGE) | quand le monstre repère ou attrape quelqu'un d'autre |
 | Respawn | ce joueur | aucun | fin de l'écran noir : il a été téléporté et reprend la main |
-| PartieTerminee | ce joueur | aucun | après le screamer quand il n'a plus de vie |
+| PartieTerminee | ce joueur | aucun, ou message (texte) pour le joueur devenu le monstre | après le screamer quand il n'a plus de vie ; pour le monstre : les autres se sont échappés, ou il ne reste personne. Puis retour au lobby après DUREE_GAME_OVER |
 | CleApparue | chaque joueur `EnJeu` | position de la clé (Vector3, vérifiée côté client) | la clé vient d'apparaître : cinématique `client/EffetCle` |
-| Victoire | chaque joueur `EnJeu` (victoire d'équipe) | durée de la partie (s), nom du mode, vies restantes | toutes les taches propres et un joueur ouvre `PorteEntree` (invite « Ouvrir la porte ») avec l'outil `CleManoir` EN MAIN ; écran jusqu'à `ChoixFin` ou DELAI_CHOIX_FIN, puis relance (`Respawn`) |
+| Victoire | chaque joueur `EnJeu` sauf le monstre (victoire d'équipe) | durée de la partie (s), nom du mode, vies restantes | toutes les taches propres et un joueur ouvre `PorteEntree` (invite « Ouvrir la porte ») avec l'outil `CleManoir` EN MAIN ; écran jusqu'à `ChoixFin` ou DELAI_CHOIX_FIN, puis relance (`Respawn`) |
 | MonstreApparu | chaque joueur `EnJeu` | position de la tête (Vector3), regard (Vector3) | premier balai ramassé : le monstre apparaît dans sa chambre ; cinématique `client/CinematiqueMonstre` ; `CinematiqueFin` le fige DUREE_CINEMATIQUE_MONSTRE s |
 | PorteRefusee | le joueur qui a essayé | message (texte) | porte essayée sans la clé (« La porte est fermée à clé. ») ou clé pas en main (« Il te faut la clé en main. ») |
 | ChoixFin (client -> serveur) | — | « Rejouer » ou « Quitter » | accepté seulement d'un joueur sur l'écran de victoire ; Quitter = retour au lobby (TeleportAsync vers un serveur public), dans Studio = Rejouer |
@@ -40,7 +40,7 @@
 | PiloterMonstre (client -> serveur) | — | direction (Vector3), angle (radians) | 20 fois/s au plus, accepté seulement du pilote ; vitesse et murs restent au serveur |
 
 **Devenir le monstre (23/12/2026)** : `server/MonstreJoueur.server.luau` (achat, tours, départ), `server/Monstre/Pilotage.luau` (pilote en cours), état `joueur` de `MonstreIA` (IA en pause), `client/PiloteMonstre.client.luau` (caméra, commandes).
-- Attributs du joueur écrits par le serveur : `EstMonstre`, `MonstreReste` (secondes), `ToursMonstre` (tours achetés en réserve), `PossedeAspirateur` (outil donné). `ToursMonstre` absent = réserve pas encore lue, achat refusé. Pendant le pilotage le corps est ancré 250 studs plus bas et `Invulnerable` ; MonstreIA publie l'endurance du monstre dans `Endurance`, `Epuise`, `Court` (ServiceSprint se tait).
+- Attributs du joueur écrits par le serveur : `EstMonstre` (jusqu'à la fin de la partie), `ToursMonstre` (tours achetés en réserve), `PossedeAspirateur` (outil donné). `ToursMonstre` absent = réserve pas encore lue, achat refusé. Pendant le pilotage le corps est ancré 250 studs plus bas et `Invulnerable`, ses outils sont hors de l'inventaire (rendus par `Pilotage.rendre`) ; MonstreIA publie l'endurance du monstre dans `Endurance`, `Epuise`, `Court` (ServiceSprint se tait).
 - `workspace.MonstreRodin` publie `Etat` = patrouille, poursuite ou attaque comme d'habitude : le client n'a rien de spécial à gérer.
 - `MarketplaceService.ProcessReceipt` est posé une seule fois, dans `MonstreJoueur.server` : tout futur developer product s'ajoute là. DataStore `ToursMonstre` (suffixe `_Studio` en Studio). Chaque écriture (achat, départ, remboursement) porte un numéro unique : la refaire ne compte pas deux fois.
 - `MonstreRodin.CorpsPilote` : cylindre solide invisible, présent seulement pendant le pilotage (ni vue ni prise à travers les murs).

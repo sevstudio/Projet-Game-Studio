@@ -155,7 +155,8 @@ task.spawn(function()
 		local perso = joueur.Character
 		local humanoide = perso and perso:FindFirstChildOfClass("Humanoid")
 		local vivant = humanoide ~= nil and humanoide.Health > 0
-		if balai and vivant and joueur:GetAttribute("EnJeu") == true and not aLOutil(Reglages.OUTIL_DE_DEPART) then
+		if balai and vivant and joueur:GetAttribute("EnJeu") == true and joueur:GetAttribute("EstMonstre") ~= true
+			and not aLOutil(Reglages.OUTIL_DE_DEPART) then
 			montrer(balai)
 		else
 			cacher()

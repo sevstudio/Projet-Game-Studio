@@ -284,13 +284,15 @@ joueurAttrape.OnClientEvent:Connect(function(viesRecues: unknown)
 	end)
 end)
 
-partieTerminee.OnClientEvent:Connect(function()
-	if not enAttenteRetour then
+-- message : seulement pour le joueur devenu le monstre (sa partie finit sans screamer)
+partieTerminee.OnClientEvent:Connect(function(message: unknown)
+	local texte = if type(message) == "string" then message else nil
+	if not enAttenteRetour and not texte then
 		return -- arrivé après Respawn (ordre inattendu) : l'afficher le laisserait bloqué
 	end
 	couperScreamer()
 	EcranNoir.masquer(0)
-	EcranFin.afficher()
+	EcranFin.afficher(texte)
 end)
 
 respawn.OnClientEvent:Connect(surRespawn)

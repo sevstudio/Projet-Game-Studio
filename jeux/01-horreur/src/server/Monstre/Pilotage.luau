@@ -1,9 +1,10 @@
 --!strict
 --[[
 	Rôle    : un joueur dirige le monstre (achat « Devenir le monstre », server/MonstreJoueur). Le SERVEUR garde le
-	          monstre : le client n'envoie qu'une direction et un angle, revérifiés ici ; vitesse, endurance, durée et
+	          monstre : le client n'envoie qu'une direction et un angle, revérifiés ici ; vitesse, endurance et
 	          contacts sont décidés par MonstreIA (état « joueur »). Pas de triche possible sur la vitesse ou les murs.
-	          Le corps du joueur est ancré et rangé sous le manoir, puis rendu là où il était. Pendant ce temps il est
+	          Il le reste jusqu'à la fin de la partie (Vies.server). Le corps du joueur est ancré et rangé sous le
+	          manoir, ses outils sont retirés de son inventaire ; tout est rendu s'il redevient joueur. Pendant ce temps il est
 	          « Invulnerable » (le monstre ne peut pas l'attraper) et porte l'attribut « EstMonstre ».
 	          Un seul pilote à la fois. Module partagé par MonstreIA (qui lit) et MonstreJoueur (qui donne et reprend).
 	Origine : ÉCRIT PAR CLAUDE
@@ -24,7 +25,7 @@ local pilote: Player? = nil
 local personnage: Model? = nil
 local racine: BasePart? = nil
 local retour = CFrame.identity -- où remettre le corps du joueur
-local reste = 0                -- secondes de pilotage restantes
+local outils: { Tool } = {}    -- son balai, son aspirateur : hors de l'inventaire tant qu'il est le monstre
 local veutCourir: { [Player]: boolean } = setmetatable({}, { __mode = "k" }) :: any -- dernière demande de chacun
 local commande: Commande = { direction = Vector3.zero, lacet = 0, courir = false }
 
@@ -69,14 +70,22 @@ function Pilotage.prendre(joueur: Player, racineMonstre: BasePart): boolean
 	end
 	pilote, personnage, racine = joueur, perso, r
 	retour = perso:GetPivot()
-	reste = Reglages.MONSTRE_DUREE
 	commande = { direction = Vector3.zero, lacet = math.rad(racineMonstre.Orientation.Y), courir = veutCourir[joueur] == true }
 	joueur:SetAttribute("Invulnerable", true)
+	local humanoid, sac = perso:FindFirstChildOfClass("Humanoid"), joueur:FindFirstChildOfClass("Backpack")
+	if humanoid then
+		humanoid:UnequipTools() -- l'outil en main retourne dans le sac
+	end
+	for _, outil in if sac then sac:GetChildren() else {} do
+		if outil:IsA("Tool") then
+			outil.Parent = nil
+			table.insert(outils, outil)
+		end
+	end
 	r.AssemblyLinearVelocity = Vector3.zero
 	r.Anchored = true
 	perso:PivotTo(retour - Vector3.yAxis * PROFONDEUR_CACHE)
 	joueur.ReplicationFocus = racineMonstre -- le décor se charge autour du monstre, pas du corps rangé
-	joueur:SetAttribute("MonstreReste", math.ceil(reste))
 	joueur:SetAttribute("EstMonstre", true)
 	return true
 end
@@ -87,11 +96,20 @@ function Pilotage.rendre()
 		return
 	end
 	pilote, personnage, racine = nil, nil, nil
+	-- nouveau personnage : Roblox lui a déjà redonné ses outils (StarterGear), les anciens feraient double
+	local sac = joueur.Parent == Players and joueur.Character == perso and joueur:FindFirstChildOfClass("Backpack")
+	for _, outil in outils do
+		if sac then
+			outil.Parent = sac
+		else
+			outil:Destroy()
+		end
+	end
+	table.clear(outils)
 	if joueur.Parent ~= Players then
 		return
 	end
 	joueur:SetAttribute("EstMonstre", nil)
-	joueur:SetAttribute("MonstreReste", nil)
 	joueur.ReplicationFocus = nil
 	local rendu = retour -- un autre pilote peut commencer pendant le chargement
 	local meme = perso and r and r.Parent and joueur.Character == perso
@@ -132,19 +150,17 @@ function Pilotage.courir(joueur: Player, veut: unknown)
 	end
 end
 
--- Fait passer le temps (appelé par MonstreIA, donc pas pendant une cinématique). Faux = pilotage terminé.
-function Pilotage.avancer(dt: number): boolean
+-- Vrai tant que le pilotage peut continuer ; sinon rend le corps et renvoie faux (appelé par MonstreIA)
+function Pilotage.verifier(): boolean
 	local joueur = pilote
 	if not joueur then
 		return false
 	end
-	reste -= dt
-	if reste <= 0 or joueur.Parent ~= Players or joueur.Character ~= personnage or joueur:GetAttribute("EnJeu") ~= true
+	if joueur.Parent ~= Players or joueur.Character ~= personnage or joueur:GetAttribute("EnJeu") ~= true
 		or workspace:GetAttribute("PorteOuverte") == true then
 		Pilotage.rendre()
 		return false
 	end
-	joueur:SetAttribute("MonstreReste", math.ceil(reste))
 	return true
 end
 

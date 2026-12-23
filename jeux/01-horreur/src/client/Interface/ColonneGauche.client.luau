@@ -144,6 +144,9 @@ local function majTouches()
 	toucheReglages.Text = if quoi == "Manette" then "Y" else "P"
 	zoneTouches.Visible = touchesAffichees and not tactile
 	for i, t in TOUCHES[quoi] or {} do
+		if joueur:GetAttribute("EstMonstre") == true and t[2] ~= "Courir" then
+			continue -- le monstre ne prend rien et ne nettoie pas
+		end
 		local cadre = ligne(zoneTouches, "Frame", t[1], t[2])
 		cadre.LayoutOrder = i
 	end
@@ -300,4 +303,5 @@ local function majVisibilite()
 	end
 end
 joueur:GetAttributeChangedSignal("EnJeu"):Connect(majVisibilite)
+joueur:GetAttributeChangedSignal("EstMonstre"):Connect(majTouches)
 majVisibilite()

@@ -4,7 +4,8 @@
 	          (BOUTIQUE_PERIODE s chacune) :
 	          - l'aspirateur, avec un « x2 » qui surgit et bat par-dessus, et « Nettoie x2 ! » dessous (touche B,
 	            croix gauche) ; elle disparaît une fois l'aspirateur possédé ;
-	          - le monstre, « Devenir le monstre » dessous (touche T, croix droite) ; temps restant pendant qu'on l'est.
+	          - le monstre, « Devenir le monstre » dessous (touche T, croix droite).
+	          Cachée pour celui qui est devenu le monstre : il l'est jusqu'à la fin de la partie.
 	          Cliquables et touchables. Les images 3D sont des copies des vrais modèles (rien à importer). Prix lu
 	          chez Roblox. Ne décide rien : le serveur vérifie tout (ServiceRamassage, MonstreJoueur).
 	          Mouvement réduit : pas de flottement ni de rebond, les cartes s'échangent d'un coup.
@@ -188,10 +189,10 @@ local function touche(clavier: Enum.KeyCode, manette: string): string
 end
 
 local function placer()
-	-- tactile : à gauche de l'indicateur de bruit, qui remonte au-dessus des boutons Courir et saut
+	-- tactile : à gauche des vies et du bruit, et plus haut que les messages (Notification) sur un petit écran
 	local tactile = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 	for _, carte in { carteAspirateur, carteMonstre } do
-		carte.bouton.Position = if tactile then UDim2.new(1, -124, 0.45, 0) else UDim2.new(1, -36, 0.47, 0)
+		carte.bouton.Position = if tactile then UDim2.new(1, -140, 0.27, 0) else UDim2.new(1, -36, 0.47, 0)
 	end
 end
 
@@ -199,14 +200,9 @@ local function majTextes()
 	carteAspirateur.nom.Text = ("Nettoie x%d !"):format(aspirateur.vitesseNettoyage)
 	carteAspirateur.detail.Text = touche(Reglages.ACHAT_ASPIRATEUR_CLAVIER, "◄") .. prix.aspirateur
 	local tours = joueur:GetAttribute("ToursMonstre")
-	if joueur:GetAttribute("EstMonstre") == true then
-		carteMonstre.nom.Text = "Tu es le monstre"
-		carteMonstre.detail.Text = ("%d s"):format(joueur:GetAttribute("MonstreReste") or 0)
-	else
-		carteMonstre.nom.Text = "Devenir le monstre"
-		carteMonstre.detail.Text = touche(Reglages.ACHAT_MONSTRE_CLAVIER, "►")
-			.. (if type(tours) == "number" and tours > 0 then tours .. " en réserve" else prix.monstre)
-	end
+	carteMonstre.nom.Text = "Devenir le monstre"
+	carteMonstre.detail.Text = touche(Reglages.ACHAT_MONSTRE_CLAVIER, "►")
+		.. (if type(tours) == "number" and tours > 0 then tours .. " en réserve" else prix.monstre)
 end
 
 -- Prix réel, lu chez Roblox (jamais écrit à la main) ; ID à 0 = pas encore en vente
@@ -250,8 +246,7 @@ end
 
 -- L'aspirateur n'a sa carte que s'il est à vendre à ce joueur, et une fois son image arrivée (streaming)
 local function aspirateurProposable(): boolean
-	return carteAspirateur.icone.CurrentCamera ~= nil and joueur:GetAttribute("EstMonstre") ~= true
-		and joueur:GetAttribute("Possede" .. aspirateur.id) ~= true
+	return carteAspirateur.icone.CurrentCamera ~= nil and joueur:GetAttribute("Possede" .. aspirateur.id) ~= true
 end
 local function maj()
 	majTextes()
@@ -259,7 +254,7 @@ local function maj()
 		afficher(carteMonstre)
 	end
 end
-for _, nom in { "Possede" .. aspirateur.id, "EstMonstre", "MonstreReste", "ToursMonstre" } do
+for _, nom in { "Possede" .. aspirateur.id, "ToursMonstre" } do
 	joueur:GetAttributeChangedSignal(nom):Connect(maj)
 end
 UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(function()
@@ -278,22 +273,13 @@ end)
 task.spawn(function()
 	local monstre = workspace:WaitForChild("MonstreRodin") :: Model
 	local tete = monstre:WaitForChild("Tete") :: BasePart
-	-- son buste devant un médaillon bordeaux : noir sur le mur sombre, on ne le voyait pas
 	local icone = carteMonstre.icone
 	icone.Ambient = Color3.fromRGB(255, 240, 225)
 	icone.LightColor = Color3.new(1, 1, 1)
-	icone.BackgroundColor3 = Color3.fromRGB(120, 26, 30)
-	icone.BackgroundTransparency = 0.25
-	local rond = Instance.new("UICorner")
-	rond.CornerRadius = UDim.new(1, 0)
-	rond.Parent = icone
-	local filet = Instance.new("UIStroke")
-	filet.Color = E.OR_TERNI
-	filet.Transparency = 0.3
-	filet.Thickness = 1.5
-	filet.Parent = icone
 	remplirIcone(icone, monstre, tete.CFrame.LookVector * 3 + tete.CFrame.RightVector + Vector3.yAxis * 0.2,
 		tete.Position - Vector3.yAxis * 0.6, 3.9)
+	-- éclairé de face : il est noir, son visage doit ressortir sur les murs sombres
+	icone.LightDirection = (icone.CurrentCamera :: Camera).CFrame.LookVector - Vector3.yAxis * 0.4
 end)
 
 -- L'aspirateur du décor peut arriver plus tard (streaming)
@@ -332,9 +318,9 @@ local function lier(nom: string, demander: () -> (), clavier: Enum.KeyCode, mane
 end
 
 local function majVisibilite()
-	local enJeu = joueur:GetAttribute("EnJeu") == true
-	ecran.Enabled = enJeu
-	if enJeu then
+	local visible = joueur:GetAttribute("EnJeu") == true and joueur:GetAttribute("EstMonstre") ~= true
+	ecran.Enabled = visible
+	if visible then
 		lier("AcheterAspirateur", demanderAspirateur, Reglages.ACHAT_ASPIRATEUR_CLAVIER, Reglages.ACHAT_ASPIRATEUR_MANETTE)
 		lier("DevenirMonstre", demanderMonstre, Reglages.ACHAT_MONSTRE_CLAVIER, Reglages.ACHAT_MONSTRE_MANETTE)
 	else
@@ -343,4 +329,5 @@ local function majVisibilite()
 	end
 end
 joueur:GetAttributeChangedSignal("EnJeu"):Connect(majVisibilite)
+joueur:GetAttributeChangedSignal("EstMonstre"):Connect(majVisibilite)
 majVisibilite()

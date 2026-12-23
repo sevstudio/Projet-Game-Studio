@@ -156,7 +156,7 @@ local commandes: { Commande } = {
 		if not pret or not racine or not Pilotage.prendre(joueur, racineMonstre) then
 			return if raison ~= "" then raison else "Impossible pour le moment."
 		end
-		return ("Tu es le monstre pendant %d s."):format(Reglages.MONSTRE_DUREE)
+		return "Tu es le monstre jusqu'à la fin de la partie."
 	end },
 	{ nom = "balai", aide = "prends le balai (réveille le monstre)", action = function(joueur)
 		local racine, raison = corps(joueur)

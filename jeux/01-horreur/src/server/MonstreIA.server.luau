@@ -821,7 +821,7 @@ end
 function MAJ.joueur(maintenant)
 	local dt = math.min(maintenant - pilotage.dernier, 0.25)
 	pilotage.dernier = maintenant
-	if not Pilotage.avancer(dt) then
+	if not Pilotage.verifier() then
 		humanoid:Move(Vector3.zero)
 		corpsDePilote(false)
 		table.clear(contactsEnAttente)

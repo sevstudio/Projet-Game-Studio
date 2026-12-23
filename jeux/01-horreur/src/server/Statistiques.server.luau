@@ -57,7 +57,7 @@ end)
 workspace:GetAttributeChangedSignal("PorteOuverte"):Connect(function()
 	if workspace:GetAttribute("PorteOuverte") == true then
 		for _, joueur in Players:GetPlayers() do
-			if joueur:GetAttribute("EnJeu") == true then
+			if joueur:GetAttribute("EnJeu") == true and joueur:GetAttribute("EstMonstre") ~= true then
 				etape(joueur, 6, "Victoire")
 			end
 		end
