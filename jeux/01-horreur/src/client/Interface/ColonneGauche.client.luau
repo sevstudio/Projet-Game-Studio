@@ -1,14 +1,13 @@
 --!strict
 --[[
 	Rôle    : colonne discrète à GAUCHE de l'écran pendant la partie (façon Monochrome) :
-	          - « Achats » : place réservée aux boutons Robux (chantier 2), au dessus ;
 	          - « Touches » : rappel des touches selon l'appareil (clavier ou manette ; rien en
 	            tactile, les boutons sont déjà à l'écran) ;
 	          - « Réglages » : bouton qui ouvre le menu (touche P ou Y à la manette).
 	          Menu Réglages : volume de la musique, volume des effets (SoundGroup Musique et Effets
 	          créés par Audio/Lecteur), rappel des touches affiché ou caché. Le jeu continue derrière.
 	          En bas à gauche sur ordinateur ; en tactile, sous le chrono (le bas gauche est au
-	          joystick). Caché au lobby et pendant l'intro (attribut EnJeu). Ne décide rien.
+	          joystick). Les achats sont à droite (Boutique). Caché au lobby et pendant l'intro (attribut EnJeu). Ne décide rien.
 	Origine : ÉCRIT PAR CLAUDE
 	Auteur  : Romain Lesur
 	Date    : 2026-12-21
@@ -21,7 +20,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 local UserInputService = game:GetService("UserInputService")
 
-local Reglages = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Reglages"))
+local Partage = ReplicatedStorage:WaitForChild("Shared")
+local Reglages = require(Partage:WaitForChild("Reglages"))
 local E = require(script.Parent:WaitForChild("ElementsInterface"))
 
 local joueur = Players.LocalPlayer
@@ -58,16 +58,6 @@ local liste = Instance.new("UIListLayout")
 liste.SortOrder = Enum.SortOrder.LayoutOrder
 liste.Padding = UDim.new(0, 4)
 liste.Parent = colonne
-
--- Place des boutons d'achat (remplie par le chantier 2)
-local achats = Instance.new("Frame")
-achats.Name = "Achats"
-achats.LayoutOrder = 1
-achats.AutomaticSize = Enum.AutomaticSize.XY
-achats.BackgroundTransparency = 1
-achats.Parent = colonne
-local listeAchats = liste:Clone()
-listeAchats.Parent = achats
 
 local zoneTouches = Instance.new("Frame")
 zoneTouches.Name = "Touches"
@@ -149,7 +139,7 @@ local function majTouches()
 	local tactile = quoi == "Tactile"
 	-- tactile : sous le chrono, en haut à gauche ; sinon en bas à gauche
 	colonne.AnchorPoint = if tactile then Vector2.new(0, 0) else Vector2.new(0, 1)
-	colonne.Position = if tactile then UDim2.new(0, 16, 0.12, 0) else UDim2.new(0, 16, 1, -24)
+	colonne.Position = if tactile then UDim2.new(0, 16, 0.07, 40) else UDim2.new(0, 16, 1, -24)
 	toucheReglages.Visible = not tactile
 	toucheReglages.Text = if quoi == "Manette" then "Y" else "P"
 	zoneTouches.Visible = touchesAffichees and not tactile

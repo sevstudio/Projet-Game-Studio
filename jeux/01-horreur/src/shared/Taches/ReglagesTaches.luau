@@ -65,8 +65,8 @@ return table.freeze({
 
 	-- Visibilité dans le manoir sombre (client/Taches/VisibiliteTaches) : halo et contour par type de tache
 	VISIBILITE = table.freeze({
-		Sol = table.freeze({ couleur = Color3.fromRGB(255, 120, 70), lumiere = 2, portee = 8, contour = 0.2 }),
-		Mur = table.freeze({ couleur = Color3.fromRGB(110, 255, 80), lumiere = 1.2, portee = 10, contour = 0.65 }),
+		Sol = table.freeze({ couleur = Color3.fromRGB(255, 120, 70), lumiere = 2.5, portee = 9, contour = 0.15 }),
+		Mur = table.freeze({ couleur = Color3.fromRGB(110, 255, 80), lumiere = 1.6, portee = 11, contour = 0.5 }),
 	}), -- lumiere = Brightness, portee = studs, contour = transparence du contour (1 = invisible)
 
 	-- Aspect plus doux (client/Taches/AspectTaches, visuel seulement). Sol : anneaux du centre vers le bord,

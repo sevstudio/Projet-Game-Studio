@@ -88,6 +88,17 @@ local function effacer(cible: Instance)
 	end)
 end
 
+-- Fin d'une tache : plus nettoyable, comptée, effacée en fondu. Sert aussi aux commandes de test (CommandesTest).
+function Nettoyage.finirTache(evenements: Evenements, joueur: Player, cible: Instance, definition: Types.DefinitionOutil)
+	if cible:GetAttribute(Reglages.ATTRIBUT_NETTOYE) == true then
+		return
+	end
+	cible:SetAttribute(Reglages.ATTRIBUT_NETTOYE, true)
+	CollectionService:RemoveTag(cible, definition.tagCible)
+	evenements.termine:Fire(joueur, cible, definition.id)
+	effacer(cible)
+end
+
 function Nettoyage.nouveau(evenements: Evenements): Types.StrategieUtilisation
 	local function commencer(session: Types.SessionUtilisation): (boolean, string?)
 		if session.cible:GetAttribute(Reglages.ATTRIBUT_NETTOYE) == true then
@@ -151,16 +162,7 @@ function Nettoyage.nouveau(evenements: Evenements): Types.StrategieUtilisation
 		if raison ~= "fini" then
 			return -- arrêt, départ, invalide : la progression reste sur la cible
 		end
-		local cible = session.cible
-		local definition = session.definition
-		if cible:GetAttribute(Reglages.ATTRIBUT_NETTOYE) == true then
-			return
-		end
-
-		cible:SetAttribute(Reglages.ATTRIBUT_NETTOYE, true)
-		CollectionService:RemoveTag(cible, definition.tagCible)
-		evenements.termine:Fire(session.joueur, cible, definition.id)
-		effacer(cible)
+		Nettoyage.finirTache(evenements, session.joueur, session.cible, session.definition)
 	end
 
 	return {

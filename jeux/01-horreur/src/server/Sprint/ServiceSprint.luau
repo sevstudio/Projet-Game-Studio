@@ -168,7 +168,11 @@ function ServiceSprint.demarrer(ctx: Contexte): ServiceSprint
 				fiche.veutCourir = false
 				Endurance.avancer(fiche.etat, R, dt, maintenant, false, false)
 			end
-			publier(joueur, fiche, maintenant, false)
+			if joueur:GetAttribute("EstMonstre") == true then
+				fiche.publieEndurance = -1 -- MonstreIA publie l'endurance du monstre ; tout est renvoyé au retour
+			else
+				publier(joueur, fiche, maintenant, false)
+			end
 		end
 	end))
 

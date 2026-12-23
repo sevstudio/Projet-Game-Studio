@@ -8,6 +8,7 @@
 	            OutilDonne:Fire(joueur: Player, idOutil: string)   -- un outil vient d'être donné (ramassage ou achat) ; écouté par MonstreIA
 	            MonstreBruit:Fire(position: Vector3, portee: number, source: Player?)   -- écouté par MonstreIA
 	                (source : le joueur qui fait le bruit, facultatif ; sert à l'avertir quand le monstre vient)
+	            DonnerOutil:Fire(joueur: Player, idOutil: string)  -- donne un outil sans achat (CommandesTest) ; écouté par ServiceRamassage
 	          Le futur TaskManager écoutera NettoyageTermine (et NettoyageProgression pour une
 	          barre de progression), sans qu'on ait à modifier le code des outils.
 	          Taches/Taches.server écoute déjà NettoyageTermine (compteurs Total / Restantes).
@@ -23,12 +24,14 @@ export type EvenementsServeur = {
 	termine: BindableEvent,
 	bruitMonstre: BindableEvent,
 	outilDonne: BindableEvent,
+	donnerOutil: BindableEvent,
 }
 
 local NOM_PROGRESSION = "NettoyageProgression"
 local NOM_TERMINE = "NettoyageTermine"
 local NOM_BRUIT = "MonstreBruit"
 local NOM_OUTIL_DONNE = "OutilDonne"
+local NOM_DONNER_OUTIL = "DonnerOutil"
 
 local EvenementsServeur = {}
 
@@ -55,6 +58,7 @@ function EvenementsServeur.obtenir(): EvenementsServeur
 		termine = trouverOuCreer(NOM_TERMINE),
 		bruitMonstre = trouverOuCreer(NOM_BRUIT),
 		outilDonne = trouverOuCreer(NOM_OUTIL_DONNE),
+		donnerOutil = trouverOuCreer(NOM_DONNER_OUTIL),
 	}
 	cache = evenements
 	return evenements

@@ -3,6 +3,8 @@
 	Rôle    : ramassage et achat des outils côté serveur.
 	          Reçoit DemanderRamassage(objet), revérifie tout (le client n'est jamais cru),
 	          puis donne l'outil (gratuit) ou propose l'achat en Robux (payant).
+	          AcheterOutil(id) : même achat depuis le bouton de l'écran, sans être devant l'objet.
+	          Attribut du Player « Possede<Outil> » : vrai une fois l'outil donné (affichage).
 	          Donne aussi l'outil à l'achat confirmé, et redonne les outils payants
 	          déjà possédés quand le joueur se reconnecte.
 	Origine : ÉCRIT PAR CLAUDE
@@ -31,6 +33,7 @@ local ATTENTE_BACKPACK = 10        -- secondes max pour attendre le Backpack à 
 type Dependances = {
 	remotes: RemotesModule.RemotesOutils,
 	outilDonne: BindableEvent, -- tiré (joueur, idOutil) quand un outil vient d'être donné ; écouté par MonstreIA
+	demandeInterne: BindableEvent, -- (joueur, idOutil) : le serveur donne un outil sans achat (CommandesTest)
 	paiement: Types.Paiement,
 	fabrique: { creer: (definition: Types.DefinitionOutil, objetDecor: Instance?) -> Tool? },
 	validation: {
@@ -99,6 +102,7 @@ function ServiceRamassage.demarrer(dependances: Dependances)
 			-- pas encore de Backpack : StarterGear suffit, il sera copié dans le Backpack au spawn (non vérifié)
 			outil:Destroy()
 		end
+		joueur:SetAttribute("Possede" .. definition.id, true)
 		outilDonne:Fire(joueur, definition.id)
 		return true
 	end
@@ -114,14 +118,14 @@ function ServiceRamassage.demarrer(dependances: Dependances)
 	end
 
 	-- Cas payant. Peut attendre (possede appelle Marketplace) : l'appelant protège avec enCours.
-	local function traiterPayant(joueur: Player, definition: Types.DefinitionOutil, objet: Instance)
+	local function traiterPayant(joueur: Player, definition: Types.DefinitionOutil, objet: Instance?)
 		local possedeLePasse = paiement.possede(joueur, definition)
 		if joueur.Parent == nil then
 			return -- parti pendant l'attente
 		end
 		if possedeLePasse then
 			-- objet du décor jamais détruit : chaque acheteur a le sien
-			local source: Instance? = if objet.Parent then objet else nil
+			local source: Instance? = if objet and objet.Parent then objet else nil
 			if donnerOutil(joueur, definition, source) then
 				repondre(joueur, "ramasse", definition.id)
 			else
@@ -134,6 +138,22 @@ function ServiceRamassage.demarrer(dependances: Dependances)
 			repondre(joueur, "achat_propose", definition.id)
 		else
 			repondre(joueur, code or "achat_indisponible", definition.id)
+		end
+	end
+
+	-- Achat : un seul traitement à la fois par joueur, qu'il vienne de l'objet ou du bouton
+	local function payer(joueur: Player, definition: Types.DefinitionOutil, cible: Instance?)
+		if enCours[joueur] then
+			return
+		end
+		enCours[joueur] = true
+		local ok, erreur = pcall(traiterPayant, joueur, definition, cible)
+		enCours[joueur] = nil -- toujours libéré, même après une erreur
+		if not ok then
+			warn("ServiceRamassage : erreur pendant l'achat de " .. definition.id .. " : " .. tostring(erreur))
+			if joueur.Parent then
+				repondre(joueur, "indisponible", definition.id)
+			end
 		end
 	end
 
@@ -186,22 +206,30 @@ function ServiceRamassage.demarrer(dependances: Dependances)
 			return
 		end
 
-		-- Payant : un seul traitement à la fois par joueur
-		if enCours[joueur] then
-			return
-		end
-		enCours[joueur] = true
-		local ok, erreur = pcall(traiterPayant, joueur, definition, cible)
-		enCours[joueur] = nil -- toujours libéré, même après une erreur
-		if not ok then
-			warn("ServiceRamassage : erreur pendant l'achat de " .. definition.id .. " : " .. tostring(erreur))
-			if joueur.Parent then
-				repondre(joueur, "indisponible", definition.id)
-			end
-		end
+		payer(joueur, definition, cible)
 	end
 
 	remotes.DemanderRamassage.OnServerEvent:Connect(surDemandeRamassage)
+
+	remotes.AcheterOutil.OnServerEvent:Connect(function(joueur: Player, id: unknown)
+		local definition = DefinitionsOutils.obtenir(id)
+		if not limite.consommer(joueur) or not definition or not definition.payant or not validation.personnageVivant(joueur) then
+			return
+		end
+		if possedeDeja(joueur, definition.id) then
+			repondre(joueur, "deja_possede", definition.id)
+		else
+			payer(joueur, definition, trouverObjetSource(definition))
+		end
+	end)
+
+	-- BindableEvent de ServerStorage : jamais déclenché par un client
+	dependances.demandeInterne.Event:Connect(function(joueur: Player, id: unknown)
+		local definition = DefinitionsOutils.obtenir(id)
+		if definition and joueur.Parent and not possedeDeja(joueur, definition.id) then
+			donnerOutil(joueur, definition, trouverObjetSource(definition))
+		end
+	end)
 
 	paiement.surAchatConfirme(function(joueur: Player, definition: Types.DefinitionOutil)
 		if joueur.Parent == nil then

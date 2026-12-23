@@ -54,8 +54,22 @@ function EntreeCourse.demarrer(reglages: any, surChangement: (boolean) -> ()): E
 
 	ContextActionService:BindAction(reglages.NOM_ACTION, surAction, true, table.unpack(reglages.TOUCHES))
 	ContextActionService:SetTitle(reglages.NOM_ACTION, reglages.TEXTE_BOUTON_TACTILE)
-	-- à gauche du bouton de saut (en bas à droite), sans le recouvrir
-	ContextActionService:SetPosition(reglages.NOM_ACTION, UDim2.new(1, -170, 1, -140))
+	-- À gauche du bouton de saut, sans le recouvrir. Il faut attendre que Roblox ait créé et rangé le bouton :
+	-- donnée tout de suite, la position est ignorée et « Courir » se retrouve sur le saut.
+	task.spawn(function()
+		local fin = os.clock() + 15
+		while not ContextActionService:GetButton(reglages.NOM_ACTION) do
+			if os.clock() > fin then
+				return -- pas d'écran tactile
+			end
+			task.wait(0.2)
+		end
+		task.wait(0.2)
+		local ecran = workspace.CurrentCamera.ViewportSize
+		local petit = math.min(ecran.X, ecran.Y) <= 500 -- Roblox : saut de 70 px sur téléphone, 120 px sur tablette
+		ContextActionService:SetPosition(reglages.NOM_ACTION,
+			if petit then UDim2.new(1, -160, 1, -72) else UDim2.new(1, -235, 1, -102))
+	end)
 
 	-- fenêtre en arrière-plan : Shift relâché ailleurs ne nous prévient pas
 	local focus = UserInputService.WindowFocusReleased:Connect(function()

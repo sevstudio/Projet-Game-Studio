@@ -5,6 +5,7 @@
 	          Client  : attend qu'ils soient répliqués.
 	          Contrats (le serveur valide tout, le client n'envoie que des intentions) :
 	            DemanderRamassage  client -> serveur  (objet: Instance)
+	            AcheterOutil       client -> serveur  (idOutil: string) bouton d'achat, sans être devant l'objet
 	            DemanderUtilisation client -> serveur ("debut", cible: Instance) ou ("arret")
 	            RetourOutil        serveur -> client  (code: string, idOutil: string?)
 	              codes : ramasse, achete, achat_propose, achat_annule, achat_indisponible,
@@ -21,11 +22,13 @@ local RunService = game:GetService("RunService")
 
 local NOM_DOSSIER = "RemotesOutils"
 local NOM_RAMASSAGE = "DemanderRamassage"
+local NOM_ACHAT = "AcheterOutil"
 local NOM_UTILISATION = "DemanderUtilisation"
 local NOM_RETOUR = "RetourOutil"
 
 export type RemotesOutils = {
 	DemanderRamassage: RemoteEvent,
+	AcheterOutil: RemoteEvent,
 	DemanderUtilisation: RemoteEvent,
 	RetourOutil: RemoteEvent,
 }
@@ -58,6 +61,7 @@ local function construireServeur(): RemotesOutils
 	end
 	return {
 		DemanderRamassage = trouverOuCreerRemote(dossier, NOM_RAMASSAGE),
+		AcheterOutil = trouverOuCreerRemote(dossier, NOM_ACHAT),
 		DemanderUtilisation = trouverOuCreerRemote(dossier, NOM_UTILISATION),
 		RetourOutil = trouverOuCreerRemote(dossier, NOM_RETOUR),
 	}
@@ -67,6 +71,7 @@ local function construireClient(): RemotesOutils
 	local dossier = ReplicatedStorage:WaitForChild(NOM_DOSSIER)
 	return {
 		DemanderRamassage = dossier:WaitForChild(NOM_RAMASSAGE) :: RemoteEvent,
+		AcheterOutil = dossier:WaitForChild(NOM_ACHAT) :: RemoteEvent,
 		DemanderUtilisation = dossier:WaitForChild(NOM_UTILISATION) :: RemoteEvent,
 		RetourOutil = dossier:WaitForChild(NOM_RETOUR) :: RemoteEvent,
 	}

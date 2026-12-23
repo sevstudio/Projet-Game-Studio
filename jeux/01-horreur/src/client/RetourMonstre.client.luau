@@ -1,6 +1,7 @@
 --[[
 	Rôle    : retours visuels chez le joueur, liés au monstre (skill game-feel) :
 	          - il te repère (RemoteEvent MonstreVuJoueur, envoyé par MonstreIA à l'entrée en alerte) :
+	            message écrit (pour qui joue sans le son) et
 	            secousse de caméra (système de « trauma », chiffres dans Shared/Reglages)
 	          - il te poursuit : l'image se désature et rougit d'autant plus qu'il est proche
 	          La prise par le monstre (screamer, écran noir) est gérée ailleurs (Screamer, Interface).
@@ -18,6 +19,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Reglages = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Reglages"))
+local Notification = require(script.Parent:WaitForChild("Outils"):WaitForChild("Notification"))
 
 local PORTEE_TENSION = 45 -- en poursuite, la tension monte en dessous de cette distance
 -- accessibilité : option « effets réduits » (Reglages.REDUIRE_EFFETS) = secousse très atténuée
@@ -58,6 +60,7 @@ end
 -- Il te repère : le serveur n'envoie cet événement qu'à la cible, une fois par poursuite
 ReplicatedStorage:WaitForChild("Evenements"):WaitForChild("MonstreVuJoueur").OnClientEvent:Connect(function()
 	ajouterTrauma(Reglages.DETECTION_TRAUMA)
+	Notification.afficher("Il t'a vu ! Cours !", 2)
 end)
 
 local BLANC = Color3.new(1, 1, 1)

@@ -38,6 +38,7 @@ local evenements = EvenementsServeur.obtenir()
 ServiceRamassage.demarrer({
 	remotes = remotes,
 	outilDonne = evenements.outilDonne,
+	demandeInterne = evenements.donnerOutil,
 	paiement = paiement,
 	fabrique = FabriqueOutil,
 	validation = ValidationServeur,

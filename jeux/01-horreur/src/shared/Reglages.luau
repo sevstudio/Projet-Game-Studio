@@ -59,17 +59,18 @@ return table.freeze({
 	-- Éclairage du manoir (client, appliqué en entrant dans le manoir ; la cour garde le sien).
 	-- Réglé le 2026-12-14 d'après 06-Styles-valides (salle de vie, couloir) : halos chauds, coins noirs, teinte froide.
 	ECLAIRAGE_MANOIR = table.freeze({
-		Brightness = 1.8,                          -- 1 avant le 14/12 (trop sombre, retour de Romain)
-		Ambient = Color3.fromRGB(105, 92, 100),    -- (72, 62, 70) avant
-		OutdoorAmbient = Color3.fromRGB(80, 84, 105), -- (55, 58, 78) avant
+		-- 23/12 : un peu plus sombre (demande de Romain), entre le 14/12 au soir et la version jugée trop basse
+		Brightness = 1.6,                          -- 1,8 le 14/12 ; 1 était trop sombre
+		Ambient = Color3.fromRGB(95, 83, 91),      -- (105, 92, 100) le 14/12 ; (72, 62, 70) trop sombre
+		OutdoorAmbient = Color3.fromRGB(72, 76, 97), -- (80, 84, 105) le 14/12 ; (55, 58, 78) trop sombre
 		EnvironmentDiffuseScale = 0.5,
 		EnvironmentSpecularScale = 0.4,
-		ExposureCompensation = 0.2,               -- -0.15 avant
+		ExposureCompensation = 0.1,               -- 0,2 le 14/12 ; -0,15 trop sombre
 	}),
 	CORRECTION_MANOIR = table.freeze({ -- ColorCorrectionEffect
-		Contrast = 0.1,     -- 0.15 avant
+		Contrast = 0.11,    -- 0,1 le 14/12
 		Saturation = -0.2,
-		Brightness = 0.02,  -- -0.03 avant
+		Brightness = 0.01,  -- 0,02 le 14/12
 		TintColor = Color3.fromRGB(242, 238, 255),
 	}),
 
@@ -113,6 +114,29 @@ return table.freeze({
 	}),
 	MESSAGE_GAME_OVER = "Le manoir t'a gardé.",
 	MESSAGE_DEBUT_PARTIE = "Trouve le balai. Et surtout, ne fais pas de bruit.",
+
+	-- Devenir le monstre (server/MonstreJoueur, server/Monstre/Pilotage). À équilibrer en jouant à plusieurs.
+	PRODUIT_MONSTRE = 0,             -- À REMPLIR par Romain : ID du developer product (Creator Hub) ; 0 = « bientôt »
+	MONSTRE_JOUEURS_MIN = 2,         -- joueurs dans le manoir pour pouvoir le devenir
+	MONSTRE_DUREE = 60,              -- secondes de pilotage par achat
+	MONSTRE_REPOS = 90,              -- secondes de répit pour le groupe entre deux pilotes
+	MONSTRE_VITESSE_MARCHE = 14,     -- moins que la marche des joueurs (16)...
+	MONSTRE_VITESSE_COURSE = 26,     -- ... et que leur sprint (32), mais il court plus longtemps
+	MONSTRE_ENDURANCE = table.freeze({ -- même règle que les joueurs (Sprint/Endurance ; eux : 7 s)
+		DUREE_JAUGE = 10,
+		DELAI_RECHARGE = 1.5,
+		DUREE_RECHARGE = 14,
+		SEUIL_REPRISE = 0.3,
+	}),
+	MONSTRE_DELAI_CRI = 10,          -- secondes minimum entre deux cris de détection quand un joueur le dirige
+
+	-- Boutique à droite de l'écran (client/Interface/Boutique) : l'aspirateur et le monstre à tour de rôle
+	BOUTIQUE_PERIODE = 7,            -- secondes d'affichage de chacun
+	-- Touches au même endroit sur AZERTY et QWERTY.
+	ACHAT_ASPIRATEUR_CLAVIER = Enum.KeyCode.B,
+	ACHAT_ASPIRATEUR_MANETTE = Enum.KeyCode.DPadLeft,
+	ACHAT_MONSTRE_CLAVIER = Enum.KeyCode.T,
+	ACHAT_MONSTRE_MANETTE = Enum.KeyCode.DPadRight,
 
 	-- Menu Réglages (client/Interface/ColonneGauche) : volumes en % du volume prévu ci-dessus
 	REGLAGES_PAS_VOLUME = 10,            -- un clic sur − ou + (en %)

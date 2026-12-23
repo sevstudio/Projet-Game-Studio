@@ -334,6 +334,9 @@ local function gagnerEnEquipe()
 			temps[id] = math.max(temps[id] or 0, duree)
 		end
 	end
+	if workspace:GetAttribute("PartieTest") == true then
+		return -- commandes de test utilisées (CommandesTest) : ce temps ne va pas au classement
+	end
 	for id, duree in temps do
 		tempsVictoire:Fire(id, Modes.courant().nom, duree)
 	end

@@ -18,6 +18,8 @@
 	          poursuite : court vers le joueur tant qu'il le voit ; sinon vers sa position estimée,
 	                      et suit les bruits qu'il fait en fuyant (il ne connaît pas sa position en direct)
 	          recherche : regarde autour, fouille les points proches dans la direction de fuite, repatrouille
+	          joueur    : un joueur le dirige (Monstre/Pilotage, achat « Devenir le monstre ») : l'IA est en pause,
+	                      le serveur applique sa direction ; sa vue continue pour prévenir ceux qu'il voit
 	          attaque   : il a attrapé un joueur : courte attaque, puis il le lâche et s'éloigne
 	          Sens : Monstre/Perception. Chemin : Monstre/Deplacement. Chiffres : Monstre/Reglages
 	          (modifiables par attributs sur Workspace.MonstreRodin, ex. DELAI_DEPART, DEBUG).
@@ -48,6 +50,8 @@ local Terrain = require(dossierModules:WaitForChild("Terrain"))
 local Perception = require(dossierModules:WaitForChild("Perception"))
 local Deplacement = require(dossierModules:WaitForChild("Deplacement"))
 local ReactionBruit = require(dossierModules:WaitForChild("ReactionBruit"))
+local Pilotage = require(dossierModules:WaitForChild("Pilotage"))
+local Endurance = require(script.Parent:WaitForChild("Sprint"):WaitForChild("Endurance"))
 local Partage = ReplicatedStorage:WaitForChild("Shared")
 -- nom de l'attribut d'avertissement du joueur : partagé avec le client (Taches/AvertissementBruit)
 local ATTRIBUT_AVERTISSEMENT = require(Partage:WaitForChild("Taches"):WaitForChild("ReglagesTaches")).ATTRIBUT_AVERTISSEMENT
@@ -60,6 +64,7 @@ local Modes = require(Partage:WaitForChild("Modes"))
 -- RemoteEvents serveur -> client (MonstreVuJoueur : le client joue le cri et la secousse de détection)
 local Evenements = require(script.Parent:WaitForChild("Evenements"))
 local ReglagesPartages = require(Partage:WaitForChild("Reglages"))
+local ReglagesSprint = require(Partage:WaitForChild("Sprint"):WaitForChild("ReglagesSprint"))
 
 local monstre = workspace:WaitForChild("MonstreRodin")
 local humanoid = monstre:FindFirstChildOfClass("Humanoid")
@@ -208,7 +213,7 @@ evenementOutil.Event:Connect(function(joueur, idOutil)
 end)
 
 evenementBruit.Event:Connect(function(position, portee, source, stade)
-	if etat == "attente" then
+	if etat == "attente" or etat == "joueur" then
 		return
 	end
 	-- validation, stade et portée d'écoute : ReactionBruit (source gardée seulement si c'est un vrai joueur présent)
@@ -317,6 +322,7 @@ local ETATS = {
 	poursuite  = { vitesse = R.VITESSE_POURSUITE,  allure = "course", chasse = true },
 	recherche  = { vitesse = R.VITESSE_RECHERCHE,  allure = "marche", calme = true },
 	attaque    = { vitesse = 0,                    allure = "course", chasse = true },
+	joueur     = { vitesse = 0,                    allure = "marche", chasse = true, publie = "patrouille" },
 }
 
 local debutEtat = 0
@@ -336,6 +342,7 @@ local piste = nil             -- poursuite : meilleure idée de là où est le j
 local dernierCalcul = 0
 local recherche = { buts = {}, index = 0, phase = "regard", debutPhase = 0, lacetBase = 0 }
 local attaque = { position = nil }
+local pilotage = { endurance = Endurance.nouvelEtat(), dernier = 0, finGriffe = 0, dernierCri = -math.huge }
 
 -- Seul endroit où la vitesse est écrite : le mode la multiplie
 local function avancerA(vitesse)
@@ -381,7 +388,7 @@ local function changerEtat(nouveau)
 		end
 	end
 
-	if nouveau == "attente" or nouveau == "alerte" or nouveau == "soupcon" or nouveau == "ecoute" or nouveau == "attaque" then
+	if nouveau == "attente" or nouveau == "alerte" or nouveau == "soupcon" or nouveau == "ecoute" or nouveau == "attaque" or nouveau == "joueur" then
 		deplacement.arreter()
 	elseif nouveau == "patrouille" then
 		butPatrouille = nil
@@ -555,6 +562,21 @@ local function noterVisite(p)
 	end
 end
 
+-- Laissé par un joueur dans un coin sans chemin : le point du même étage le plus proche, rejoint tout droit
+local ECHECS_AVANT_SECOURS = 3
+local echecsPatrouille = 0
+local function pointLePlusProche()
+	local ici = terrain.auSol(racine.Position)
+	local meilleur, distance = POINTS[1], math.huge
+	for _, p in POINTS do
+		local d = (p - ici).Magnitude + (if math.abs(p.Y - ici.Y) > 10 then 1000 else 0)
+		if d < distance then
+			meilleur, distance = p, d
+		end
+	end
+	return meilleur
+end
+
 local MAJ = {}
 
 function MAJ.attente(maintenant)
@@ -586,7 +608,14 @@ function MAJ.patrouille()
 	if not cheminPret then
 		if deplacement.calculer(butPatrouille) then
 			cheminPret = true
+			echecsPatrouille = 0
+		elseif echecsPatrouille >= ECHECS_AVANT_SECOURS then
+			echecsPatrouille = 0
+			butPatrouille = pointLePlusProche()
+			deplacement.direct(butPatrouille)
+			cheminPret = true
 		else
+			echecsPatrouille += 1
 			noterVisite(butPatrouille) -- inaccessible : on ne le retente pas tout de suite
 			butPatrouille = nil
 			return
@@ -759,10 +788,84 @@ function MAJ.attaque(_maintenant, dansEtat)
 	end
 end
 
+-- Les chemins de l'IA évitent les murs et les meubles, un joueur non : il lui faut un corps solide, qui ne grimpe pas
+-- Aussi large que lui (tête 2,3 studs devant) : sinon, collé à un mur, il verrait et attraperait de l'autre côté
+local RAYON_CORPS_PILOTE = 2.6
+local corpsPilote = nil
+local function corpsDePilote(actif)
+	humanoid:SetStateEnabled(Enum.HumanoidStateType.Climbing, not actif)
+	if corpsPilote then
+		corpsPilote:Destroy()
+		corpsPilote = nil
+	end
+	if actif then
+		local corps = Instance.new("Part")
+		corps.Name = "CorpsPilote"
+		corps.Shape = Enum.PartType.Cylinder
+		corps.Size = Vector3.new(3, RAYON_CORPS_PILOTE * 2, RAYON_CORPS_PILOTE * 2)
+		corps.CFrame = racine.CFrame * CFrame.Angles(0, 0, math.rad(90)) -- l'axe du cylindre est X : on le met debout
+		corps.Transparency = 1
+		corps.Massless = true
+		corps.CanQuery = false
+		corps.CanTouch = false
+		corps.CastShadow = false
+		local soudure = Instance.new("WeldConstraint")
+		soudure.Part0, soudure.Part1 = racine, corps
+		soudure.Parent = corps
+		corps.Parent = monstre
+		corpsPilote = corps
+	end
+end
+
+-- Un joueur le dirige : le serveur applique sa direction, avec ses propres vitesses et sa propre endurance
+function MAJ.joueur(maintenant)
+	local dt = math.min(maintenant - pilotage.dernier, 0.25)
+	pilotage.dernier = maintenant
+	if not Pilotage.avancer(dt) then
+		humanoid:Move(Vector3.zero)
+		corpsDePilote(false)
+		table.clear(contactsEnAttente)
+		memoire.voitCible = false -- sinon il repart en alerte sans prévenir sa cible
+		loinDe = Pilotage.positionRetour() -- il s'éloigne de celui qui vient de reprendre son corps
+		changerEtat("patrouille")
+		return
+	end
+	local pilote = Pilotage.pilote()
+	if table.remove(contactsEnAttente, 1) then
+		table.clear(contactsEnAttente)
+		pilotage.finGriffe = maintenant + R.DUREE_ATTAQUE -- il s'arrête le temps de l'attaque
+	end
+	local commande = Pilotage.commande()
+	local griffe = maintenant < pilotage.finGriffe
+	local avance = not griffe and commande.direction.Magnitude > 0.1
+	local e = pilotage.endurance
+	Endurance.avancer(e, ReglagesPartages.MONSTRE_ENDURANCE, dt, maintenant, commande.courir, avance)
+	avancerA(if e.court then ReglagesPartages.MONSTRE_VITESSE_COURSE else ReglagesPartages.MONSTRE_VITESSE_MARCHE)
+	humanoid:Move(if avance then commande.direction else Vector3.zero)
+	deplacement.orienter(commande.lacet, 0.5)
+
+	-- celui qu'il voit est prévenu comme d'habitude : cri, musique et image de poursuite
+	definirAttribut("Allure", if e.court then "course" else "marche")
+	definirAttribut("Etat", if griffe then "attaque" elseif memoire.voitCible then "poursuite" else "patrouille")
+	if memoire.voitCible and memoire.cible and maintenant - pilotage.dernierCri > ReglagesPartages.MONSTRE_DELAI_CRI then
+		pilotage.dernierCri = maintenant
+		Evenements.MonstreVuJoueur:FireClient(memoire.cible)
+	end
+	-- sa jauge, affichée par la jauge d'endurance normale (ServiceSprint se tait pendant ce temps)
+	pilote:SetAttribute(ReglagesSprint.ATTRIBUT_ENDURANCE, math.floor(e.endurance * 100 + 0.5) / 100)
+	pilote:SetAttribute(ReglagesSprint.ATTRIBUT_EPUISE, e.epuise)
+	pilote:SetAttribute(ReglagesSprint.ATTRIBUT_COURT, e.court)
+end
+
 local function decider(maintenant)
+	if Pilotage.pilote() and etat ~= "attente" and etat ~= "joueur" then
+		changerEtat("joueur")
+		corpsDePilote(true)
+		pilotage.endurance, pilotage.dernier, pilotage.finGriffe = Endurance.nouvelEtat(), maintenant, 0
+	end
 	local def = ETATS[etat]
 
-	if etat ~= "attente" then
+	if etat ~= "attente" and etat ~= "joueur" then
 		-- 1. il vient d'attraper quelqu'un (priorité sur tout)
 		local prise = table.remove(contactsEnAttente, 1)
 		if prise and etat ~= "attaque" then
@@ -826,7 +929,7 @@ end
 
 local function publierAttributs()
 	local cibleId = 0
-	if (etat == "alerte" or etat == "poursuite") and memoire.cible then
+	if (etat == "alerte" or etat == "poursuite" or (etat == "joueur" and memoire.voitCible)) and memoire.cible then
 		cibleId = memoire.cible.UserId
 	end
 	definirAttribut("CibleId", cibleId)
