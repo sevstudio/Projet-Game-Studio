@@ -1,8 +1,9 @@
 --!strict
 --[[
 	Rôle    : mode Chasse, tout ce qui s'affiche en haut au centre : la jauge de ménage commune, le temps qui reste
-	          et les vies de l'équipe ; puis, entre deux manches, qui a gagné, le compte à rebours et « Retour au
-	          lobby ». Remplace les bougies, le compte des taches (HUD) et le chronomètre, cachés dans ce mode.
+	          et les vies de l'équipe ; puis, entre deux manches, « Début de la chasse dans… », qui a gagné et
+	          « Quitter la chasse ». Affiché à tous les inscrits (attribut « Chasse » du joueur), au manoir comme au
+	          lobby ; un spectateur garde le bouton pour quitter pendant la manche. Remplace les bougies, le compte des taches (HUD) et le chronomètre, cachés dans ce mode.
 	          Ne décide rien : lit les attributs de workspace écrits par Chasse.server.
 	Origine : ÉCRIT PAR CLAUDE
 	Auteur  : Romain Lesur
@@ -54,10 +55,10 @@ local contour = Instance.new("UIStroke") -- vide, la jauge doit déjà se voir s
 contour.Color, contour.Thickness, contour.Transparency = E.PAPIER, 1.5, 0.35
 contour.Parent = rail
 
-local partir = E.bouton(bandeau, "RetourLobby", "Retour au lobby", UDim2.new(0.5, 0, 0, 152), UDim2.fromOffset(280, 58))
+local partir = E.bouton(bandeau, "QuitterChasse", "Quitter la chasse", UDim2.new(0.5, 0, 0, 152), UDim2.fromOffset(280, 58))
 partir.AnchorPoint = Vector2.new(0.5, 0)
 partir.Activated:Connect(function()
-	choixFin:FireServer("Lobby") -- revérifié : refusé pendant une manche
+	choixFin:FireServer("Lobby") -- pendant qu'on joue : dans le menu Réglages (ColonneGauche)
 end)
 ecran.Parent = joueur:WaitForChild("PlayerGui")
 
@@ -69,25 +70,34 @@ local function secondes(jusqua: number): number
 	return math.max(0, math.ceil(jusqua - workspace:GetServerTimeNow()))
 end
 
+local RESULTATS: { [string]: string } = {
+	proies = "Le ménage est fait : les proies ont gagné.",
+	monstre = "Le monstre a gagné.",
+	annulee = "Manche annulée : le monstre ou les proies sont partis.",
+}
 local function textesPause(phase: any): (string, string)
-	local rang = joueur:GetAttribute("MonstreReserve")
 	if phase ~= "pause" then
-		return "La chasse se prépare", if rang == 1 then "Tu seras le monstre." else "On attend les autres joueurs."
+		return "En attente", "Il manque un joueur pour lancer la chasse."
 	end
-	local resultat = workspace:GetAttribute("MancheResultat")
-	return if resultat == "proies" then "Le ménage est fait !" elseif resultat == "monstre" then "Le monstre a gagné" else "Manche annulée",
-		(if rang == 1 then "Tu seras le monstre dans %d s" else "Prochaine manche dans %d s"):format(secondes(nombre("MancheFin")))
+	local reste = secondes(nombre("MancheFin"))
+	return if reste > 0 then ("Début de la chasse dans : %d s"):format(reste) else "La chasse commence",
+		if joueur:GetAttribute("MonstreReserve") == 1 then "Tu seras le monstre."
+			else RESULTATS[workspace:GetAttribute("MancheResultat") :: any] or "L'un de vous sera le monstre."
 end
 
 local faitsAvant, resteAvant = 0, -1
 while true do
 	local phase = workspace:GetAttribute("ManchePhase")
-	local cinematique = phase == "attente" and workspace.CurrentCamera.CameraType == Enum.CameraType.Scriptable
-	ecran.Enabled = workspace:GetAttribute("TypePartie") == "Chasse" and joueur:GetAttribute("EnJeu") == true and not cinematique
+	local cinematique = phase ~= "chasse" and workspace.CurrentCamera.CameraType == Enum.CameraType.Scriptable
+	ecran.Enabled = joueur:GetAttribute("Chasse") == true and not cinematique
 	if ecran.Enabled then
 		local enManche = phase == "chasse"
-		infos.Visible, compte.Visible, rail.Visible = enManche, enManche, enManche
-		partir.Visible = not enManche
+		infos.Visible = enManche
+		-- au lobby sans regarder la manche : juste le temps, la jauge passerait sur le panneau du cercle
+		local jauge = enManche and (joueur:GetAttribute("EnJeu") == true or joueur:GetAttribute("Regarde") == true)
+		compte.Visible, rail.Visible = jauge, jauge
+		local spectateur = enManche and joueur:GetAttribute("EnJeu") ~= true
+		partir.Visible = not enManche or (spectateur and joueur:GetAttribute("Regarde") ~= true) -- en regardant : barre du bas
 		if enManche then
 			local reste, vies = secondes(nombre("MancheFin")), nombre("ViesEquipe")
 			infos.Text = ("%d:%02d   ·   %d %s"):format(reste // 60, reste % 60, vies, if vies > 1 then "vies" else "vie")
@@ -101,8 +111,10 @@ while true do
 			end
 			-- avance laissée aux proies : le monstre est cloué
 			local avance = secondes(nombre("MancheDebut"))
-			titre.Visible, detail.Visible = avance > 0, avance > 0
-			if avance > 0 then
+			titre.Visible, detail.Visible = avance > 0 or spectateur, avance > 0 or spectateur
+			if spectateur then
+				titre.Text, detail.Text = "Tu es spectateur", "La manche a déjà commencé : tu joues à la prochaine."
+			elseif avance > 0 then
 				if avance ~= resteAvant then
 					resteAvant = avance
 					E.rebond(titre, 1.15)

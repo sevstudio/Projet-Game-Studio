@@ -54,6 +54,11 @@ local function permis(position: Vector3): boolean
 		or joueur:GetAttribute("Invulnerable") == true then
 		return false
 	end
+	local debut = workspace:GetAttribute("MancheDebut")
+	if joueur:GetAttribute("Chasse") == true and (workspace:GetAttribute("ManchePhase") ~= "chasse"
+		or (type(debut) == "number" and workspace:GetServerTimeNow() < debut)) then
+		return false -- la consigne de la Chasse occupe cette place (AvisChasse)
+	end
 	local monstre = workspace:FindFirstChild("MonstreRodin")
 	local racine = monstre and monstre:FindFirstChild("HumanoidRootPart")
 	return not (monstre and CHASSE[monstre:GetAttribute("Etat") :: string] and racine and racine:IsA("BasePart")

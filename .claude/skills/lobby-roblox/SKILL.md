@@ -33,7 +33,7 @@ description: >
 
 ## Principe
 Une seule place, deux sortes de serveurs :
-- **public** : seulement la cour. Les joueurs apparaissent dans une zone à part, jamais dans une partie.
+- **public** : la cour, et la Chasse dans son manoir (on la rejoint et on la quitte sans changer de serveur). Les joueurs apparaissent dans une zone à part, jamais dans une partie.
 - **réservé** : un par groupe, avec son monde, ses tâches et son monstre. Les parties sont simultanées.
 
 ## Règles de jeu retenues (les changer seulement si Romain le demande)

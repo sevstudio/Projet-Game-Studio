@@ -165,15 +165,17 @@ local serveurDePartie = game.PrivateServerId ~= "" and game.PrivateServerOwnerId
 
 local enRoute: { [Player]: string } = {} -- téléportation demandée, pas encore partie : "lobby" ou "rejouer"
 
--- Retour dans la cour de ce serveur (Studio, ou téléportation ratée)
+-- Retour dans la cour de ce serveur (Chasse : elle se joue dans le serveur public ; sinon Studio, ou téléportation ratée)
 local function retourSurPlace(joueur: Player)
-	-- shortcut: retour sur place (Studio ou téléportation ratée) : l'intro du client ne se rejoue pas, une 2e partie
-	-- dans la même session part sans écran titre ni chrono ; à revoir si lobby et parties partagent un jour un serveur.
+	-- shortcut: après un Ménage (Studio ou téléportation ratée), l'intro du client ne se rejoue pas : une 2e partie
+	-- dans la même session part sans écran titre ni chrono. La Chasse n'a pas d'intro : rien à rejouer.
+	local chasse = joueur:GetAttribute("Chasse") == true
 	joueur:SetAttribute("EnJeu", nil)
 	joueur:SetAttribute("DansLeManoir", nil) -- LobbyZones ne le replace plus au manoir ; Eclairage rend la lumière
+	joueur:SetAttribute("Chasse", nil) -- après DansLeManoir : l'intro du client ne démarre pas (Intro)
 	joueur:SetAttribute("ChefGroupe", nil)
 	joueur:SetAttribute("Invulnerable", false)
-	relancer(joueur, not equipierEnJeu(joueur)) -- manoir remis en ordre s'il n'y reste personne
+	relancer(joueur, not chasse and not equipierEnJeu(joueur)) -- manoir remis en ordre s'il n'y reste personne
 	joueur:LoadCharacter() -- seul spawn actif : Lobby.SpawnLobby
 	Evenements.Respawn:FireClient(joueur) -- le client ferme l'écran de fin ou de félicitations
 end
@@ -264,7 +266,7 @@ local function partirRejouer()
 		nouveauNumero(joueur)
 		enRoute[joueur] = "rejouer"
 	end
-	DepartGroupe.envoyer(membres, Modes.courant().nom, false, function()
+	DepartGroupe.envoyer(membres, Modes.courant().nom, function()
 		for _, joueur in membres do
 			if enRoute[joueur] then
 				enRoute[joueur] = nil
@@ -390,7 +392,7 @@ local function surContact(joueur: unknown)
 
 	Evenements.JoueurAttrape:FireClient(j, restantes, clePerdue, cause)
 	for _, autre in Players:GetPlayers() do
-		if autre ~= j then
+		if autre ~= j and autre:GetAttribute("EnJeu") == true then -- pas ceux du lobby
 			Evenements.CriLointain:FireClient(autre, "CRI_ATTRAPAGE")
 		end
 	end
@@ -502,15 +504,15 @@ local function gagnerEnEquipe(pilote: Player?)
 	end
 end
 
--- « Retour au lobby » (écran de fin, ou entre deux manches de Chasse) et « Rejouer » (écran de fin, Ménage)
+-- « Retour au lobby » (écran de fin), « Quitter la chasse » (à tout moment) et « Rejouer » (écran de fin, Ménage)
 Evenements.ChoixFin.OnServerEvent:Connect(function(joueur: Player, choix: unknown)
-	-- en Chasse, on peut partir entre deux manches
-	local pause = workspace:GetAttribute("TypePartie") == "Chasse" and joueur:GetAttribute("EnJeu") == true
-		and workspace:GetAttribute("ManchePhase") ~= "chasse"
 	if rejoue[joueur] then
 		return -- départ déjà demandé
 	end
-	if choix == "Lobby" and (surFin[joueur] or pause) then
+	local chasse = joueur:GetAttribute("Chasse") == true
+	if choix == "Lobby" and chasse and joueur:GetAttribute("DansLeManoir") ~= true then
+		joueur:SetAttribute("Chasse", nil) -- encore au lobby : il attendait la prochaine manche
+	elseif choix == "Lobby" and (surFin[joueur] or chasse) then
 		retourAuLobby(joueur)
 	elseif choix == "Rejouer" and surFin[joueur] and workspace:GetAttribute("TypePartie") ~= "Chasse" then
 		demanderRejouer(joueur)

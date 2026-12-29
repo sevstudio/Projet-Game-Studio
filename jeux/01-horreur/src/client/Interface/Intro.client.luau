@@ -67,34 +67,28 @@ local DUREE_TRAVELLING = 40 -- secondes pour un aller ; puis retour (aller-retou
 -- Plans, durées, lumière et sons : en haut de CinematiqueArrivee.luau.
 
 -- ===== Dans la cour : nuit et brume, pour ce joueur seulement =====
-if joueur:GetAttribute("DansLeManoir") ~= true then
+-- La Chasse se joue sans intro, dans ce même serveur : on attend un départ en Ménage, la nuit suit les allers-retours.
+local function enMenage(): boolean
+	return joueur:GetAttribute("DansLeManoir") == true and joueur:GetAttribute("Chasse") ~= true
+end
+if not enMenage() then
 	local Lighting = game:GetService("Lighting")
 	local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere")
 	local heure = Lighting.ClockTime
 	local densite = atmosphere and atmosphere.Density
 	local couleur = atmosphere and atmosphere.Color
-	Lighting.ClockTime = 0
-	if atmosphere then
-		atmosphere.Density = 0.38
-		atmosphere.Color = Color3.fromRGB(70, 78, 96)
+	local function nuit(active: boolean)
+		Lighting.ClockTime = if active then 0 else heure
+		if atmosphere then
+			atmosphere.Density = if active then 0.38 else densite :: number
+			atmosphere.Color = if active then Color3.fromRGB(70, 78, 96) else couleur :: Color3
+		end
 	end
-	while joueur:GetAttribute("DansLeManoir") ~= true do
-		joueur:GetAttributeChangedSignal("DansLeManoir"):Wait()
+	while not enMenage() do
+		nuit(joueur:GetAttribute("DansLeManoir") ~= true and joueur:GetAttribute("Regarde") ~= true)
+		joueur.AttributeChanged:Wait()
 	end
-	Lighting.ClockTime = heure
-	if atmosphere then
-		atmosphere.Density = densite :: number
-		atmosphere.Color = couleur :: Color3
-	end
-end
-
--- Mode Chasse : d'autres règles (jauge, vies communes, pas de clé). Mêmes images, vraies captures du jeu.
-if workspace:GetAttribute("TypePartie") == "Chasse" then
-	FICHE = {
-		titre = "Un contre tous",
-		texte = "L'un de vous est le monstre. Les autres nettoient pour remplir la jauge avant la fin, sans se faire attraper.",
-		image = "rbxassetid://87996993223887",
-	}
+	nuit(false)
 end
 
 -- ===== Écran =====

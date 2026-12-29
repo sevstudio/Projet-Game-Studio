@@ -34,7 +34,6 @@ end
 
 -- ===== Zoom =====
 local zoomAvant = joueur.CameraMaxZoomDistance
-joueur.CameraMaxZoomDistance = math.min(zoomAvant, ZOOM_LOBBY)
 
 -- ===== Sons =====
 local sons: { [Instance]: Sound } = {}
@@ -66,9 +65,6 @@ local function debrancher(source: Instance)
 end
 CollectionService:GetInstanceAddedSignal("LobbySon"):Connect(brancher)
 CollectionService:GetInstanceRemovedSignal("LobbySon"):Connect(debrancher)
-for _, source in CollectionService:GetTagged("LobbySon") do
-	brancher(source)
-end
 
 -- ===== Feu qui vacille =====
 local base: { [PointLight]: number } = {}
@@ -85,25 +81,34 @@ for _, l in CollectionService:GetTagged("LobbyFeu") do
 	suivreFeu(l)
 end
 local graine = math.random() * 100
-local battement = RunService.Heartbeat:Connect(function()
+local function vaciller()
 	local t = os.clock() + graine
 	-- deux sinus désaccordés + un peu de bruit : vacillement irrégulier, sans à-coups
 	local f = 1 + 0.12 * math.sin(t * 7.3) + 0.08 * math.sin(t * 13.1 + 1.7) + 0.06 * math.noise(t * 3, graine)
 	for l, b in base do
 		l.Brightness = b * f
 	end
-end)
+end
 
--- ===== Départ vers le manoir : tout s'arrête et le zoom revient =====
-local depart: RBXScriptConnection
-depart = joueur:GetAttributeChangedSignal("DansLeManoir"):Connect(function()
+-- ===== Allers-retours : au manoir tout s'arrête et le zoom revient ; de retour de la Chasse, tout reprend =====
+local battement: RBXScriptConnection? = nil
+local function suivre()
 	if dansLeLobby() then
+		joueur.CameraMaxZoomDistance = math.min(zoomAvant, ZOOM_LOBBY)
+		battement = battement or RunService.Heartbeat:Connect(vaciller)
+		for _, source in CollectionService:GetTagged("LobbySon") do
+			brancher(source)
+		end
 		return
 	end
-	depart:Disconnect()
-	battement:Disconnect()
+	if battement then
+		battement:Disconnect()
+		battement = nil
+	end
 	for source in sons do
 		debrancher(source)
 	end
 	joueur.CameraMaxZoomDistance = zoomAvant
-end)
+end
+joueur:GetAttributeChangedSignal("DansLeManoir"):Connect(suivre)
+suivre()

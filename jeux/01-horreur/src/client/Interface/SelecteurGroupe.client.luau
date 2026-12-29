@@ -2,7 +2,9 @@
 --[[
 	Rôle    : panneau affiché au premier joueur d'un cercle du lobby : combien de joueurs, quel mode (Facile,
 	          Normal, Difficile), et « Jouer maintenant » pour partir sans attendre la fin du décompte
-	          (LancerGroupe, revérifié par le serveur). Cercle rouge (Chasse) : de 2 à 16 joueurs, pas de mode.
+	          (LancerGroupe, revérifié par le serveur). Les cercles rouges (Chasse) n'ont pas de panneau.
+	          Joueur inscrit à la Chasse qui entre dans un cercle de ménage : on lui demande d'abord s'il la quitte.
+	          Oui : le serveur le désinscrit et ce panneau s'ouvre ; non : il revient au point d'apparition du lobby.
 	          Le serveur (LobbyZones) pose les attributs « ChoixJoueurs » et « ChoixMode » ; un clic envoie
 	          ChoisirJoueurs ou ChoisirMode, revérifiés côté serveur, et le bouton allumé ne suit que sa réponse.
 	          Souris, tactile (Activated) et manette (bouton Select pour naviguer dans l'interface).
@@ -11,14 +13,15 @@
 	Date    : 2026-12-10 (modifié : 2026-12-23, ouverture immédiate dans le cercle ; 2026-12-29, Chasse, nouveau style)
 ]]
 
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 
 local Partage = ReplicatedStorage:WaitForChild("Shared")
 local Reglages = require(Partage:WaitForChild("Reglages"))
 local Modes = require(Partage:WaitForChild("Modes"))
-local ReglagesChasse = require(Partage:WaitForChild("ReglagesChasse"))
 local E = require(script.Parent:WaitForChild("ElementsInterface"))
 
 local LARGEUR, HAUTEUR = 500, 330 -- pixels de dessin, réduits d'un bloc sur petit écran
@@ -102,15 +105,12 @@ for n = 1, Reglages.LOBBY_MAX_JOUEURS do
 	table.insert(nombres, n)
 end
 
-local titre = texte("Titre", 1, "Ménage", E.POLICE_TITRE, 36, E.SANG)
+texte("Titre", 1, "Ménage", E.POLICE_TITRE, 36, E.SANG)
 texte("TitreJoueurs", 2, "Combien de joueurs ?", E.POLICE_TEXTE, 24, E.PAPIER)
 local boutonsJoueurs = rangee("Joueurs", 3, nombres, function(n)
 	choisirJoueurs:FireServer(n)
 end)
-local boutonsChasse = rangee("JoueursChasse", 3, ReglagesChasse.CHOIX_JOUEURS :: any, function(n)
-	choisirJoueurs:FireServer(n)
-end)
-local consigne = texte("Consigne", 4, "", E.POLICE_TEXTE, 24, E.PAPIER)
+texte("Consigne", 4, "Quel mode ?", E.POLICE_TEXTE, 24, E.PAPIER)
 local boutonsMode = rangee("Modes", 5, Modes.ORDRE :: any, function(nom)
 	choisirMode:FireServer(nom)
 end)
@@ -127,7 +127,51 @@ local function marquer(boutons: { [any]: TextButton }, choix: any)
 	end
 end
 
--- Le cercle où se trouve notre personnage (nil sinon)
+-- ===== « Quitter la chasse ? » =====
+local question = Instance.new("ScreenGui")
+question.Name = "QuestionChasse"
+question.ResetOnSpawn = false
+question.DisplayOrder = 21
+question.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+question.Enabled = false
+question:SetAttribute("Lobby", true)
+local voile = Instance.new("Frame") -- éteint le bandeau et le panneau du cercle derrière la question
+voile.Name = "Voile"
+voile.AnchorPoint = Vector2.new(0.5, 0.5)
+voile.Position = UDim2.fromScale(0.5, 0.5)
+voile.Size = UDim2.fromScale(2, 2) -- déborde des marges de sécurité
+voile.BackgroundColor3 = E.NOIR
+voile.BackgroundTransparency = 0.2
+voile.BorderSizePixel = 0
+voile.Active = true
+voile.Parent = question
+local REPOS_QUESTION = UDim2.fromScale(0.5, 0.5)
+local demande = E.feuille(question, "Demande", REPOS_QUESTION, UDim2.fromOffset(500, 190), true)
+demande.ZIndex = 2
+E.adapter(demande, 540, 230)
+local titreQuestion = E.texteCentre(demande, "Titre", 0.24, 0.22, E.POLICE_TITRE, 18, 32)
+titreQuestion.Text = "Quitter le mode Chasse ?"
+titreQuestion.TextColor3 = E.SANG
+E.texteCentre(demande, "Detail", 0.46, 0.15, E.POLICE_TEXTE, 14, 24).Text = "Ce cercle lance une partie de Ménage."
+E.bouton(demande, "Oui", "Oui, quitter", UDim2.fromScale(0.27, 0.77), UDim2.fromOffset(210, 58), "principal").Activated:Connect(function()
+	(ReplicatedStorage:WaitForChild("Evenements"):WaitForChild("ChoixFin") :: RemoteEvent):FireServer("Lobby")
+end)
+local rester = E.bouton(demande, "Non", "Non, rester", UDim2.fromScale(0.73, 0.77), UDim2.fromOffset(210, 58))
+rester.Activated:Connect(function()
+	(ReplicatedStorage:WaitForChild("RevenirAuSpawn") :: RemoteEvent):FireServer()
+end)
+question:GetPropertyChangedSignal("Enabled"):Connect(function()
+	if question.Enabled then
+		E.poser(demande, REPOS_QUESTION, 0)
+		if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
+			GuiService.SelectedObject = rester
+		end
+	elseif GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(question) then
+		GuiService.SelectedObject = nil
+	end
+end)
+
+-- Le cercle de ménage où se trouve notre personnage (nil sinon)
 local dossierZones = workspace:WaitForChild("Lobby"):WaitForChild("Zones")
 local function cercle(): Instance?
 	local racine = joueur.Character and joueur.Character:FindFirstChild("HumanoidRootPart")
@@ -137,7 +181,7 @@ local function cercle(): Instance?
 	end
 	for _, zone in dossierZones:GetChildren() do
 		local anneau = zone:FindFirstChild("Anneau")
-		if anneau and anneau:IsA("BasePart") then
+		if anneau and anneau:IsA("BasePart") and zone:GetAttribute("Jeu") ~= "Chasse" then
 			local ecart = racine.Position - anneau.Position
 			if Vector2.new(ecart.X, ecart.Z).Magnitude <= anneau.Size.Y / 2 and ecart.Y > 0 and ecart.Y < 14 then
 				return zone
@@ -145,18 +189,6 @@ local function cercle(): Instance?
 		end
 	end
 	return nil
-end
-
-local function habiller(zone: Instance?)
-	if not zone then
-		return
-	end
-	local chasse = zone:GetAttribute("Jeu") == "Chasse"
-	titre.Text = if chasse then "Chasse" else "Ménage"
-	consigne.Text = if chasse then "2 joueurs au moins. Un monstre, contre tous les autres." else "Quel mode ?"
-	;(contenu:FindFirstChild("Modes") :: Frame).Visible = not chasse
-	;(contenu:FindFirstChild("Joueurs") :: Frame).Visible = not chasse
-	;(contenu:FindFirstChild("JoueursChasse") :: Frame).Visible = chasse
 end
 
 -- la feuille se pose à l'ouverture
@@ -170,9 +202,7 @@ end)
 local function afficher()
 	local n = joueur:GetAttribute("ChoixJoueurs")
 	ecran.Enabled = n ~= nil and joueur:GetAttribute("DansLeManoir") ~= true
-	habiller(cercle())
 	marquer(boutonsJoueurs, n)
-	marquer(boutonsChasse, n)
 	marquer(boutonsMode, joueur:GetAttribute("ChoixMode"))
 end
 for _, attribut in { "ChoixJoueurs", "ChoixMode" } do
@@ -191,10 +221,11 @@ RunService.Heartbeat:Connect(function()
 	end
 	dernier = t
 	local maintenant = cercle()
+	local inscrit = joueur:GetAttribute("Chasse") == true
+	question.Enabled = maintenant ~= nil and inscrit
 	if maintenant ~= dedans then
 		dedans = maintenant
-		if dedans then
-			habiller(dedans)
+		if dedans and not inscrit then
 			ecran.Enabled = true -- le serveur confirmera ou fermera le panneau
 		else
 			afficher() -- sorti du cercle : le serveur décide (attribut nil = fermé)
@@ -202,4 +233,5 @@ RunService.Heartbeat:Connect(function()
 	end
 end)
 ecran.Parent = joueur:WaitForChild("PlayerGui")
+question.Parent = ecran.Parent
 afficher()

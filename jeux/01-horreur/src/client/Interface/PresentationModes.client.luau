@@ -119,7 +119,7 @@ local function carte(nom: string, x: number, angle: number, image: string, accro
 			local lobby = workspace:FindFirstChild("Lobby")
 			local anneau = lobby and lobby:FindFirstChild(zone, true)
 			local cible = anneau and anneau:FindFirstChild("Anneau")
-			if joueur:GetAttribute("ChoixJoueurs") ~= nil or joueur:GetAttribute("DansLeManoir") == true then
+			if joueur:GetAttribute("ChoixJoueurs") ~= nil or joueur:GetAttribute("Chasse") == true or joueur:GetAttribute("DansLeManoir") == true then
 				task.defer(FlecheGuide.viser, nil) -- arrivé
 				return nil
 			end
@@ -144,12 +144,15 @@ local boutonMenage = carte("Ménage", 0.25, -0.8, "rbxassetid://114695352268573"
 carte("Chasse", 0.75, 0.8, "rbxassetid://87996993223887", "De 2 à 16 joueurs, un monstre contre tous.", {
 	"L'un de vous devient le monstre.",
 	"Nettoyez pour remplir la jauge.",
-	"Des manches de 4 minutes, à la suite.",
+	"Rejoins ou quitte quand tu veux.",
 }, "Chasse1", true)
 
+local function majRouvrir() -- dans un cercle, son panneau prend la place ; inscrit à la Chasse, son bandeau
+	rouvrir.Visible = joueur:GetAttribute("ChoixJoueurs") == nil and joueur:GetAttribute("Chasse") ~= true and not voile.Visible
+end
 function fermer()
 	voile.Visible = false
-	rouvrir.Visible = joueur:GetAttribute("ChoixJoueurs") == nil -- dans un cercle, son panneau prend la place
+	majRouvrir()
 	GuiService.SelectedObject = nil
 	ContextActionService:UnbindAction("FermerPresentation")
 end
@@ -173,15 +176,14 @@ end
 rouvrir.Activated:Connect(ouvrir)
 
 joueur:GetAttributeChangedSignal("DansLeManoir"):Connect(function()
-	if joueur:GetAttribute("DansLeManoir") == true then
+	local dedans = joueur:GetAttribute("DansLeManoir") == true
+	if dedans then
 		fermer()
-		ecran.Enabled = false
 	end
+	ecran.Enabled = not dedans -- on revient de la Chasse sans changer de serveur
 end)
-joueur:GetAttributeChangedSignal("ChoixJoueurs"):Connect(function()
-	-- le panneau du cercle prend la place ; « Les modes » gênerait
-	rouvrir.Visible = joueur:GetAttribute("ChoixJoueurs") == nil and not voile.Visible
-end)
+joueur:GetAttributeChangedSignal("ChoixJoueurs"):Connect(majRouvrir)
+joueur:GetAttributeChangedSignal("Chasse"):Connect(fermer) -- inscrit : il a choisi ; désinscrit : « Les modes » revient
 ecran.Parent = joueur:WaitForChild("PlayerGui")
 
 -- Serveur de partie : DansLeManoir arrive dans la première seconde, on ne montre rien

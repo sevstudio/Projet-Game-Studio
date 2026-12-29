@@ -135,15 +135,11 @@ local commandes: { Commande } = {
 		deplacer(joueur, spawn.Position + Vector3.yAxis * 4)
 		return nil
 	end },
-	{ nom = "chasse", aide = "lance une partie en mode Chasse (seul : tape /gratuit avant)", action = function(joueur)
-		local spawn = workspace:FindFirstChild("SpawnLocation")
-		if joueur:GetAttribute("DansLeManoir") == true or not (spawn and spawn:IsA("BasePart")) then
+	{ nom = "chasse", aide = "t'inscrit à la Chasse, comme le cercle rouge (seul : tape /gratuit avant)", action = function(joueur)
+		if joueur:GetAttribute("DansLeManoir") == true then
 			return "La Chasse se lance depuis le lobby."
 		end
-		workspace:SetAttribute("JoueursAttendus", 1)
-		workspace:SetAttribute("TypePartie", "Chasse")
-		joueur:SetAttribute("DansLeManoir", true)
-		deplacer(joueur, spawn.Position + Vector3.yAxis * 4)
+		joueur:SetAttribute("Chasse", true)
 		return nil
 	end },
 	{ nom = "monstre", aide = "deviens le monstre, même seul (encore /monstre : reprends ton corps)", action = function(joueur)

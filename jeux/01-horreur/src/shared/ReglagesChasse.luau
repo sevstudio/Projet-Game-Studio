@@ -12,12 +12,9 @@
 local R = {
 	JOUEURS_MIN = 2,
 	JOUEURS_MAX = 16,
-	CHOIX_JOUEURS = table.freeze({ 2, 4, 8, 12, 16 }), -- boutons du cercle rouge
-	DELAI_CERCLE = 40,        -- secondes de décompte dans le lobby : plus de monde à réunir qu'au ménage
-	ATTENTE = 45,             -- secondes à attendre ceux qui sont encore dans l'intro
 	AVANCE = 15,              -- début de manche : le monstre reste cloué sur place
 	DUREE = 240,              -- secondes d'une manche, avance comprise ; au bout, le monstre gagne
-	PAUSE = 20,               -- entre deux manches : résultat, achat, retour au lobby
+	PAUSE = 20,               -- « Début de la chasse dans… » : avant chaque manche, on peut acheter ou quitter
 
 	-- Jauge : ce que vaut une tache nettoyée (le slime des murs prend deux fois plus de temps)
 	VALEUR = table.freeze({ Sol = 1, Mur = 2 }),

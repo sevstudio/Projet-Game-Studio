@@ -343,9 +343,17 @@ end)
 
 RemoteSprint.obtenir().OnServerEvent:Connect(Pilotage.courir)
 
-Players.PlayerAdded:Connect(chargerTours)
+local function arrivee(joueur: Player)
+	joueur:GetAttributeChangedSignal("Chasse"):Connect(function()
+		if joueur:GetAttribute("Chasse") ~= true then
+			sortirDeLaFile(joueur) -- il quitte la chasse ; son tour n'était pas encore retiré
+		end
+	end)
+	chargerTours(joueur)
+end
+Players.PlayerAdded:Connect(arrivee)
 for _, joueur in Players:GetPlayers() do
-	task.spawn(chargerTours, joueur)
+	task.spawn(arrivee, joueur)
 end
 Players.PlayerRemoving:Connect(function(joueur)
 	sortirDeLaFile(joueur)

@@ -1,17 +1,20 @@
 --!strict
 --[[
-	Rôle    : mode Chasse, jusqu'à 16 joueurs, manche après manche dans le même serveur. Activé par
-	          workspace.TypePartie = « Chasse », posé par LobbyZones.server à l'arrivée d'un groupe d'un cercle rouge.
+	Rôle    : mode Chasse, jusqu'à 16 joueurs, manche après manche dans le manoir du serveur public (les groupes de
+	          ménage, eux, partent sur leur propre serveur). Joue avec les inscrits : attribut « Chasse » du Player, posé
+	          par LobbyZones (cercle rouge), retiré par Vies (« Quitter la chasse »). Dès 2 inscrits : compte à rebours
+	          de PAUSE secondes, puis tous entrent dans le manoir. Inscrit pendant une manche : il reste au lobby en
+	          spectateur (pas d'attribut EnJeu, client/Interface/SpectateurChasse) et entre à la suivante.
 	          Une manche : un joueur devient le monstre (celui qui l'a acheté, sinon tirage au sort), cloué AVANCE
 	          secondes ; des taches apparaissent au hasard ; chaque tache nettoyée remplit la jauge commune.
 	          - Jauge pleine : les proies gagnent.
 	          - Plus de vies d'équipe, ou temps écoulé : le monstre gagne.
-	          Puis PAUSE secondes (monstre figé, tout le monde dans le hall) et on recommence.
-	          Pas de clé ni de porte dans ce mode. Chiffres et équilibre : Shared/ReglagesChasse.
+	          Puis de nouveau le compte à rebours (monstre figé, tout le monde dans le hall), et on recommence.
+	          Pas de clé ni de porte dans ce mode : workspace.TypePartie = « Chasse ». Chiffres et équilibre : Shared/ReglagesChasse.
 	          Attributs de workspace lus par le client (Interface/AvisChasse, HUD, Chrono) :
-	            ManchePhase (« attente », « pause », « chasse »), MancheDebut (le monstre peut bouger), MancheFin,
-	            MancheResultat (« proies », « monstre » ou nil), JaugeFaits, JaugeObjectif, ViesEquipe.
-	          Groupe trop petit à l'arrivée (un seul joueur) : partie de ménage normale, avec le monstre du jeu.
+	            ManchePhase (« attente » : il manque un joueur, « pause » : compte à rebours, « chasse »), MancheDebut
+	            (le monstre peut bouger), MancheFin (fin de la manche ou du compte à rebours), MancheResultat
+	            (« proies », « monstre », « annulee », nil avant la première), JaugeFaits, JaugeObjectif, ViesEquipe.
 	Origine : ÉCRIT PAR CLAUDE
 	Auteur  : Romain Lesur
 	Date    : 2026-12-29
@@ -39,9 +42,20 @@ local facteur = 1             -- difficulté du ménage, suit les résultats de 
 local dernier: Player? = nil  -- monstre de la manche précédente : pas deux fois de suite au tirage
 local enChasse = false
 
-local function presents(): { Player }
+local function inscrits(): { Player }
 	local liste = {}
 	for _, joueur in Players:GetPlayers() do
+		if joueur:GetAttribute("Chasse") == true then
+			table.insert(liste, joueur)
+		end
+	end
+	return liste
+end
+
+-- Les inscrits qui jouent la manche (pas les spectateurs)
+local function presents(): { Player }
+	local liste = {}
+	for _, joueur in inscrits() do
 		if joueur:GetAttribute("EnJeu") == true then
 			table.insert(liste, joueur)
 		end
@@ -70,19 +84,21 @@ local function equiper()
 	end
 end
 
--- Tout le groupe est prêt, ou on a assez attendu les retardataires depuis le premier prêt
-local function attendreGroupe(): number
-	local premier: number? = nil
-	while true do
-		local nombre = #presents()
-		local attendus = workspace:GetAttribute("JoueursAttendus")
-		if nombre > 0 then
-			premier = premier or os.clock()
-			if (type(attendus) == "number" and nombre >= attendus) or os.clock() - (premier :: number) > R.ATTENTE then
-				return nombre
-			end
+-- Les inscrits encore au lobby (compte à rebours fini, ou spectateurs de la manche d'avant) rejoignent le hall
+local function entrer()
+	local spawn = workspace:FindFirstChild("SpawnLocation")
+	for rang, joueur in inscrits() do
+		if joueur:GetAttribute("DansLeManoir") == true then
+			continue
 		end
-		task.wait(0.5)
+		joueur:SetAttribute("PointsPartie", 0)
+		joueur:SetAttribute("Invulnerable", false)
+		joueur:SetAttribute("DebutPartie", workspace:GetServerTimeNow())
+		joueur:SetAttribute("DansLeManoir", true) -- en train de réapparaître : LobbyZones le placera
+		joueur:SetAttribute("EnJeu", true)
+		if joueur.Character and spawn and spawn:IsA("BasePart") then
+			joueur.Character:PivotTo(spawn.CFrame * R.place(rang))
+		end
 	end
 end
 
@@ -188,65 +204,83 @@ local function rassembler()
 	end
 end
 
-local function jouer()
-	if not assez(attendreGroupe()) then
-		workspace:SetAttribute("TypePartie", nil)
-		annoncer("Pas assez de joueurs pour la chasse : le monstre rôde tout seul.")
-		return
-	end
-	local tachesChasse = ServerStorage:WaitForChild("TachesChasse") :: BindableEvent
-	local partieGagnee = ServerStorage:WaitForChild("PartieGagnee") :: BindableEvent
-	tachesChasse:Fire("vider")
-	workspace:SetAttribute("ManchePhase", "attente")
-	equiper()
-	while monstre:GetAttribute("Present") ~= true do
-		task.wait(0.1)
-	end
-	local chambre = monstre:GetPivot() -- il y revient à chaque manche
-	while monstre:GetAttribute("Etat") == "attente" or workspace:GetServerTimeNow() < (workspace:GetAttribute("CinematiqueFin") :: number? or 0) do
-		task.wait(0.1)
-	end
-
-	while true do
-		while not assez(#presents()) do -- les autres sont partis : on attend, ou on rentre au lobby (AvisChasse)
-			workspace:SetAttribute("ManchePhase", "attente")
+-- Assez d'inscrits pour lancer ; en attendant, celui qui est resté dans le hall ne risque rien
+local function attendreInscrits()
+	while not assez(#inscrits()) do
+		workspace:SetAttribute("ManchePhase", "attente")
+		workspace:SetAttribute("MancheResultat", nil)
+		if workspace:GetAttribute("TypePartie") == "Chasse" then
 			workspace:SetAttribute("CinematiqueFin", workspace:GetServerTimeNow() + 2)
-			task.wait(1)
 		end
-		local chasseur, paye = designer()
-		if not chasseur then
-			task.wait(1)
-			continue
-		end
-		dernier = chasseur
-		local gagnant = manche(chasseur, tachesChasse)
-		if gagnant then
-			facteur = R.facteurSuivant(facteur, gagnant == "proies")
-			for _, joueur in presents() do
-				local achete = paye and joueur == chasseur -- un grade ne se paie pas
-				if (joueur == chasseur) == (gagnant == "monstre") and not achete then
-					partieGagnee:Fire(joueur, joueur == chasseur) -- points de grade
-				end
-			end
-		elseif paye and chasseur.Parent == Players then -- plus personne en face : son tour lui est rendu
-			(ServerStorage:WaitForChild("ProchainMonstre") :: BindableFunction):Invoke("rendre", chasseur)
-		end
-
-		local fin = workspace:GetServerTimeNow() + R.PAUSE
-		workspace:SetAttribute("CinematiqueFin", fin) -- le monstre est figé, personne n'est attrapé
-		workspace:SetAttribute("MancheResultat", gagnant)
-		workspace:SetAttribute("MancheFin", fin)
-		workspace:SetAttribute("ManchePhase", "pause") -- Cachettes.server ouvre les armoires
-		tachesChasse:Fire("vider")
-		Pilotage.rendre()
-		task.wait(1)
-		rassembler()
-		monstre:PivotTo(chambre)
-		task.wait(math.max(0, fin - workspace:GetServerTimeNow()) + 0.3) -- 0,3 s : MonstreIA quitte l'état « joueur »
+		task.wait(0.5)
 	end
+	workspace:SetAttribute("TypePartie", "Chasse")
 end
 
-while workspace:GetAttribute("TypePartie") ~= "Chasse" do
-	workspace:GetAttributeChangedSignal("TypePartie"):Wait()
+-- « Début de la chasse dans… » ; faux s'il ne reste plus assez d'inscrits
+local function compterARebours(): boolean
+	local fin = workspace:GetServerTimeNow() + R.PAUSE
+	workspace:SetAttribute("CinematiqueFin", fin) -- le monstre est figé, personne n'est attrapé
+	workspace:SetAttribute("MancheFin", fin)
+	workspace:SetAttribute("ManchePhase", "pause") -- Cachettes.server ouvre les armoires
+	while workspace:GetServerTimeNow() < fin do
+		if not assez(#inscrits()) then
+			return false
+		end
+		task.wait(0.25)
+	end
+	task.wait(0.3) -- MonstreIA quitte l'état « joueur »
+	return true
 end
-jouer()
+
+local tachesChasse = ServerStorage:WaitForChild("TachesChasse") :: BindableEvent
+local partieGagnee = ServerStorage:WaitForChild("PartieGagnee") :: BindableEvent
+local chambre: CFrame? = nil -- où le monstre apparaît : il y revient à chaque manche
+
+while true do
+	attendreInscrits()
+	tachesChasse:Fire("vider")
+	if not compterARebours() then
+		continue
+	end
+	entrer()
+	equiper() -- la première fois, réveille le monstre
+	while assez(#presents()) and monstre:GetAttribute("Present") ~= true do
+		task.wait(0.1)
+	end
+	chambre = chambre or monstre:GetPivot()
+	while assez(#presents()) and (monstre:GetAttribute("Etat") == "attente"
+		or workspace:GetServerTimeNow() < (workspace:GetAttribute("CinematiqueFin") :: number? or 0)) do
+		task.wait(0.1)
+	end
+	entrer() -- inscrits pendant le réveil du monstre
+	if not assez(#presents()) then
+		continue
+	end
+	local chasseur, paye = designer()
+	if not chasseur then
+		continue
+	end
+	dernier = chasseur
+	local gagnant = manche(chasseur, tachesChasse)
+	if gagnant then
+		facteur = R.facteurSuivant(facteur, gagnant == "proies")
+		for _, joueur in presents() do
+			local achete = paye and joueur == chasseur -- un grade ne se paie pas
+			if (joueur == chasseur) == (gagnant == "monstre") and not achete then
+				partieGagnee:Fire(joueur, joueur == chasseur) -- points de grade
+			end
+		end
+	elseif paye and chasseur:GetAttribute("EnJeu") == true then
+		-- plus personne en face : son tour lui est rendu. S'il a quitté lui-même, non (il rejouerait sans fin).
+		task.spawn(function()
+			(ServerStorage:WaitForChild("ProchainMonstre") :: BindableFunction):Invoke("rendre", chasseur)
+		end)
+	end
+	workspace:SetAttribute("MancheResultat", gagnant or "annulee")
+	Pilotage.rendre()
+	task.delay(1, function()
+		rassembler()
+		monstre:PivotTo(chambre :: CFrame)
+	end)
+end

@@ -21,7 +21,7 @@
 
 - `ServerStorage.TempsVictoire` (BindableEvent, serveur : userId, mode, secondes) : Vies -> Classement.server, qui tient les OrderedDataStore `Temps_<mode>` (suffixe `_Studio` en Studio) et remplit `Workspace.Lobby.Tableaux`.
 
-**RemoteEvent client -> serveur** : `ReplicatedStorage.CommencerPartie` (aucun argument), envoyé par le lobby, sans effet après la première fois. `ReplicatedStorage.ChoisirMode` (nom du mode) et `ChoisirJoueurs` (1 à 4 ; 2 à 16 dans un cercle Chasse), acceptés seulement du premier joueur d'un cercle (le mode : manoir vide). `ReplicatedStorage.LancerGroupe` (aucun argument) : le premier joueur d'un cercle avance le départ à maintenant, seulement si un décompte est en cours.
+**RemoteEvent client -> serveur** : `ReplicatedStorage.CommencerPartie` (aucun argument), envoyé par le lobby, sans effet après la première fois. `ReplicatedStorage.ChoisirMode` (nom du mode) et `ChoisirJoueurs` (1 à 4), acceptés seulement du premier joueur d'un cercle (le mode : manoir vide). `ReplicatedStorage.LancerGroupe` (aucun argument) : le premier joueur d'un cercle avance le départ à maintenant, seulement si un décompte est en cours.
 
 **RemoteEvents serveur -> client** : `ReplicatedStorage.Evenements`, créés par `server/Evenements.luau`. Quatre vont du client au serveur, revérifiés là-bas : ChoixFin, DevenirMonstre, PiloterMonstre, SortirCachette.
 | Nom | Envoyé à | Arguments | Quand |
@@ -35,7 +35,7 @@
 | Victoire | chaque joueur `EnJeu` sauf le monstre (victoire d'équipe) | durée de la partie (s), nom du mode, vies restantes | toutes les taches propres et un joueur ouvre `PorteEntree` (invite « Ouvrir la porte ») avec l'outil `CleManoir` EN MAIN ; écran jusqu'à `ChoixFin` ou DELAI_CHOIX_FIN, puis relance (`Respawn`) |
 | MonstreApparu | chaque joueur `EnJeu` | position de la tête (Vector3), regard (Vector3) | premier balai ramassé : le monstre apparaît dans sa chambre ; cinématique `client/CinematiqueMonstre` ; `CinematiqueFin` le fige DUREE_CINEMATIQUE_MONSTRE s |
 | PorteRefusee | le joueur qui a essayé | message (texte) | porte essayée sans la clé (« La porte est fermée à clé. ») ou clé pas en main (« Il te faut la clé en main. ») |
-| ChoixFin (client -> serveur) | — | « Lobby » | accepté seulement d'un joueur sur l'écran de victoire, ou en mode Chasse hors d'une manche ; retour au lobby (TeleportAsync vers un serveur public, `SpawnLobby` dans Studio) |
+| ChoixFin (client -> serveur) | — | « Lobby » | accepté d'un joueur sur l'écran de victoire, ou d'un inscrit à la Chasse à tout moment (encore au lobby : il est seulement désinscrit) ; retour au lobby (TeleportAsync vers un serveur public, `SpawnLobby` dans Studio) |
 | LeurreSonne | tous les joueurs | l'objet, son type | un leurre se met à sonner (`client/Leurres` joue le son) |
 | SortirCachette (client -> serveur) | — | aucun | sort de l'armoire où le serveur a mis ce joueur |
 | AnnonceMonstre | un joueur ou tous | message (texte) | un joueur devient le monstre, ou refus expliqué |
@@ -60,8 +60,10 @@
 - Orchestrateur : `shared/Reglages.luau`, `shared/Sons.luau`, `server/Evenements.luau`, `client/Audio/Lecteur.luau` (création des sons, `nil` + warn si l'ID est vide), ce fichier.
 
 **Mode Chasse (29/12/2026)** : `server/Chasse.server.luau` (manches), chiffres dans `shared/ReglagesChasse.luau`.
-- `workspace.TypePartie` = « Chasse » (posé par `LobbyZones.server` à l'arrivée d'un groupe d'un cercle dont l'attribut `Jeu` vaut « Chasse » ; absent = ménage) et `JoueursAttendus` (taille du groupe).
-- Écrits par `Chasse.server` sur `workspace` : `ManchePhase` (attente, chasse, pause), `MancheDebut` (le monstre peut avancer), `MancheFin` (fin de la manche ou de la pause), `MancheResultat` (proies, monstre, absent = annulée), `JaugeFaits`, `JaugeObjectif`, `ViesEquipe` (`Vies.server` la baisse à chaque prise). L'attribut `Vies` du joueur ne bouge pas dans ce mode.
+- La Chasse se joue dans le manoir du serveur public ; seuls les groupes de ménage partent sur un serveur réservé. Attribut `Chasse` du joueur = inscrit (posé par `LobbyZones.server` à l'entrée d'un cercle dont l'attribut `Jeu` vaut « Chasse », retiré par `Vies.server`). Inscrit sans `EnJeu` = au lobby, ou spectateur pendant une manche ; `Chasse.server` lui pose `DansLeManoir` et `EnJeu` à la fin du compte à rebours.
+- `workspace.TypePartie` = « Chasse » (posé par `Chasse.server` dès qu'il y a assez d'inscrits ; absent = ménage). Attribut LOCAL `Regarde` : ce client regarde la manche (`client/Interface/SpectateurChasse`).
+- `ReplicatedStorage.RevenirAuSpawn` (client -> serveur, aucun argument) : un inscrit resté au lobby revient à `SpawnLobby` (réponse « Non » à « Quitter le mode Chasse ? »).
+- Écrits par `Chasse.server` sur `workspace` : `ManchePhase` (attente : il manque un joueur ; pause : compte à rebours ; chasse), `MancheDebut` (le monstre peut avancer), `MancheFin` (fin de la manche ou de la pause), `MancheResultat` (proies, monstre, annulee ; absent avant la première manche), `JaugeFaits`, `JaugeObjectif`, `ViesEquipe` (`Vies.server` la baisse à chaque prise). L'attribut `Vies` du joueur ne bouge pas dans ce mode.
 - `ServerStorage.TachesChasse` (BindableEvent : « vider », ou « salir » et un nombre) : Chasse -> Taches. `ServerStorage.ProchainMonstre` (BindableFunction : « prendre » rend le prochain acheteur, son tour retiré ; « rendre », joueur) : Chasse -> MonstreJoueur. `MonstreReserve` (joueur) = son rang dans la file.
 - Pas de clé, de porte ni de flèche d'aide dans ce mode. Pause : `CinematiqueFin` fige le monstre, les armoires s'ouvrent, tout le monde revient dans le hall.
 

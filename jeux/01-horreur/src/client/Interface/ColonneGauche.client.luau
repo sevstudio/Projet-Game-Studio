@@ -7,7 +7,7 @@
 	          Menu Réglages : volume de la musique et des effets (SoundGroup Musique et Effets créés par
 	          Audio/Lecteur), luminosité, sensibilité de la souris (souris seulement : la propriété ne
 	          touche ni le doigt ni la manette), flashs réduits (attribut local FlashsReduits), rappel des
-	          touches. Le jeu continue derrière.
+	          touches ; en Chasse, « Quitter la chasse » (ChoixFin, décidé par Vies.server). Le jeu continue derrière.
 	          En bas à gauche sur ordinateur ; en tactile, sous le chrono (le bas gauche est au
 	          joystick). Les achats sont à droite (Boutique). Caché au lobby et pendant l'intro (attribut EnJeu). Ne décide rien.
 	Origine : ÉCRIT PAR CLAUDE
@@ -313,11 +313,15 @@ end)
 
 local fermer = E.bouton(feuille, "Fermer", "Fermer", UDim2.fromOffset(340, 291), UDim2.fromOffset(200, HAUTEUR), "principal")
 fermer.Modal = true -- libère la souris si la caméra la bloque
+local quitter = E.bouton(feuille, "QuitterChasse", "Quitter la chasse", UDim2.fromOffset(177, 291), UDim2.fromOffset(310, HAUTEUR))
 
 local function ouvrir(visible: boolean)
 	menu.ecran.Enabled = visible
 	menu.groupe.GroupTransparency = 0
 	zoneSouris.Visible = appareil() == "Clavier" -- la sensibilité ne concerne que la souris
+	quitter.Visible = joueur:GetAttribute("Chasse") == true
+	fermer.Position = UDim2.fromOffset(if quitter.Visible then 503 else 340, 291)
+	fermer.Size = UDim2.fromOffset(if quitter.Visible then 310 else 200, HAUTEUR)
 	if visible and appareil() == "Manette" then
 		GuiService.SelectedObject = premier
 	elseif not visible and GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(menu.ecran) then
@@ -326,6 +330,10 @@ local function ouvrir(visible: boolean)
 end
 fermer.Activated:Connect(function()
 	ouvrir(false)
+end)
+quitter.Activated:Connect(function()
+	ouvrir(false)
+	;(ReplicatedStorage:WaitForChild("Evenements"):WaitForChild("ChoixFin") :: RemoteEvent):FireServer("Lobby")
 end)
 boutonReglages.Activated:Connect(function()
 	ouvrir(not menu.ecran.Enabled)

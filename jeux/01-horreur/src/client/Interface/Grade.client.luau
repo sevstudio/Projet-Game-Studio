@@ -58,6 +58,7 @@ local rangConnu: number? = nil
 local function maj()
 	local points = joueur:GetAttribute(Grades.ATTRIBUT_POINTS)
 	ecran.Enabled = type(points) == "number" and joueur:GetAttribute("DansLeManoir") ~= true
+		and joueur:GetAttribute("Chasse") ~= true -- sur téléphone, le bandeau de la Chasse passe au même endroit
 	if type(points) ~= "number" then
 		return
 	end
@@ -75,5 +76,6 @@ local function maj()
 end
 joueur:GetAttributeChangedSignal(Grades.ATTRIBUT_POINTS):Connect(maj)
 joueur:GetAttributeChangedSignal("DansLeManoir"):Connect(maj)
+joueur:GetAttributeChangedSignal("Chasse"):Connect(maj)
 ecran.Parent = joueur:WaitForChild("PlayerGui")
 maj()
