@@ -3,7 +3,7 @@
 	Rôle    : à l'arrivée au lobby, présentation courte des deux jeux : Ménage (hall) et Chasse (bibliothèque).
 	          « Y aller » ferme et montre les flèches jusqu'au cercle. Une seule fois par session (réglage gardé par
 	          TeleportService : pas de nouveau panneau au retour d'une partie) ; le bouton « Les modes » le rouvre.
-	          Échap n'est pas pris ; manette : B ferme. Purement visuel : le cercle fait tout le reste (LobbyZones).
+	          La croix ferme sans choisir (Échap n'est pas pris) ; manette : B ferme. Purement visuel : le cercle fait tout le reste (LobbyZones).
 	Origine : ÉCRIT PAR CLAUDE
 	Auteur  : Romain Lesur
 	Date    : 2026-12-29
@@ -128,6 +128,13 @@ local function carte(nom: string, x: number, angle: number, image: string, accro
 	end)
 	return b
 end
+
+-- Croix : fermer sans choisir, on visite le lobby librement
+local croix = E.bouton(cadre, "Croix", "X", UDim2.new(1, -28, 0, 24), UDim2.fromOffset(64, 64)) -- 45 px sur un petit téléphone
+croix.ZIndex = 4
+croix.Activated:Connect(function()
+	fermer()
+end)
 
 local boutonMenage = carte("Ménage", 0.25, -0.8, "rbxassetid://114695352268573", "De 1 à 4 joueurs, tous ensemble.", {
 	"Nettoie les taches, trouve la clé, sors.",
