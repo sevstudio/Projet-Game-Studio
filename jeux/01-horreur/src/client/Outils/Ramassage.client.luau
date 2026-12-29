@@ -33,7 +33,6 @@ local DELAI_ANTI_REPETITION = 0.4 -- secondes entre deux demandes
 
 local remotes = Remotes.obtenir()
 
--- Détecteur et affichage sont créés ici puis utilisés seulement par leur interface
 -- L'outil est-il déjà dans le sac ou en main ?
 local function dansLeSac(id: unknown): boolean
 	local joueur = Players.LocalPlayer
@@ -50,6 +49,7 @@ local function dansLeSac(id: unknown): boolean
 	return false
 end
 
+-- Détecteur et affichage sont créés ici puis utilisés seulement par leur interface
 local detecteur = DetecteurVisibilite.nouveau({
 	tag = Reglages.TAG_RAMASSABLE,
 	portee = Reglages.PORTEE_RAMASSAGE,

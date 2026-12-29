@@ -43,7 +43,7 @@ local MODES: { [string]: Mode } = {
 		vue = 1,
 		recherche = 1,
 		fouilleArmoires = 0,
-		delaiPassage = 100,
+		delaiPassage = 80,
 	}),
 	-- Mesuré le 2026-12-29 dans Studio (vrai monstre, joueur simulé et immobile devant chaque tache) :
 	-- 25 nettoyages, 200 s : 2 joueurs repérés, 4 passages à moins de 45 studs (un toutes les 50 s environ).
@@ -61,7 +61,7 @@ local MODES: { [string]: Mode } = {
 		vue = 0.85,                   -- 50 -> 42 studs, poursuite 65 -> 55, proximité 10 -> 8,5
 		recherche = 0.6,              -- 20 -> 12 s
 		fouilleArmoires = 0.25,
-		delaiPassage = 75,
+		delaiPassage = 50,
 	}),
 	Difficile = table.freeze({
 		nom = "Difficile",
@@ -77,7 +77,7 @@ local MODES: { [string]: Mode } = {
 		vue = 1,
 		recherche = 1,
 		fouilleArmoires = 0.5,
-		delaiPassage = 60,
+		delaiPassage = 40,
 	}),
 }
 
