@@ -21,6 +21,7 @@ local PLACES: { [string]: Place } = {
 	Nettoyer = { x = -82, y = -68, taille = 82 }, -- le geste le plus fréquent : le plus gros, en diagonale du pouce
 	Courir = { x = -98, y = 14, taille = 62 },
 	Prendre = { x = 6, y = -92, taille = 70 },
+	Doucement = { x = -168, y = -30, taille = 70 },
 }
 local SAUT = 70
 
@@ -38,6 +39,20 @@ do -- auto-vérification : aucun bouton n'en touche un autre, ni le saut
 end
 
 local BoutonTactile = {}
+local allumes: { [string]: boolean } = {} -- gardé quand le bouton est recréé (outil rangé puis repris)
+
+-- GetButton attend un instant, et Roblox mélange les réponses de deux appels qui se croisent (bouton jamais
+-- habillé, vu en jeu le 29/12) : un seul appel à la fois. Tout le code passe par ici.
+local occupe = false
+function BoutonTactile.trouver(action: string): any
+	while occupe do
+		task.wait()
+	end
+	occupe = true
+	local ok, bouton = pcall(ContextActionService.GetButton, ContextActionService, action)
+	occupe = false
+	return if ok then bouton else nil
+end
 
 local function boutonSaut(): GuiObject?
 	local tactile = (Players.LocalPlayer :: Player):WaitForChild("PlayerGui"):FindFirstChild("TouchGui")
@@ -93,7 +108,7 @@ function BoutonTactile.habiller(action: string, nom: string, principal: boolean?
 		local fin = os.clock() + 15
 		local bouton: any = nil
 		repeat
-			bouton = ContextActionService:GetButton(action)
+			bouton = BoutonTactile.trouver(action)
 			if not bouton then
 				if os.clock() > fin then
 					return -- pas d'écran tactile, ou action déjà retirée
@@ -120,7 +135,7 @@ function BoutonTactile.habiller(action: string, nom: string, principal: boolean?
 		mot.Text = nom
 		mot.ZIndex = 7
 		mot.Parent = face
-		teindre(bouton, if principal then PRINCIPAL else REPOS)
+		teindre(bouton, if allumes[action] then ACTIF elseif principal then PRINCIPAL else REPOS)
 		bouton:GetPropertyChangedSignal("GuiState"):Connect(function()
 			E.animer(appui, 0.08, { Scale = if bouton.GuiState == Enum.GuiState.Press then 0.88 else 1 })
 		end)
@@ -139,11 +154,12 @@ function BoutonTactile.habiller(action: string, nom: string, principal: boolean?
 	end)
 end
 
--- Bouton à bascule (Courir) : blanc sale tant que c'est allumé
+-- Bouton à bascule (Courir, Doucement) : blanc sale tant que c'est allumé
 function BoutonTactile.allumer(action: string, actif: boolean)
-	local bouton = ContextActionService:GetButton(action)
+	allumes[action] = actif
+	local bouton = BoutonTactile.trouver(action)
 	if bouton then
-		teindre(bouton, if actif then ACTIF else REPOS)
+		teindre(bouton, if allumes[action] then ACTIF else REPOS)
 	end
 end
 

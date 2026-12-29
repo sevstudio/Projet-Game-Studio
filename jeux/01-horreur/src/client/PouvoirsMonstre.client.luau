@@ -117,7 +117,7 @@ local function surChangement()
 	BoutonTactile.habiller(ACTION, "Nettoyer", true) -- la grande place : le monstre n'a rien à nettoyer
 	task.spawn(function()
 		while actif do
-			local bouton = ContextActionService:GetButton(ACTION)
+			local bouton = BoutonTactile.trouver(ACTION)
 			local face = bouton and bouton:FindFirstChild("Face")
 			boutonMot = if face then face:FindFirstChild("Mot") :: TextLabel? else nil
 			majRecharge()

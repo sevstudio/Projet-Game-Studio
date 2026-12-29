@@ -30,8 +30,8 @@ local E = require(script.Parent:WaitForChild("ElementsInterface"))
 local joueur = Players.LocalPlayer
 
 local TOUCHES = {
-	Clavier = { { "E", "Prendre" }, { "Clic", "Nettoyer" }, { "Maj", "Courir" } },
-	Manette = { { "X", "Prendre" }, { "R2", "Nettoyer" }, { "L3", "Courir" } },
+	Clavier = { { "E", "Prendre" }, { "Clic", "Nettoyer" }, { "X", "Doucement" }, { "Maj", "Courir" } },
+	Manette = { { "X", "Prendre" }, { "R2", "Nettoyer" }, { "L2", "Doucement" }, { "L3", "Courir" } },
 }
 local HAUTEUR_LIGNE = 26
 local TAILLE_DOIGT = Vector2.new(104, 44) -- en tactile : zone à toucher d'au moins 44 px

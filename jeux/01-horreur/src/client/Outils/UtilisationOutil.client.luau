@@ -54,10 +54,7 @@ local persoCourant: Model? = nil
 -- Mobile : bouton « Nettoyer » à maintenir, présent seulement quand un outil de nettoyage est en main
 -- (le toucher de l'écran ne suffit pas : il sert à la caméra et au joystick).
 local NOM_ACTION_NETTOYER = "NettoyerTache"
-
 local NOM_ACTION_DOUX = "NettoyerDoucement"
-local PLACE_DOUX = { x = -168, y = -30, taille = 70 } -- autour du saut (voir BoutonTactile), libre
-local SAUT = 70
 
 -- Appui sans tache visée alors qu'une tache est là : on le dit
 local function appuyer()
@@ -66,46 +63,6 @@ local function appuyer()
 	if not cibleVisee and d and d.aPortee() then
 		Notification.echec(MessagesOutils.texte("vise_tache"))
 	end
-end
-
--- BoutonTactile n'a pas de place pour ce bouton : on prend son habillage, puis on change le mot et la place
-local function habillerBoutonDoux()
-	BoutonTactile.habiller(NOM_ACTION_DOUX, "Prendre")
-	task.spawn(function()
-		local fin = os.clock() + 15
-		local bouton: any, mot: any = nil, nil
-		repeat
-			bouton = ContextActionService:GetButton(NOM_ACTION_DOUX)
-			mot = bouton and bouton:FindFirstChild("Mot", true)
-			if not mot then
-				if os.clock() > fin then
-					return -- pas d'écran tactile, ou outil rangé
-				end
-				task.wait(0.1)
-			end
-		until mot
-		mot.Text = "Doucement"
-		BoutonTactile.allumer(NOM_ACTION_DOUX, doux)
-		local function placer()
-			local gui = joueurLocal:FindFirstChildOfClass("PlayerGui")
-			local tactile = gui and gui:FindFirstChild("TouchGui")
-			local saut = tactile and tactile:FindFirstChild("JumpButton", true)
-			local parent = bouton.Parent
-			if not (saut and saut:IsA("GuiObject") and saut.AbsoluteSize.X > 0 and parent and parent:IsA("GuiObject")) then
-				return
-			end
-			local k = saut.AbsoluteSize.X / SAUT
-			local centre = saut.AbsolutePosition + saut.AbsoluteSize / 2
-				+ Vector2.new(PLACE_DOUX.x, PLACE_DOUX.y) * k - parent.AbsolutePosition
-			bouton.AnchorPoint = Vector2.new(0.5, 0.5)
-			bouton.Position = UDim2.fromOffset(centre.X, centre.Y)
-			bouton.Size = UDim2.fromOffset(PLACE_DOUX.taille * k, PLACE_DOUX.taille * k)
-		end
-		-- habiller replace le bouton après coup : on reprend la main à chaque déplacement
-		bouton:GetPropertyChangedSignal("Position"):Connect(placer)
-		bouton:GetPropertyChangedSignal("Size"):Connect(placer)
-		placer()
-	end)
 end
 
 local function basculerDoux(_nom: string, etat: Enum.UserInputState)
@@ -125,7 +82,7 @@ end
 
 local function lierBoutonNettoyer()
 	ContextActionService:BindAction(NOM_ACTION_DOUX, basculerDoux, true, DOUX.CLAVIER, DOUX.MANETTE)
-	habillerBoutonDoux()
+	BoutonTactile.habiller(NOM_ACTION_DOUX, "Doucement")
 	ContextActionService:BindAction(NOM_ACTION_NETTOYER, function(_nom: string, etat: Enum.UserInputState)
 		if etat == Enum.UserInputState.Begin then
 			appuyer()

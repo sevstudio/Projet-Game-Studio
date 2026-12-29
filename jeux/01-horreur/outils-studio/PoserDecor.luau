@@ -20,6 +20,7 @@ local rayons = ServerStorage.MobilierModeles
 
 local SOL = { RdC = 0.3, Etage = 33 }
 local ORANGE = Color3.fromRGB(255, 150, 60)
+local FLAMME = Color3.fromRGB(255, 80, 14) -- le néon éclaircit : avec ORANGE, les flammes sortaient jaune fluo
 
 -- ==================== 1. Modèles ====================
 -- { nom, rang dans la grille d'export (outils-3d/decor2.py, MODELES), parties en plus, lumière { force, portée } }
@@ -70,7 +71,7 @@ local function ranger(import)
 			p.CollisionFidelity = Enum.CollisionFidelity.Box
 			if n:match("Flammes$") then
 				p:ClearAllChildren()
-				p.Material, p.Color, p.CastShadow = Enum.Material.Neon, ORANGE, false
+				p.Material, p.Color, p.CastShadow = Enum.Material.Neon, FLAMME, false
 				local l = Instance.new("PointLight")
 				l.Color, l.Brightness, l.Range, l.Shadows = ORANGE, lumiere[1], lumiere[2], false
 				l.Parent = p
