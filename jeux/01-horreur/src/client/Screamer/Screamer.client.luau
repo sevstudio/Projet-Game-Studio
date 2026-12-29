@@ -269,7 +269,7 @@ joueurAttrape.OnClientEvent:Connect(function(viesRecues: unknown, clePerdue: unk
 			return -- Respawn ou nouvelle prise entre-temps
 		end
 		couperScreamer()
-		if vies > 0 then
+		if vies > 0 or workspace:GetAttribute("TypePartie") == "Chasse" then
 			EcranNoir.afficher(if clePerdue == true then Reglages.MESSAGE_CLE_PERDUE else Reglages.MESSAGES_MORT[1], vies)
 		end -- sinon le serveur envoie PartieTerminee maintenant
 	end)

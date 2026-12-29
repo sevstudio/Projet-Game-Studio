@@ -32,7 +32,7 @@ local fumee: ImageLabel? = nil
 
 local function creer(): E.PleinEcran
 	local p = E.pleinEcran("EcranNoir", DISPLAY_ORDER)
-	message = E.texteCentre(p.groupe, "Message", 0.42, 0.12, E.POLICE_TITRE, 22, 64)
+	message = E.texteCentre(p.groupe, "Message", 0.42, 0.12, E.POLICE_TITRE, 30, 84)
 
 	-- rangée de bougies sous le message
 	local zone = Instance.new("Frame")
@@ -54,13 +54,16 @@ local function creer(): E.PleinEcran
 	volute.ScaleType = Enum.ScaleType.Fit
 	fumee = volute
 
-	sousTitre = E.texteCentre(p.groupe, "ViesRestantes", 0.81, 0.05, E.POLICE_TITRE, 16, 30)
+	sousTitre = E.texteCentre(p.groupe, "ViesRestantes", 0.81, 0.05, E.POLICE_TEXTE, 14, 24)
 	;(sousTitre :: TextLabel).TextColor3 = E.OR_TERNI
 	return p
 end
 
 -- Texte des vies restantes (en toutes lettres : lisible même sans voir les bougies)
 local function texteVies(vies: number): string
+	if workspace:GetAttribute("TypePartie") == "Chasse" then -- vies partagées, souvent plus de 3 : le nombre compte
+		return if vies <= 0 then "L'équipe n'a plus de vie." else ("Vies de l'équipe : %d"):format(vies)
+	end
 	if vies <= 0 then
 		return "Plus aucune bougie."
 	elseif vies == 1 then

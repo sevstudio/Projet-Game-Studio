@@ -18,6 +18,7 @@
 	          poursuite : court vers le joueur tant qu'il le voit ; sinon vers sa position estimée,
 	                      et suit les bruits qu'il fait en fuyant (il ne connaît pas sa position en direct)
 	          recherche : regarde autour, fouille les points proches dans la direction de fuite, repatrouille
+	          fouille   : devant une armoire où quelqu'un se cache (Cachettes.server), il ouvre les portes
 	          joueur    : un joueur le dirige (Monstre/Pilotage, achat « Devenir le monstre ») : l'IA est en pause,
 	                      le serveur applique sa direction ; sa vue continue pour prévenir ceux qu'il voit
 	          attaque   : il a attrapé un joueur : courte attaque, puis il le lâche et s'éloigne
@@ -60,6 +61,7 @@ local STADE_MAX = require(Partage:WaitForChild("Bruit"):WaitForChild("ReglagesBr
 
 -- mode de difficulté du manoir (Facile ne change rien au monstre)
 local Modes = require(Partage:WaitForChild("Modes"))
+local Cachettes = require(Partage:WaitForChild("Cachettes"))
 
 -- RemoteEvents serveur -> client (MonstreVuJoueur : le client joue le cri et la secousse de détection)
 local Evenements = require(script.Parent:WaitForChild("Evenements"))
@@ -327,6 +329,7 @@ local ETATS = {
 	poursuite  = { vitesse = R.VITESSE_POURSUITE,  allure = "course", chasse = true },
 	recherche  = { vitesse = R.VITESSE_RECHERCHE,  allure = "marche", calme = true },
 	attaque    = { vitesse = 0,                    allure = "course", chasse = true },
+	fouille    = { vitesse = 0,                    allure = "repos", publie = "soupcon" }, -- il ouvre une armoire (Cachettes.server)
 	joueur     = { vitesse = 0,                    allure = "marche", chasse = true, publie = "patrouille" },
 }
 
@@ -393,7 +396,7 @@ local function changerEtat(nouveau)
 		end
 	end
 
-	if nouveau == "attente" or nouveau == "alerte" or nouveau == "soupcon" or nouveau == "ecoute" or nouveau == "attaque" or nouveau == "joueur" then
+	if nouveau == "attente" or nouveau == "alerte" or nouveau == "soupcon" or nouveau == "ecoute" or nouveau == "attaque" or nouveau == "joueur" or nouveau == "fouille" then
 		deplacement.arreter()
 	elseif nouveau == "patrouille" then
 		butPatrouille = nil
@@ -782,6 +785,18 @@ function MAJ.recherche(maintenant, dansEtat)
 	end
 end
 
+-- Devant une armoire occupée : figé, tourné vers elle, tant que Cachettes.server laisse l'attribut
+function MAJ.fouille()
+	local armoire = monstre:GetAttribute(Cachettes.ATTRIBUT_FOUILLE)
+	if typeof(armoire) == "Vector3" then
+		deplacement.faireFace(armoire, 0.3)
+		regard = armoire
+	else
+		memoire.finPoursuite = -math.huge
+		commencerRecherche(terrain.auSol(racine.Position), nil)
+	end
+end
+
 function MAJ.attaque(_maintenant, dansEtat)
 	if attaque.position then
 		deplacement.faireFace(attaque.position, 0.5)
@@ -892,6 +907,13 @@ local function decider(maintenant)
 			else
 				changerEtat("alerte")
 			end
+			return
+		end
+
+		-- armoire à ouvrir : Cachettes.server a décidé, il est devant
+		if monstre:GetAttribute(Cachettes.ATTRIBUT_FOUILLE) and not memoire.voitCible
+			and (def.calme or etat == "poursuite" or etat == "alerte" or etat == "soupcon") then
+			changerEtat("fouille")
 			return
 		end
 

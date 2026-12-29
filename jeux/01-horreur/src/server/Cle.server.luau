@@ -119,6 +119,7 @@ local function creer(apresPerte: boolean)
 	copie:PivotTo(CFrame.new(point.Position + Vector3.yAxis * Reglages.HAUTEUR_CLE) * modele:GetPivot().Rotation)
 
 	local invite = Instance.new("ProximityPrompt")
+	invite.Style = Enum.ProximityPromptStyle.Custom -- dessinée par client/Interface/Invites
 	invite.ActionText = "Prendre la clé"
 	invite.ObjectText = "Clé du manoir"
 	invite.MaxActivationDistance = Reglages.DISTANCE_CLE
@@ -165,7 +166,8 @@ end
 while true do
 	task.wait(0.5)
 	local total = taches:GetAttribute("Total")
-	local fini = type(total) == "number" and total > 0 and taches:GetAttribute("Restantes") == 0
+	local fini = workspace:GetAttribute("TypePartie") ~= "Chasse" -- là, pas de clé : une jauge (Chasse.server)
+		and type(total) == "number" and total > 0 and taches:GetAttribute("Restantes") == 0
 	local porteur = false
 	for _, joueur in Players:GetPlayers() do
 		if not fini or joueur:GetAttribute("EstMonstre") == true then

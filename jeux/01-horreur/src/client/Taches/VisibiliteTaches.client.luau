@@ -6,8 +6,8 @@
 	          Le halo bat doucement (PULSATION_*), sauf si le joueur a demandé moins de mouvement.
 	          Nettoyée (tag retiré) : halo et contour s'éteignent en fondu ; remise à zéro (tag revenu) : ils
 	          reviennent. Couleurs et forces : Shared/Taches/ReglagesTaches.VISIBILITE.
-	          Aide : quand le serveur pose workspace.PositionDerniereTache, flèche dorée vers cette tache
-	          restante (Interface/FlecheGuide) ; elle disparaît quand l'attribut est retiré.
+	          Aide : quand le serveur pose workspace.PositionDerniereTache, flèches au sol vers cette tache
+	          restante (Interface/FlecheGuide) ; elles disparaissent quand l'attribut est retiré.
 	Origine : ÉCRIT PAR CLAUDE
 	Auteur  : Romain Lesur
 	Date    : 2026-12-14 (modifié : 2026-12-14, flèche d'aide vers la dernière tache ; 2026-12-29, halo qui bat)
@@ -114,8 +114,8 @@ local function surAide()
 	local active = derniereTache() ~= nil and joueur:GetAttribute("EnJeu") == true
 	if active and not aideAffichee then
 		aideAffichee = true
-		FlecheGuide.viser(derniereTache, "Tache")
-		Notification.afficher("Une tache reste à nettoyer : suis la flèche.", 4)
+		FlecheGuide.viser(derniereTache)
+		Notification.afficher("Il reste une tache : suis les flèches.", 4)
 	elseif not active and aideAffichee then
 		aideAffichee = false
 		if joueur:GetAttribute("Cle") ~= true then -- ne pas couper la flèche de la porte (EffetCle)

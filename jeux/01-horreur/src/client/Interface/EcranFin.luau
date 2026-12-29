@@ -27,36 +27,19 @@ local plein: E.PleinEcran? = nil
 local function creer(): E.PleinEcran
 	local p = E.pleinEcran("EcranFin", DISPLAY_ORDER)
 
-	-- voile bordeaux passé qui monte du bas : un Frame blanc à part, car un UIGradient MULTIPLIE
-	-- la couleur (sur du noir il ne se verrait pas) et, posé sur le groupe, teinterait aussi le texte
-	local voile = Instance.new("Frame")
-	voile.Name = "Voile"
-	voile.Size = UDim2.fromScale(1, 1)
-	voile.BackgroundColor3 = Color3.new(1, 1, 1)
-	voile.BorderSizePixel = 0
-	voile.ZIndex = 0
-	local degrade = Instance.new("UIGradient")
-	degrade.Rotation = -90 -- bordeaux en bas, noir en haut
-	degrade.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, E.BORDEAUX),
-		ColorSequenceKeypoint.new(0.55, E.NOIR),
-		ColorSequenceKeypoint.new(1, E.NOIR),
-	})
-	degrade.Parent = voile
-	voile.Parent = p.groupe
-
 	E.toiles(p.groupe, 0.16)
 
-	local titre = E.texteCentre(p.groupe, "Titre", 0.4, 0.16, E.POLICE_TITRE, 28, 84)
+	local titre = E.texteCentre(p.groupe, "Titre", 0.4, 0.16, E.POLICE_TITRE, 34, 100)
+	titre.TextColor3 = E.SANG
 	titre.Text = Reglages.MESSAGE_GAME_OVER
 
-	-- filet d'or terni sous le titre
+	-- filet sous le titre
 	local filet = Instance.new("Frame")
 	filet.Name = "Filet"
 	filet.AnchorPoint = Vector2.new(0.5, 0.5)
 	filet.Position = UDim2.fromScale(0.5, 0.5)
 	filet.Size = UDim2.fromScale(0.3, 0.003)
-	filet.BackgroundColor3 = E.OR_TERNI
+	filet.BackgroundColor3 = E.SANG
 	filet.BorderSizePixel = 0
 	filet.Parent = p.groupe
 
@@ -72,8 +55,8 @@ local function creer(): E.PleinEcran
 		bougie.allumer(false, false)
 	end
 
-	local relance = E.texteCentre(p.groupe, "Relance", 0.72, 0.05, E.POLICE_TITRE, 16, 30)
-	relance.TextColor3 = E.OR_TERNI
+	local relance = E.texteCentre(p.groupe, "Relance", 0.72, 0.05, E.POLICE_TEXTE, 14, 24)
+	relance.TextColor3 = E.PAPIER
 	relance.Text = TEXTE_RELANCE
 	return p
 end

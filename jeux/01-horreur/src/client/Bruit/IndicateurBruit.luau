@@ -144,7 +144,7 @@ function IndicateurBruit.nouveau(R: any, parent: Instance): Indicateur
 	libelle.Position = UDim2.new(0.5, 0, 1, -(MARGE_INTERNE - 2))
 	libelle.Size = UDim2.new(1, -8, 0, HAUTEUR_TEXTE)
 	libelle.BackgroundTransparency = 1
-	libelle.Font = Enum.Font.Garamond
+	libelle.Font = Enum.Font.SpecialElite
 	libelle.TextSize = R.TAILLE_TEXTE
 	libelle.TextColor3 = R.COULEURS_TEXTE[1]
 	libelle.TextStrokeColor3 = Color3.new(0, 0, 0)

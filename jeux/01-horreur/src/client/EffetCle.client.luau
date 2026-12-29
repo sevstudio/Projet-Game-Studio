@@ -419,9 +419,9 @@ end
 
 local function majFleche()
 	if joueur:GetAttribute("Cle") == true then
-		FlecheGuide.viser(positionPorte, "Porte d'entrée")
+		FlecheGuide.viser(positionPorte)
 	elseif positionCle() then
-		FlecheGuide.viser(positionCle, "Clé")
+		FlecheGuide.viser(positionCle)
 		Notification.afficher(Reglages.MESSAGE_CLE_RETOMBEE, 4)
 	else
 		FlecheGuide.viser(nil)

@@ -2,7 +2,8 @@
 	Rôle    : crée (ou retrouve) ReplicatedStorage.Evenements et ses RemoteEvents serveur -> client.
 	          Tous sont envoyés par le serveur seulement, sauf ChoixFin (client -> serveur : « Lobby » sur
 	          l'écran de félicitations), revérifié par Vies.server, et DevenirMonstre / PiloterMonstre
-	          (client -> serveur), revérifiés par MonstreJoueur.server et Monstre/Pilotage. RangClassement (Classement.server) : rang
+	          (client -> serveur), revérifiés par MonstreJoueur.server et Monstre/Pilotage,
+	          et SortirCachette (client -> serveur), revérifié par Cachettes.server. RangClassement (Classement.server) : rang
 	          de l'équipe au tableau de son mode, après une victoire.
 	          Utilisation côté serveur : local Evenements = require(ServerScriptService.Server.Evenements)
 	          puis Evenements.JoueurAttrape:FireClient(joueur, ...). Côté client : WaitForChild.
@@ -14,7 +15,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local NOMS = { "MonstreVuJoueur", "JoueurAttrape", "Respawn", "PartieTerminee", "Victoire", "CriLointain", "CleApparue", "PorteRefusee", "ChoixFin", "MonstreApparu", "RangClassement",
-	"DevenirMonstre", "PiloterMonstre", "AnnonceMonstre", "MessageTchat" }
+	"DevenirMonstre", "PiloterMonstre", "AnnonceMonstre", "MessageTchat", "LeurreSonne", "SortirCachette" }
 
 local dossier = ReplicatedStorage:FindFirstChild("Evenements")
 if not dossier then

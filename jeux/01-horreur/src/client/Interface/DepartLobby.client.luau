@@ -34,7 +34,7 @@ fond.BorderSizePixel = 0
 fond.Active = true -- avale les clics pendant le départ
 fond.Parent = ecran
 
-local titre = E.texteCentre(fond, "Titre", 0.38, 0.12, E.POLICE_TITRE, 22, 44)
+local titre = E.texteCentre(fond, "Titre", 0.38, 0.12, E.POLICE_TITRE, 30, 72)
 titre.TextColor3 = E.PAPIER
 local sousTitre = E.texteCentre(fond, "SousTitre", 0.52, 0.07, E.POLICE_TEXTE, 14, 20)
 sousTitre.TextColor3 = E.OR_TERNI

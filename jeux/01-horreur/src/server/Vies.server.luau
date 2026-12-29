@@ -11,7 +11,8 @@
 	          Le porteur de la clé la perd (attribut Cle retiré) : Cle.server reprend l'outil et la fait retomber ailleurs.
 	          À 0 vie : PartieTerminee à t + DUREE_SCREAMER, puis à la fin de DUREE_GAME_OVER : retour au lobby.
 	          Victoire : écran de félicitations, puis retour au lobby au clic (ChoixFin « Lobby ») ou après
-	          DELAI_RETOUR_LOBBY. Retour au lobby : téléportation vers un serveur public (le lobby) depuis le
+	          DELAI_RETOUR_LOBBY. Mode Chasse : vies d'équipe (workspace.ViesEquipe), fin décidée par Chasse.server.
+	          Retour au lobby : téléportation vers un serveur public (le lobby) depuis le
 	          serveur de partie réservé ; dans Studio (pas de téléportation), nouveau personnage au Lobby.SpawnLobby.
 	          Joueur devenu le monstre (Monstre/Pilotage) : sa fin est à l'envers. Les autres sortent, ou il n'en reste
 	          aucun : écran de fin avec son message (PartieTerminee), puis lobby ; ni félicitations ni classement.
@@ -56,6 +57,7 @@ end
 local contact = trouverOuCreer(ReplicatedStorage, "MonstreContact")
 local reinitialiserTaches = trouverOuCreer(ServerStorage, "ReinitialiserTaches")
 local tempsVictoire = trouverOuCreer(ServerStorage, "TempsVictoire") -- écouté par Classement.server
+local partieGagnee = trouverOuCreer(ServerStorage, "PartieGagnee") -- (joueur, est-ce le monstre) : écouté par Grades.server
 
 -- Une prise en cours (de la prise jusqu'à Respawn)
 type Prise = {
@@ -226,7 +228,8 @@ task.spawn(function()
 				reste = true
 			end
 		end
-		if pilote and avaitProie and not reste and not workspace:GetAttribute("PorteOuverte") then
+		if pilote and workspace:GetAttribute("TypePartie") ~= "Chasse" and avaitProie and not reste and not workspace:GetAttribute("PorteOuverte") then
+			partieGagnee:Fire(pilote, true)
 			finMonstre(pilote, Reglages.MESSAGE_MONSTRE_GAGNE)
 		end
 		avaitProie = pilote ~= nil and reste
@@ -251,13 +254,19 @@ local function surContact(joueur: unknown)
 	-- Anti-doublon : posé avant tout le reste (deux contacts dans la même image -> le second s'arrête au-dessus)
 	j:SetAttribute("Invulnerable", true)
 
-	local vies = j:GetAttribute("Vies")
+	-- mode Chasse : les vies sont à toute l'équipe, et Chasse.server décide de la fin de la manche
+	local chasse = workspace:GetAttribute("TypePartie") == "Chasse"
+	local vies: any = if chasse then workspace:GetAttribute("ViesEquipe") else j:GetAttribute("Vies")
 	if type(vies) ~= "number" then
 		vies = Reglages.VIES_DEPART
 	end
-	local restantes = math.max(0, (vies :: number) - 1)
-	j:SetAttribute("Vies", restantes)
-	local partieFinie = restantes <= 0
+	local restantes = math.max(0, vies - 1)
+	if chasse then
+		workspace:SetAttribute("ViesEquipe", restantes)
+	else
+		j:SetAttribute("Vies", restantes)
+	end
+	local partieFinie = restantes <= 0 and not chasse
 
 	local trouvee = personnage:FindFirstChild("HumanoidRootPart")
 	local racine: BasePart? = if trouvee and trouvee:IsA("BasePart") then trouvee else nil
@@ -372,23 +381,27 @@ local function gagnerEnEquipe(pilote: Player?)
 			finMonstre(joueur, Reglages.MESSAGE_MONSTRE_PERD)
 		elseif joueur:GetAttribute("EnJeu") == true and personnage and humanoid and humanoid.Health > 0
 			and racine and racine:IsA("BasePart") then
+			partieGagnee:Fire(joueur, false) -- avant l'écran de victoire, qui affiche les points
 			local duree = gagner(joueur, personnage, racine)
 			local chef = joueur:GetAttribute("ChefGroupe")
 			local id = if type(chef) == "number" then chef else joueur.UserId
 			temps[id] = math.max(temps[id] or 0, duree)
 		end
 	end
-	if workspace:GetAttribute("PartieTest") == true then
-		return -- commandes de test utilisées (CommandesTest) : ce temps ne va pas au classement
+	if workspace:GetAttribute("PartieTest") == true or workspace:GetAttribute("TypePartie") == "Chasse" then
+		return -- commandes de test, ou mode Chasse (autre jeu) : ce temps ne va pas au classement
 	end
 	for id, duree in temps do
 		tempsVictoire:Fire(id, Modes.courant().nom, duree)
 	end
 end
 
--- « Retour au lobby » : seulement pour un joueur sur l'écran de félicitations
+-- « Retour au lobby » : pour un joueur sur l'écran de félicitations, ou entre deux manches de Chasse
 Evenements.ChoixFin.OnServerEvent:Connect(function(joueur: Player, choix: unknown)
-	if victorieux[joueur] and choix == "Lobby" then
+	-- en Chasse, on peut partir entre deux manches
+	local pause = workspace:GetAttribute("TypePartie") == "Chasse" and joueur:GetAttribute("EnJeu") == true
+		and workspace:GetAttribute("ManchePhase") ~= "chasse"
+	if (victorieux[joueur] or pause) and choix == "Lobby" then
 		retourAuLobby(joueur)
 	end
 end)
@@ -425,6 +438,7 @@ local function surveillerPorte()
 		+ Vector3.new(0, 0, math.sign(versInterieur.Z) * (battant.Size.Z / 2 + 0.3)) -- la façade est alignée sur Z (non vérifié pour une autre porte)
 
 	local invite = Instance.new("ProximityPrompt")
+	invite.Style = Enum.ProximityPromptStyle.Custom -- dessinée par client/Interface/Invites
 	invite.Name = "OuvrirPorte"
 	invite.ActionText = "Ouvrir la porte"
 	invite.ObjectText = "Porte d'entrée"

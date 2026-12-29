@@ -7,7 +7,7 @@
 	          1 bis. Cinématique d'arrivée (7 s, bouton « Passer ») : le manoir de dehors la nuit, travelling
 	             dans l'allée, la porte s'ouvre seule, on entre, fondu au noir. Décor, lumière, porte et sons :
 	             module CinematiqueArrivee. Sautée si « mouvement réduit » est activé.
-	          2. Tutoriel en fiches (parchemin, une capture du jeu par étape) : Précédent / Suivant / Jouer,
+	          2. Tutoriel en fiches (panneau brossé, une capture du jeu par étape) : Précédent / Suivant / Jouer,
 	             et « Passer » pour qui connaît déjà.
 	          3. « Jouer » : rend la caméra et le personnage, réaffiche le HUD, envoie CommencerPartie
 	             (le serveur lance le chrono, voir Partie.server).
@@ -41,26 +41,28 @@ local TITRE = "Nettoyer les tâches"
 local ACCROCHE = "Des taches. Une clé. Une seule porte. Et quelque chose qui écoute."
 
 -- Une fiche par étape. image = capture du jeu (sources : assets/tuto).
-type Etape = { titre: string, texte: string, image: string }
+type Etape = { titre: string, texte: string, tactile: string?, image: string }
 local ETAPES: { Etape } = {
 	{
 		titre = "Prends le balai",
 		texte = "Il brille à travers les murs dès ton arrivée. Suis la lueur et appuie sur E pour le ramasser.",
+		tactile = "Il brille à travers les murs dès ton arrivée. Suis la lueur, puis touche « Prendre ».",
 		image = "rbxassetid://114695352268573", -- assets/tuto
 	},
 	{
 		titre = "Trouve les taches",
-		texte = "Flaques sombres au sol, slime vert sur les murs : il y en a dix, au rez-de-chaussée et à l'étage.",
+		texte = "Flaques sombres au sol, slime vert sur les murs, au rez-de-chaussée et à l'étage. Le compteur est en haut à droite.",
 		image = "rbxassetid://88549352580754", -- assets/tuto
 	},
 	{
 		titre = "Nettoie-les toutes",
-		texte = "Vise une tache et garde le clic enfoncé (ou le doigt sur l'écran). Le compteur en haut à droite va jusqu'à 10. L'aspirateur nettoie deux fois plus vite que le balai.",
+		texte = "Vise une tache et garde le clic enfoncé jusqu'au bout. L'aspirateur nettoie deux fois plus vite que le balai.",
+		tactile = "Approche-toi d'une tache et garde le doigt sur « Nettoyer » jusqu'au bout. L'aspirateur nettoie deux fois plus vite que le balai.",
 		image = "rbxassetid://73017233638163", -- assets/tuto
 	},
 	{
 		titre = "Ne te fais pas voir",
-		texte = "Nettoyer et courir font du bruit, et il écoute. Trois bougies, trois vies : cache-toi quand il approche.",
+		texte = "Nettoyer et courir font du bruit, et il écoute. Trois bougies, trois vies. Quand les lustres vacillent, il est tout près : file dans une armoire, ou remonte une horloge pour l'attirer ailleurs.",
 		image = "rbxassetid://87996993223887", -- assets/tuto
 	},
 	{
@@ -101,6 +103,23 @@ if joueur:GetAttribute("DansLeManoir") ~= true then
 	end
 end
 
+-- Mode Chasse : d'autres règles (jauge, vies communes, pas de clé). Mêmes images, vraies captures du jeu.
+if workspace:GetAttribute("TypePartie") == "Chasse" then
+	ETAPES = {
+		{
+			titre = "Remplissez la jauge",
+			texte = "Des taches apparaissent au hasard dans le manoir. Garde le clic enfoncé pour nettoyer. Jauge pleine : vous gagnez.",
+			tactile = "Des taches apparaissent au hasard dans le manoir. Garde le doigt sur « Nettoyer ». Jauge pleine : vous gagnez.",
+			image = "rbxassetid://73017233638163", -- assets/tuto
+		},
+		{
+			titre = "L'un de vous est le monstre",
+			texte = "À chaque prise, l'équipe perd une vie. Plus de vies, ou temps écoulé : le monstre gagne. Les armoires te cachent, mais il peut les ouvrir.",
+			image = "rbxassetid://87996993223887", -- assets/tuto
+		},
+	}
+end
+
 -- ===== Écran =====
 local ecran = Instance.new("ScreenGui")
 ecran.Name = "Intro"
@@ -108,6 +127,7 @@ ecran.ResetOnSpawn = false
 ecran.IgnoreGuiInset = true
 ecran.DisplayOrder = 60 -- au dessus du HUD, sous l'écran noir (100) et la victoire (110)
 ecran.ScreenInsets = Enum.ScreenInsets.None
+ecran.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 
 local racine = Instance.new("CanvasGroup") -- un seul fondu pour tout le lobby
 racine.Name = "Racine"
@@ -115,22 +135,14 @@ racine.Size = UDim2.fromScale(1, 1)
 racine.BackgroundTransparency = 1
 racine.Parent = ecran
 
--- Vignette : noir sur les bords et en bas, pour que le manoir reste au centre et le texte lisible
+-- Voile noir uni : le texte reste lisible, le manoir se devine derrière
 local vignette = Instance.new("Frame")
 vignette.Name = "Vignette"
 vignette.Size = UDim2.fromScale(1, 1)
 vignette.BackgroundColor3 = E.NOIR
+vignette.BackgroundTransparency = 0.45
 vignette.BorderSizePixel = 0
 vignette.Parent = racine
-local degrade = Instance.new("UIGradient")
-degrade.Rotation = 90
-degrade.Transparency = NumberSequence.new({
-	NumberSequenceKeypoint.new(0, 0.35),
-	NumberSequenceKeypoint.new(0.4, 0.75),
-	NumberSequenceKeypoint.new(0.65, 0.55),
-	NumberSequenceKeypoint.new(1, 0.05),
-})
-degrade.Parent = vignette
 E.toiles(racine, 0.16)
 
 -- Zone utile (hors encoche) : tout le contenu est dedans
@@ -142,24 +154,7 @@ zone.Size = UDim2.fromScale(0.94, 0.9)
 zone.BackgroundTransparency = 1
 zone.Parent = racine
 
--- Un bouton de parchemin (images du bouton validé) avec son libellé
-local function bouton(parent: Instance, nom: string, texte: string, position: UDim2, taille: UDim2): ImageButton
-	local b = Instance.new("ImageButton")
-	b.Name = nom
-	b.AnchorPoint = Vector2.new(0.5, 0.5)
-	b.Position = position
-	b.Size = taille
-	b.BackgroundTransparency = 1
-	b.Image = E.IMAGES.bouton
-	b.HoverImage = E.IMAGES.boutonActif
-	b.PressedImage = E.IMAGES.boutonActif
-	b.ScaleType = Enum.ScaleType.Fit
-	local libelle = E.texteCentre(b, "Libelle", 0.5, 0.62, E.POLICE_TITRE, 12, 34)
-	libelle.Size = UDim2.fromScale(0.7, 0.62)
-	libelle.Text = texte
-	b.Parent = parent
-	return b
-end
+local bouton = E.bouton
 
 -- ----- 1. Écran titre -----
 local titre = Instance.new("Frame")
@@ -176,16 +171,16 @@ local function texteTitre(nom: string, texte: string, y: number, h: number, mini
 	t.TextStrokeTransparency = 0.3
 	return t
 end
-texteTitre("Surtitre", SURTITRE, 0.12, 0.05, 12, 24, E.OR_TERNI)
-local grandTitre = texteTitre("GrandTitre", TITRE, 0.24, 0.16, 30, 96, E.PAPIER)
+texteTitre("Surtitre", SURTITRE, 0.1, 0.05, 12, 24, E.PAPIER).Font = E.POLICE_FORTE
+local grandTitre = texteTitre("GrandTitre", TITRE, 0.24, 0.2, 36, 100, E.SANG)
 local filetOr = Instance.new("UIStroke")
 filetOr.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
-filetOr.Color = E.BORDEAUX
+filetOr.Color = E.NOIR
 filetOr.Thickness = 2
 filetOr.Parent = grandTitre
-texteTitre("Accroche", ACCROCHE, 0.36, 0.05, 12, 26, E.PAPIER).TextTransparency = 0.15
+texteTitre("Accroche", ACCROCHE, 0.38, 0.05, 13, 24, E.PAPIER).Font = E.POLICE_TEXTE
 
-local boutonCommencer = bouton(titre, "Commencer", "Commencer", UDim2.fromScale(0.5, 0.8), UDim2.fromScale(0.3, 0.14))
+local boutonCommencer = bouton(titre, "Commencer", "Commencer", UDim2.fromScale(0.5, 0.8), UDim2.fromScale(0.22, 0.11), "principal")
 local tailleMini = Instance.new("UISizeConstraint")
 tailleMini.MinSize = Vector2.new(170, 56) -- grand au doigt même sur petit téléphone
 tailleMini.Parent = boutonCommencer
@@ -201,75 +196,71 @@ tuto.Parent = zone
 local fiche = Instance.new("Frame")
 fiche.Name = "Fiche"
 fiche.AnchorPoint = Vector2.new(0.5, 0.5)
-fiche.Position = UDim2.fromScale(0.5, 0.46)
-fiche.Size = UDim2.fromScale(0.9, 0.84)
+fiche.Position = UDim2.fromScale(0.5, 0.41)
+fiche.Size = UDim2.fromScale(0.9, 0.76)
 fiche.BackgroundTransparency = 1
 fiche.Parent = tuto
 local proportionsFiche = Instance.new("UIAspectRatioConstraint")
 proportionsFiche.AspectRatio = 800 / 520
 proportionsFiche.Parent = fiche
-local fond = E.image(fiche, "Fond", E.IMAGES.panneau, UDim2.fromScale(0.5, 0.5), UDim2.fromScale(1, 1))
-fond.ScaleType = Enum.ScaleType.Slice
-fond.SliceCenter = Rect.new(130, 130, 670, 346)
-fond.SliceScale = 0.5
+E.feuille(fiche, "Fond", UDim2.fromScale(0.5, 0.5), UDim2.fromScale(1, 1), true)
 
 local interieur = Instance.new("Frame")
 interieur.Name = "Interieur"
 interieur.AnchorPoint = Vector2.new(0.5, 0.5)
 interieur.Position = UDim2.fromScale(0.5, 0.5)
-interieur.Size = UDim2.fromScale(0.84, 0.76)
+interieur.Size = UDim2.fromScale(0.92, 0.88)
 interieur.BackgroundTransparency = 1
 interieur.ZIndex = 2
 interieur.Parent = fiche
 
--- Gauche : la capture dans un cadre bois sombre et or
+-- Gauche : la capture, comme une photo collée
 local cadrePhoto = Instance.new("Frame")
 cadrePhoto.Name = "CadrePhoto"
 cadrePhoto.AnchorPoint = Vector2.new(0, 0.5)
 cadrePhoto.Position = UDim2.fromScale(0, 0.5)
 cadrePhoto.Size = UDim2.fromScale(0.54, 0.9)
-cadrePhoto.BackgroundColor3 = E.FOND
+cadrePhoto.BackgroundColor3 = E.CRAIE -- bord blanc d'un tirage
+cadrePhoto.Rotation = -1.5
 cadrePhoto.Parent = interieur
-local filetPhoto = Instance.new("UIStroke")
-filetPhoto.Color = E.OR_TERNI
-filetPhoto.Thickness = 3
-filetPhoto.Parent = cadrePhoto
+cadrePhoto.BorderSizePixel = 0
 local photo = E.image(cadrePhoto, "Capture", "", UDim2.fromScale(0.5, 0.5), UDim2.fromScale(0.96, 0.95))
 photo.ScaleType = Enum.ScaleType.Crop
 
 -- Droite : numéro, titre, texte
-local numero = E.texteCentre(interieur, "Numero", 0.12, 0.1, E.POLICE_TITRE, 12, 26)
+local numero = E.texteCentre(interieur, "Numero", 0.12, 0.1, E.POLICE_FORTE, 12, 20)
 numero.AnchorPoint = Vector2.new(0, 0.5)
 numero.Position = UDim2.fromScale(0.59, 0.1)
 numero.Size = UDim2.fromScale(0.41, 0.1)
 numero.TextXAlignment = Enum.TextXAlignment.Left
-numero.TextColor3 = E.BORDEAUX
-local titreEtape = E.texteCentre(interieur, "TitreEtape", 0.27, 0.18, E.POLICE_TITRE, 18, 48)
+numero.TextColor3 = E.PAPIER
+local titreEtape = E.texteCentre(interieur, "TitreEtape", 0.27, 0.18, E.POLICE_TITRE, 18, 38)
 titreEtape.AnchorPoint = Vector2.new(0, 0.5)
 titreEtape.Position = UDim2.fromScale(0.59, 0.27)
 titreEtape.Size = UDim2.fromScale(0.41, 0.18)
 titreEtape.TextXAlignment = Enum.TextXAlignment.Left
-titreEtape.TextColor3 = E.ENCRE
-local texteEtape = E.texteCentre(interieur, "TexteEtape", 0.62, 0.46, E.POLICE_TITRE, 13, 28)
+titreEtape.TextColor3 = E.SANG
+local texteEtape = E.texteCentre(interieur, "TexteEtape", 0.62, 0.46, E.POLICE_TEXTE, 16, 32)
 texteEtape.AnchorPoint = Vector2.new(0, 0.5)
 texteEtape.Position = UDim2.fromScale(0.59, 0.62)
 texteEtape.Size = UDim2.fromScale(0.41, 0.46)
 texteEtape.TextXAlignment = Enum.TextXAlignment.Left
 texteEtape.TextYAlignment = Enum.TextYAlignment.Top
-texteEtape.TextColor3 = E.ENCRE
+texteEtape.TextColor3 = E.PAPIER
 
--- Points de progression sous la fiche (forme pleine/vide : lisible sans la couleur)
+-- Sous la fiche, sur une seule ligne et alignés sur ses bords : Précédent, les points, Suivant
+-- Points de progression (forme pleine/vide : lisible sans la couleur)
 local points = Instance.new("Frame")
 points.Name = "Points"
 points.AnchorPoint = Vector2.new(0.5, 0.5)
-points.Position = UDim2.fromScale(0.5, 0.905)
-points.Size = UDim2.fromScale(0.3, 0.025)
+points.Position = UDim2.new(0.5, 0, 1, 36)
+points.Size = UDim2.new(0.3, 0, 0, 9)
 points.BackgroundTransparency = 1
-points.Parent = tuto
+points.Parent = fiche
 local rangee = Instance.new("UIListLayout")
 rangee.FillDirection = Enum.FillDirection.Horizontal
 rangee.HorizontalAlignment = Enum.HorizontalAlignment.Center
-rangee.Padding = UDim.new(0.03, 0)
+rangee.Padding = UDim.new(0, 9)
 rangee.Parent = points
 local pastilles: { Frame } = {}
 for i = 1, #ETAPES do
@@ -278,25 +269,22 @@ for i = 1, #ETAPES do
 	p.LayoutOrder = i
 	p.Size = UDim2.fromScale(1, 1)
 	p.SizeConstraint = Enum.SizeConstraint.RelativeYY
-	p.BackgroundColor3 = E.OR_TERNI
+	p.BackgroundColor3 = E.PAPIER
 	local rond = Instance.new("UICorner")
 	rond.CornerRadius = UDim.new(0.5, 0)
 	rond.Parent = p
 	local contour = Instance.new("UIStroke")
-	contour.Color = E.OR_TERNI
+	contour.Color = E.PAPIER
 	contour.Thickness = 1.5
 	contour.Parent = p
 	p.Parent = points
 	pastilles[i] = p
 end
 
-local boutonPrecedent = bouton(tuto, "Precedent", "Précédent", UDim2.fromScale(0.3, 0.97), UDim2.fromScale(0.2, 0.09))
-local boutonSuivant = bouton(tuto, "Suivant", "Suivant", UDim2.fromScale(0.7, 0.97), UDim2.fromScale(0.2, 0.09))
-for _, b in { boutonPrecedent, boutonSuivant } do
-	local mini = Instance.new("UISizeConstraint")
-	mini.MinSize = Vector2.new(120, 44)
-	mini.Parent = b
-end
+local boutonPrecedent = bouton(fiche, "Precedent", "Précédent", UDim2.new(0, 0, 1, 12), UDim2.new(0.34, 0, 0, 48))
+boutonPrecedent.AnchorPoint = Vector2.new(0, 0)
+local boutonSuivant = bouton(fiche, "Suivant", "Suivant", UDim2.new(1, 0, 1, 12), UDim2.new(0.34, 0, 0, 48), "principal")
+boutonSuivant.AnchorPoint = Vector2.new(1, 0)
 
 local passer = Instance.new("TextButton")
 passer.Name = "Passer"
@@ -304,12 +292,12 @@ passer.AnchorPoint = Vector2.new(1, 0)
 passer.Position = UDim2.fromScale(1, 0)
 passer.Size = UDim2.fromScale(0.12, 0.05)
 passer.BackgroundTransparency = 1
-passer.Font = E.POLICE_TITRE
+passer.Font = E.POLICE_FORTE
 passer.Text = "Passer ›"
 passer.TextColor3 = E.PAPIER
 passer.TextStrokeTransparency = 0.4
 passer.TextScaled = true
-E.limiterTexte(passer, 14, 26)
+E.limiterTexte(passer, 14, 22)
 local zonePasser = Instance.new("UISizeConstraint")
 zonePasser.MinSize = Vector2.new(96, 44) -- au doigt
 zonePasser.Parent = passer
@@ -404,9 +392,9 @@ end
 local function afficherEtape(n: number)
 	etape = math.clamp(n, 1, #ETAPES)
 	local e = ETAPES[etape]
-	numero.Text = ("ÉTAPE %d SUR %d"):format(etape, #ETAPES)
+	numero.Text = ("Consigne %d sur %d"):format(etape, #ETAPES)
 	titreEtape.Text = e.titre
-	texteEtape.Text = e.texte
+	texteEtape.Text = if e.tactile and UserInputService.PreferredInput == Enum.PreferredInput.Touch then e.tactile else e.texte
 	photo.Image = e.image
 	for i, p in pastilles do
 		p.BackgroundTransparency = if i == etape then 0 else 1
@@ -414,10 +402,13 @@ local function afficherEtape(n: number)
 	boutonPrecedent.Visible = etape > 1
 	local libelle = boutonSuivant:FindFirstChild("Libelle") :: TextLabel
 	libelle.Text = if etape == #ETAPES then "Jouer" else "Suivant"
-	-- petite entrée de la fiche (sauf mouvement réduit)
-	if not GuiService.ReducedMotionEnabled then
-		fiche.Position = UDim2.fromScale(0.5, 0.49)
-		TweenService:Create(fiche, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = UDim2.fromScale(0.5, 0.46) }):Play()
+	-- la photo est recollée et le texte glisse ; la feuille et les boutons ne bougent pas sous le doigt
+	E.poser(cadrePhoto, UDim2.fromScale(0, 0.5), if etape % 2 == 0 then 1.5 else -1.5)
+	for i, t in { numero, titreEtape, texteEtape } do
+		if not GuiService.ReducedMotionEnabled then
+			t.TextTransparency = 1
+		end
+		task.delay(0.05 * i, E.animer, t, 0.25, { TextTransparency = 0 })
 	end
 end
 
@@ -438,7 +429,7 @@ local function jouer()
 		pied.Anchored = false
 	end
 	for _, g in masques do
-		if g.Parent then
+		if g.Parent and g:GetAttribute("Lobby") ~= true then -- les écrans du lobby ne reviennent jamais en partie
 			g.Enabled = true
 		end
 	end

@@ -27,6 +27,7 @@ local racine: BasePart? = nil
 local retour = CFrame.identity -- où remettre le corps du joueur
 local outils: { Tool } = {}    -- son balai, son aspirateur : hors de l'inventaire tant qu'il est le monstre
 local veutCourir: { [Player]: boolean } = setmetatable({}, { __mode = "k" }) :: any -- dernière demande de chacun
+local cloueJusqua = 0 -- os.clock() : avant, il ne peut pas avancer (mode Chasse)
 local commande: Commande = { direction = Vector3.zero, lacet = 0, courir = false }
 
 local Pilotage = {}
@@ -54,7 +55,15 @@ function Pilotage.pilote(): Player?
 end
 
 function Pilotage.commande(): Commande
+	if os.clock() < cloueJusqua then
+		return { direction = Vector3.zero, lacet = commande.lacet, courir = false } -- il peut regarder, pas avancer
+	end
 	return commande
+end
+
+-- Mode Chasse : le monstre reste sur place pendant l'avance laissée aux proies
+function Pilotage.clouer(secondes: number)
+	cloueJusqua = os.clock() + secondes
 end
 
 -- Où le joueur vient de réapparaître (le monstre s'en éloigne ensuite)

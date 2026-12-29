@@ -23,7 +23,7 @@ local COULEUR_FOND = Color3.fromRGB(20, 14, 10)
 local COULEUR_TEXTE = Color3.fromRGB(255, 236, 205)
 
 local DISTANCE_MAX_ETIQUETTE = 25
-local TAILLE_ETIQUETTE = UDim2.fromOffset(260, 44)
+local TAILLE_ETIQUETTE = UDim2.fromOffset(240, 40)
 local DECALAGE_ETIQUETTE = Vector3.new(0, 1.5, 0)
 
 local AffichageCible = {}
@@ -60,14 +60,10 @@ local function creerEtiquette(): (BillboardGui, TextLabel)
 	texte.BackgroundColor3 = COULEUR_FOND
 	texte.BackgroundTransparency = 0.35
 	texte.TextColor3 = COULEUR_TEXTE
-	texte.Font = Enum.Font.Garamond
+	texte.Font = Enum.Font.SpecialElite
 	texte.TextScaled = true
 	texte.Text = ""
 	texte.Parent = billboard
-
-	local coins = Instance.new("UICorner")
-	coins.CornerRadius = UDim.new(0, 8)
-	coins.Parent = texte
 
 	local marge = Instance.new("UIPadding")
 	marge.PaddingTop = UDim.new(0, 6)
@@ -81,7 +77,7 @@ local function creerEtiquette(): (BillboardGui, TextLabel)
 	touche.Name = "Touche"
 	touche.AnchorPoint = Vector2.new(0, 0.5)
 	touche.Position = UDim2.fromScale(0, 0.5)
-	touche.Size = UDim2.fromOffset(44, 44)
+	touche.Size = UDim2.fromOffset(40, 40)
 	touche.BackgroundTransparency = 1
 	touche.Image = "rbxassetid://72093598830248"
 	touche.Visible = false
@@ -92,7 +88,7 @@ local function creerEtiquette(): (BillboardGui, TextLabel)
 	lettre.Position = UDim2.fromScale(0.5, 0.5)
 	lettre.Size = UDim2.fromScale(0.6, 0.6)
 	lettre.BackgroundTransparency = 1
-	lettre.Font = Enum.Font.Garamond
+	lettre.Font = Enum.Font.SpecialElite
 	lettre.TextColor3 = COULEUR_TEXTE
 	lettre.TextScaled = true
 	lettre.Parent = touche

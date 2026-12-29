@@ -1,9 +1,9 @@
 --!strict
 --[[
-	Rôle    : écran de félicitations à la victoire, dans la DA du manoir (06-Styles-valides/Interface-Manoir) :
-	          noir avec une lueur dorée qui monte, les bougies s'allument une à une (une par vie restante),
-	          le parchemin se déroule (« Félicitations », temps, vies, mode, rang au classement s'il arrive),
-	          un sceau de cire tombe, de la poussière d'or flotte, puis le bouton « Retour au lobby » et
+	Rôle    : écran de félicitations à la victoire, dans le style brossé de l'interface (ElementsInterface) :
+	          rouge très sombre, les bougies s'allument une à une (une par vie restante), le panneau se peint
+	          (« Félicitations », temps, vies, mode, points et grade, rang au classement s'il arrive), de la
+	          poussière flotte, puis le bouton « Retour au lobby » et
 	          un décompte. Au clic : ChoixFin « Lobby » et fondu au noir.
 	          Il ne décide rien : le serveur (Vies.server) constate la victoire, mesure le temps, renvoie au
 	          lobby au clic ou après Reglages.DELAI_RETOUR_LOBBY (téléportation, ou nouveau personnage dans
@@ -11,7 +11,7 @@
 	          (RangClassement). Mouvement réduit : tout apparaît d'un coup, sans poussière.
 	Origine : ÉCRIT PAR CLAUDE
 	Auteur  : Romain Lesur
-	Date    : 2026-12-07 (modifié : 2026-12-14, félicitations en parchemin et bougies, retour au lobby)
+	Date    : 2026-12-07 (modifié : 2026-12-14, félicitations et bougies, retour au lobby ; 2026-12-29, panneau brossé)
 ]]
 
 local GuiService = game:GetService("GuiService")
@@ -23,17 +23,18 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Reglages = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Reglages"))
+local Grades = require(ReplicatedStorage.Shared:WaitForChild("Grades"))
 local E = require(script.Parent:WaitForChild("ElementsInterface"))
 local Evenements = ReplicatedStorage:WaitForChild("Evenements")
+local joueur = game:GetService("Players").LocalPlayer
 
 -- ===== Réglages de l'animation (secondes) =====
 local FONDU_ENTREE = 0.6
 local PAS_BOUGIE = 0.45          -- entre deux bougies qui s'allument
-local DUREE_DEROULE = 0.9        -- le parchemin s'ouvre depuis le milieu
+local DUREE_BROSSE = 0.4         -- le panneau se peint d'un geste
 local PAS_TEXTE = 0.15           -- entre deux lignes qui apparaissent
 local NB_POUSSIERES = 28
 local TEXTE_DEPART = "Retour au lobby..."
-local LUEUR = Color3.fromRGB(70, 48, 20) -- or terni assombri, en bas de l'écran
 
 local function tween(objet: Instance, duree: number, proprietes: { [string]: any }, style: Enum.EasingStyle?)
 	local t = TweenService:Create(objet, TweenInfo.new(duree, style or Enum.EasingStyle.Quad, Enum.EasingDirection.Out), proprietes)
@@ -43,24 +44,10 @@ end
 
 local plein = E.pleinEcran("Victoire", 110) -- au dessus de l'écran noir (100) et de l'intro (60)
 
--- Lueur dorée qui monte du bas : la couleur reste, c'est la transparence qui s'efface vers le haut
-local voile = Instance.new("Frame")
-voile.Name = "Lueur"
-voile.Size = UDim2.fromScale(1, 1)
-voile.BackgroundColor3 = LUEUR
-voile.BorderSizePixel = 0
-local degrade = Instance.new("UIGradient")
-degrade.Rotation = -90
-degrade.Transparency = NumberSequence.new({
-	NumberSequenceKeypoint.new(0, 0),
-	NumberSequenceKeypoint.new(0.65, 1),
-	NumberSequenceKeypoint.new(1, 1),
-})
-degrade.Parent = voile
-voile.Parent = plein.groupe
+plein.groupe.BackgroundColor3 = Color3.fromRGB(40, 8, 8) -- rouge très sombre : le panneau noir s'y détache
 E.toiles(plein.groupe, 0.16)
 
--- ===== Poussière d'or (sous le parchemin) =====
+-- ===== Poussière d'or (sous le panneau) =====
 type Grain = { cadre: Frame, x: number, y: number, vitesse: number, phase: number }
 local grains: { Grain } = {}
 local alea = Random.new()
@@ -91,9 +78,9 @@ zoneBougies.ZIndex = 2
 zoneBougies.Parent = plein.groupe
 local bougies = E.rangeeBougies(zoneBougies, Reglages.VIES_DEPART)
 
--- ===== Parchemin : le masque s'ouvre depuis le milieu, la feuille garde sa taille =====
+-- ===== Panneau brossé =====
 local fenetre = Instance.new("Frame")
-fenetre.Name = "Parchemin"
+fenetre.Name = "Panneau"
 fenetre.AnchorPoint = Vector2.new(0.5, 0.5)
 fenetre.Position = UDim2.fromScale(0.5, 0.5)
 fenetre.Size = UDim2.fromScale(0.72, 0.6)
@@ -101,95 +88,44 @@ fenetre.BackgroundTransparency = 1
 fenetre.ZIndex = 2
 fenetre.Parent = plein.groupe
 local proportions = Instance.new("UIAspectRatioConstraint")
-proportions.AspectRatio = 800 / 476 -- panneau.png
+proportions.AspectRatio = 800 / 476
 proportions.Parent = fenetre
 
-local masque = Instance.new("Frame")
-masque.Name = "Masque"
-masque.AnchorPoint = Vector2.new(0.5, 0.5)
-masque.Position = UDim2.fromScale(0.5, 0.5)
-masque.Size = UDim2.fromScale(1, 1)
-masque.BackgroundTransparency = 1
-masque.ClipsDescendants = true
-masque.Parent = fenetre
+local feuille = E.feuille(fenetre, "Feuille", UDim2.fromScale(0.5, 0.5), UDim2.fromScale(1, 1), true)
 
-local feuille = E.image(masque, "Feuille", E.IMAGES.panneau, UDim2.fromScale(0.5, 0.5), UDim2.fromScale(1, 1))
-local function caler()
-	feuille.Size = UDim2.new(1, 0, 0, fenetre.AbsoluteSize.Y) -- hauteur fixe : le masque découpe sans écraser
-end
-fenetre:GetPropertyChangedSignal("AbsoluteSize"):Connect(caler)
-caler()
-
-local function ligne(nom: string, y: number, h: number, couleur: Color3, mini: number, maxi: number): TextLabel
-	local t = E.texteCentre(feuille, nom, y, h, E.POLICE_TITRE, mini, maxi)
+local function ligne(nom: string, y: number, h: number, couleur: Color3, mini: number, maxi: number, police: Enum.Font?): TextLabel
+	local t = E.texteCentre(feuille, nom, y, h, police or E.POLICE_TEXTE, mini, maxi)
 	t.Size = UDim2.fromScale(0.7, h)
 	t.TextColor3 = couleur
 	return t
 end
-local titre = ligne("Titre", 0.22, 0.16, E.BORDEAUX, 26, 76)
+local titre = ligne("Titre", 0.16, 0.19, E.SANG, 30, 96, E.POLICE_TITRE)
 titre.Text = "Félicitations"
-local sousTitre = ligne("SousTitre", 0.35, 0.07, E.ENCRE, 14, 32)
+local sousTitre = ligne("SousTitre", 0.3, 0.08, E.PAPIER, 14, 32)
 sousTitre.Text = "Tu as survécu au manoir"
 local filet = Instance.new("Frame")
 filet.Name = "Filet"
 filet.AnchorPoint = Vector2.new(0.5, 0.5)
-filet.Position = UDim2.fromScale(0.5, 0.42)
+filet.Position = UDim2.fromScale(0.5, 0.38)
 filet.Size = UDim2.fromScale(0.36, 0.006)
-filet.BackgroundColor3 = E.OR_TERNI
+filet.BackgroundColor3 = E.SANG
 filet.BorderSizePixel = 0
 filet.Parent = feuille
-local temps = ligne("Temps", 0.51, 0.075, E.ENCRE, 13, 30)
-local vies = ligne("Vies", 0.6, 0.075, E.ENCRE, 13, 30)
-local mode = ligne("Mode", 0.69, 0.075, E.ENCRE, 13, 30)
-local rang = ligne("Rang", 0.78, 0.07, E.BORDEAUX, 13, 28)
-local lignes = { titre, sousTitre, temps, vies, mode }
-
--- Sceau de cire bordeaux, initiale du manoir
-local sceau = Instance.new("Frame")
-sceau.Name = "Sceau"
-sceau.AnchorPoint = Vector2.new(0.5, 0.5)
-sceau.Position = UDim2.fromScale(0.82, 0.76)
-sceau.Size = UDim2.fromScale(0.11, 0.11)
-sceau.SizeConstraint = Enum.SizeConstraint.RelativeXX
-sceau.BackgroundColor3 = E.BORDEAUX
-sceau.BorderSizePixel = 0
-sceau.Parent = feuille
-local rondSceau = Instance.new("UICorner")
-rondSceau.CornerRadius = UDim.new(0.5, 0)
-rondSceau.Parent = sceau
-local bordSceau = Instance.new("UIStroke")
-bordSceau.Color = Color3.fromRGB(58, 12, 16)
-bordSceau.Thickness = 3
-bordSceau.Parent = sceau
-local initiale = E.texteCentre(sceau, "Initiale", 0.5, 0.7, E.POLICE_TITRE, 12, 48)
-initiale.Size = UDim2.fromScale(0.7, 0.7)
-initiale.TextColor3 = E.OR_TERNI
-initiale.Text = "M"
-local echelleSceau = Instance.new("UIScale")
-echelleSceau.Parent = sceau
+local temps = ligne("Temps", 0.47, 0.085, E.PAPIER, 14, 32)
+local vies = ligne("Vies", 0.56, 0.085, E.PAPIER, 14, 32)
+local mode = ligne("Mode", 0.65, 0.085, E.PAPIER, 14, 32)
+local grade = ligne("Grade", 0.765, 0.085, E.OR_CLAIR, 14, 34, E.POLICE_FORTE)
+local rang = ligne("Rang", 0.865, 0.08, E.OR_CLAIR, 14, 30)
+local lignes = { titre, sousTitre, temps, vies, mode, grade }
 
 -- ===== Bouton et décompte =====
-local boutonLobby = Instance.new("ImageButton")
-boutonLobby.Name = "RetourLobby"
-boutonLobby.AnchorPoint = Vector2.new(0.5, 0.5)
-boutonLobby.Position = UDim2.fromScale(0.5, 0.87)
-boutonLobby.Size = UDim2.fromScale(0.3, 0.1)
-boutonLobby.BackgroundTransparency = 1
-boutonLobby.Image = E.IMAGES.bouton
-boutonLobby.HoverImage = E.IMAGES.boutonActif
-boutonLobby.PressedImage = E.IMAGES.boutonActif
-boutonLobby.ScaleType = Enum.ScaleType.Fit
+local boutonLobby = E.bouton(plein.groupe, "RetourLobby", "Retour au lobby", UDim2.fromScale(0.5, 0.86), UDim2.fromScale(0.22, 0.09), "principal")
 boutonLobby.ZIndex = 2
-local libelle = E.texteCentre(boutonLobby, "Libelle", 0.5, 0.62, E.POLICE_TITRE, 12, 34)
-libelle.Size = UDim2.fromScale(0.7, 0.62)
-libelle.Text = "Retour au lobby"
-libelle.ZIndex = 3 -- l'écran est en ZIndexBehavior Global : sinon l'image du bouton le cache
 local tailleMini = Instance.new("UISizeConstraint")
-tailleMini.MinSize = Vector2.new(170, 56) -- grand au doigt même sur petit téléphone
+tailleMini.MinSize = Vector2.new(170, 48) -- grand au doigt même sur petit téléphone
 tailleMini.Parent = boutonLobby
-boutonLobby.Parent = plein.groupe
 
-local decompte = E.texteCentre(plein.groupe, "Decompte", 0.95, 0.04, E.POLICE_TITRE, 12, 22)
+local decompte = E.texteCentre(plein.groupe, "Decompte", 0.965, 0.045, E.POLICE_TEXTE, 12, 24)
 decompte.TextColor3 = E.OR_TERNI
 
 -- Noir du départ, par-dessus tout
@@ -295,14 +231,12 @@ local function etatInitial(reduit: boolean)
 	for _, b in bougies do
 		b.allumer(false, false)
 	end
-	masque.Size = UDim2.fromScale(1, if reduit then 1 else 0.02)
+	feuille.Visible = reduit
 	for _, t in lignes do
 		t.TextTransparency = visible
 	end
 	rang.TextTransparency = 1
 	filet.BackgroundTransparency = visible
-	sceau.Visible = reduit
-	echelleSceau.Scale = 1
 	boutonLobby.Visible = reduit
 	boutonLobby.Active = true
 	decompte.Text = ""
@@ -323,6 +257,9 @@ victoire.OnClientEvent:Connect(function(duree: number, nomMode: string, viesRest
 	temps.Text = ("Temps : %d min %02d s"):format(duree // 60, math.floor(duree % 60))
 	vies.Text = ("Vies restantes : %d sur %d"):format(restantes, #bougies)
 	mode.Text = "Mode " .. nomMode
+	local gagnes, total = joueur:GetAttribute(Grades.ATTRIBUT_PARTIE), joueur:GetAttribute(Grades.ATTRIBUT_POINTS)
+	grade.Text = if type(gagnes) == "number" and type(total) == "number"
+		then ("+%d points · %s"):format(gagnes, Grades.LISTE[Grades.rang(total)].nom) else ""
 	rang.Text = ""
 	etatInitial(reduit)
 	preparerTeleport()
@@ -363,8 +300,9 @@ victoire.OnClientEvent:Connect(function(duree: number, nomMode: string, viesRest
 			return
 		end
 	end
-	tween(masque, DUREE_DEROULE, { Size = UDim2.fromScale(1, 1) }, Enum.EasingStyle.Quint)
-	if not attendre(DUREE_DEROULE * 0.6, maGeneration) then
+	feuille.Visible = true
+	E.poser(feuille, UDim2.fromScale(0.5, 0.5), 0)
+	if not attendre(DUREE_BROSSE, maGeneration) then
 		return
 	end
 	for _, t in lignes do
@@ -379,20 +317,10 @@ victoire.OnClientEvent:Connect(function(duree: number, nomMode: string, viesRest
 	if rang.Text ~= "" then
 		tween(rang, 0.4, { TextTransparency = 0 })
 	end
-	-- le sceau tombe sur le parchemin
-	echelleSceau.Scale = 2.2
-	sceau.Rotation = -25
-	sceau.Visible = true
-	tween(echelleSceau, 0.35, { Scale = 1 }, Enum.EasingStyle.Back)
-	tween(sceau, 0.35, { Rotation = -8 }, Enum.EasingStyle.Back)
 	if not attendre(0.4, maGeneration) then
 		return
 	end
-	boutonLobby.ImageTransparency = 1
-	libelle.TextTransparency = 1
 	boutonLobby.Visible = true
-	tween(boutonLobby, 0.4, { ImageTransparency = 0 })
-	tween(libelle, 0.4, { TextTransparency = 0 })
 	selectionnerBouton()
 end)
 

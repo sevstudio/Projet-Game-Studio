@@ -24,6 +24,7 @@ export type Mode = {
 	delaiAppels: number,      -- secondes minimum entre deux appels
 	vue: number,              -- multiplie sa portée de vue et sa sensation de proximité (Monstre/Perception)
 	recherche: number,        -- multiplie la durée max de ses fouilles (DUREE_RECHERCHE_MAX)
+	fouilleArmoires: number,  -- chance (0 à 1) qu'il ouvre une armoire occupée en fouillant près d'elle, sans avoir vu entrer
 }
 
 local MODES: { [string]: Mode } = {
@@ -40,6 +41,7 @@ local MODES: { [string]: Mode } = {
 		delaiAppels = 0,
 		vue = 1,
 		recherche = 1,
+		fouilleArmoires = 0,
 	}),
 	-- Mesuré le 2026-12-29 dans Studio (vrai monstre, joueur simulé et immobile devant chaque tache) :
 	-- 25 nettoyages, 200 s : 2 joueurs repérés, 4 passages à moins de 45 studs (un toutes les 50 s environ).
@@ -56,6 +58,7 @@ local MODES: { [string]: Mode } = {
 		delaiAppels = 22,
 		vue = 0.85,                   -- 50 -> 42 studs, poursuite 65 -> 55, proximité 10 -> 8,5
 		recherche = 0.6,              -- 20 -> 12 s
+		fouilleArmoires = 0.25,
 	}),
 	Difficile = table.freeze({
 		nom = "Difficile",
@@ -70,6 +73,7 @@ local MODES: { [string]: Mode } = {
 		delaiAppels = 0,
 		vue = 1,
 		recherche = 1,
+		fouilleArmoires = 0.5,
 	}),
 }
 

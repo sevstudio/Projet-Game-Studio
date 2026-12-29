@@ -1,7 +1,7 @@
 --!strict
 --[[
 	Rôle    : zones d'attente du lobby (Workspace.Lobby.Zones, construit par outils-studio/ConstruireLobbyManoir).
-	          Le serveur seul décide : il regarde qui est dans chaque cercle (4 au plus, premiers arrivés),
+	          Le serveur seul décide : il regarde qui est dans chaque cercle (4 au plus, 16 en Chasse, premiers arrivés),
 	          lance un décompte dès qu'il y a un joueur, écrit les panneaux (répliqués à tous), puis envoie
 	          le groupe dans son propre serveur réservé de la même place (TeleportService) : les parties
 	          sont simultanées et séparées. Les serveurs publics ne font que la cour.
@@ -16,6 +16,9 @@
 	          Le groupe voyage avec son mode et son créateur (données de téléportation, posées par le serveur) :
 	          à l'arrivée, mode = attribut « Mode » de workspace, « ChefGroupe » = UserId du créateur (c'est lui
 	          qui figure au classement). Une téléportation ratée laisse le joueur dans le cercle : nouvel essai.
+	          Deux sortes de cercles : le ménage (hall) et la Chasse (attribut Jeu = « Chasse », bibliothèque,
+	          construits par outils-studio/ConstruireCoinChasse) : 2 à 16 joueurs, pas de difficulté à choisir ;
+	          à l'arrivée, workspace.TypePartie = « Chasse » (voir Chasse.server).
 	Origine : ÉCRIT PAR CLAUDE
 	Auteur  : Romain Lesur
 	Date    : 2026-12-10
@@ -30,7 +33,11 @@ local TeleportService = game:GetService("TeleportService")
 local Partage = ReplicatedStorage:WaitForChild("Shared")
 local Reglages = require(Partage:WaitForChild("Reglages"))
 local Modes = require(Partage:WaitForChild("Modes"))
+local ReglagesChasse = require(Partage:WaitForChild("ReglagesChasse"))
 
+local PaiementStudio = require(script.Parent:WaitForChild("Outils"):WaitForChild("PaiementStudio"))
+
+local MODE_CHASSE = "Normal" -- ne règle plus que l'IA de secours, si le joueur monstre s'en va
 local MAX = Reglages.LOBBY_MAX_JOUEURS
 local DELAI = Reglages.LOBBY_DELAI
 
@@ -60,14 +67,14 @@ end
 local function placerDansLeManoir(personnage: Model, rang: number)
 	local spawn = hall()
 	if spawn then
-		personnage:PivotTo(spawn.CFrame * CFrame.new((rang - 2.5) * 4, 4, 0))
+		personnage:PivotTo(spawn.CFrame * ReglagesChasse.place(rang))
 	end
 end
 
 local lobby = workspace:FindFirstChild("Lobby")
 local dossierZones = lobby and lobby:FindFirstChild("Zones")
 
-type Partie = { mode: string, chef: number, membres: { number } }
+type Partie = { mode: string, chef: number, membres: { number }, chasse: boolean? }
 
 -- Les données d'un groupe parti d'une cour, ou nil (arrivée ordinaire dans un serveur public)
 local function lirePartie(donnees: unknown): Partie?
@@ -80,6 +87,12 @@ end
 assert(lirePartie(nil) == nil and lirePartie({ partie = true, mode = "?" }) == nil, "LobbyZones.lirePartie : accepte n'importe quoi")
 assert(lirePartie({ partie = true, mode = Modes.DEFAUT, chef = 1, membres = { 1 } }), "LobbyZones.lirePartie : refuse un groupe valable")
 
+-- Ménage (nil) ou Chasse : lu par Chasse.server
+local function poserType(partie: Partie)
+	workspace:SetAttribute("JoueursAttendus", #partie.membres)
+	workspace:SetAttribute("TypePartie", if partie.chasse == true then "Chasse" else nil)
+end
+
 -- Serveur réservé = serveur de partie (un serveur privé payant a un propriétaire : il garde la cour).
 -- Dans Studio les identifiants de serveur ne disent rien : on s'en remet aux données reçues.
 local serveurDePartie = not RunService:IsStudio() and game.PrivateServerId ~= "" and game.PrivateServerOwnerId == 0
@@ -89,6 +102,7 @@ local function accueillir(joueur: Player)
 	if partie then
 		serveurDePartie = true
 		workspace:SetAttribute(Modes.ATTRIBUT, partie.mode) -- le monstre le lit en direct
+		poserType(partie)
 		joueur:SetAttribute("ChefGroupe", partie.chef)
 	end
 	local rang = (partie and table.find(partie.membres, joueur.UserId)) or 2
@@ -117,7 +131,7 @@ if not dossierZones then
 	return
 end
 
-type Zone = { anneau: BasePart, joueurs: TextLabel, etat: TextLabel, membres: { Player }, depart: number?, mode: string, taille: number, chef: TextLabel, mur: Model }
+type Zone = { anneau: BasePart, joueurs: TextLabel, etat: TextLabel, membres: { Player }, depart: number?, mode: string, taille: number, chef: TextLabel, mur: Model, chasse: boolean, minimum: number, maximum: number, delai: number }
 
 local SEGMENTS, HAUTEUR_MUR, EPAISSEUR = 24, 24, 0.4
 
@@ -149,6 +163,7 @@ for _, modele in dossierZones:GetChildren() do
 	local anneau = modele:FindFirstChild("Anneau")
 	local cadre = modele:FindFirstChild("Cadre", true)
 	if anneau and anneau:IsA("BasePart") and cadre then
+		local chasse = modele:GetAttribute("Jeu") == "Chasse"
 		table.insert(zones, {
 			anneau = anneau,
 			joueurs = cadre:FindFirstChild("Joueurs") :: TextLabel,
@@ -157,7 +172,11 @@ for _, modele in dossierZones:GetChildren() do
 			mur = batirMur(anneau),
 			membres = {},
 			mode = Modes.DEFAUT,
-			taille = MAX,
+			taille = if chasse then ReglagesChasse.JOUEURS_MAX else MAX,
+			chasse = chasse,
+			minimum = if chasse then ReglagesChasse.JOUEURS_MIN else 1,
+			maximum = if chasse then ReglagesChasse.JOUEURS_MAX else MAX,
+			delai = if chasse then ReglagesChasse.DELAI_CERCLE else DELAI,
 		})
 	end
 end
@@ -199,7 +218,7 @@ end
 
 evenement("ChoisirMode").OnServerEvent:Connect(function(joueur: Player, nom: unknown)
 	local zone = zoneMenee(joueur)
-	if zone and Modes.existe(nom) then
+	if zone and not zone.chasse and Modes.existe(nom) then -- la Chasse n'a pas de difficulté : le monstre est un joueur
 		zone.mode = nom :: string
 		joueur:SetAttribute("ChoixMode", zone.mode)
 	end
@@ -208,7 +227,7 @@ end)
 evenement("ChoisirJoueurs").OnServerEvent:Connect(function(joueur: Player, n: unknown)
 	local zone = zoneMenee(joueur)
 	-- NaN, décimales, hors bornes : refusés (math.floor(NaN) ~= NaN)
-	if zone and type(n) == "number" and n == math.floor(n) and n >= 1 and n <= MAX then
+	if zone and type(n) == "number" and n == math.floor(n) and n >= zone.minimum and n <= zone.maximum then
 		zone.taille = n
 		joueur:SetAttribute("ChoixJoueurs", n)
 	end
@@ -266,6 +285,7 @@ TeleportService.TeleportInitFailed:Connect(function(joueur: Player, _, message: 
 	-- serveur (un seul manoir pour tous les groupes). Le jeu publié ne passe jamais ici.
 	warn("LobbyZones : Studio ne peut pas téléporter, " .. joueur.Name .. " joue dans ce serveur")
 	workspace:SetAttribute(Modes.ATTRIBUT, partie.mode)
+	poserType(partie)
 	joueur:SetAttribute("ChefGroupe", partie.chef)
 	joueur:SetAttribute("DansLeManoir", true)
 	if joueur.Character then
@@ -274,7 +294,7 @@ TeleportService.TeleportInitFailed:Connect(function(joueur: Player, _, message: 
 end)
 
 -- Un serveur réservé neuf par groupe : son manoir, ses tâches et son monstre sont à lui
-local function envoyer(membres: { Player }, mode: string)
+local function envoyer(membres: { Player }, mode: string, chasse: boolean)
 	local ids = {}
 	for _, joueur in membres do
 		table.insert(ids, joueur.UserId)
@@ -282,7 +302,7 @@ local function envoyer(membres: { Player }, mode: string)
 	end
 	local options = Instance.new("TeleportOptions")
 	options.ReservedServerId = HttpService:GenerateGUID(false)
-	local partie = { partie = true, mode = mode, chef = ids[1], membres = ids }
+	local partie = { partie = true, mode = mode, chef = ids[1], membres = ids, chasse = chasse }
 	options:SetTeleportData(partie)
 	for _, joueur in membres do
 		enRoute[joueur] = partie
@@ -312,14 +332,16 @@ while not serveurDePartie do
 		if #zone.membres == 0 then
 			zone.depart = nil
 			zone.mode = Modes.DEFAUT
-			zone.taille = MAX
+			zone.taille = zone.maximum
+		elseif #zone.membres < zone.minimum and not PaiementStudio.estActif() then
+			zone.depart = nil -- la Chasse attend une proie
 		elseif not zone.depart then
-			zone.depart = maintenant + DELAI
+			zone.depart = maintenant + zone.delai
 		elseif maintenant >= zone.depart then
-			envoyer(zone.membres, zone.mode)
+			envoyer(zone.membres, if zone.chasse then MODE_CHASSE else zone.mode, zone.chasse)
 			zone.membres = {}
 			zone.depart = nil
-			zone.mode, zone.taille = Modes.DEFAUT, MAX -- le suivant choisit à son tour
+			zone.mode, zone.taille = Modes.DEFAUT, zone.maximum -- le suivant choisit à son tour
 		end
 
 		local complet = #zone.membres >= zone.taille
@@ -330,9 +352,11 @@ while not serveurDePartie do
 		local createur = zone.membres[1]
 		zone.chef.Text = if createur then "Groupe de " .. createur.DisplayName else ""
 
-		zone.joueurs.Text = ("%d / %d joueurs – %s"):format(#zone.membres, zone.taille, zone.mode)
+		zone.joueurs.Text = if zone.chasse then ("%d / %d"):format(#zone.membres, zone.taille)
+			else ("%d / %d · %s"):format(#zone.membres, zone.taille, zone.mode)
 		zone.etat.Text = if zone.depart
 			then (if complet then "Complet · départ dans %d s" else "Départ dans %d s"):format(math.ceil(zone.depart - maintenant))
+			elseif #zone.membres > 0 then "Il manque un joueur"
 			else "Entre dans le cercle"
 	end
 
@@ -340,7 +364,7 @@ while not serveurDePartie do
 	for _, joueur in Players:GetPlayers() do
 		local zone = zoneMenee(joueur)
 		joueur:SetAttribute("ChoixJoueurs", if zone then zone.taille else nil)
-		joueur:SetAttribute("ChoixMode", if zone then zone.mode else nil)
+		joueur:SetAttribute("ChoixMode", if zone and not zone.chasse then zone.mode else nil)
 	end
 	task.wait(0.1) -- lecture rapide : la cour doit réagir tout de suite, surtout sur téléphone
 end

@@ -4,6 +4,7 @@
 	          Un achat donne un TOUR, sauvegardé avec le numéro du reçu dans la même écriture (DataStore
 	          « ToursMonstre ») : un reçu livré deux fois ne donne qu'un tour, et un tour acheté au mauvais moment est
 	          gardé. Le tour est retiré au départ et vaut jusqu'à la fin de la partie. Attribut du Player « ToursMonstre » : tours en réserve (affichage).
+	          Mode Chasse : le tour réserve la manche suivante (BindableFunction ServerStorage.ProchainMonstre).
 	          Le client n'envoie que « je veux » (DevenirMonstre) et une direction (PiloterMonstre) ; la course arrive
 	          par la même demande que le sprint normal (RemoteSprint).
 	          Test dans Studio sans payer ni être deux : même attribut que les outils (Outils/PaiementStudio).
@@ -18,6 +19,7 @@ local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local ServerStorage = game:GetService("ServerStorage")
 
 local Partage = ReplicatedStorage:WaitForChild("Shared")
 local Reglages = require(Partage:WaitForChild("Reglages"))
@@ -140,6 +142,8 @@ local function refus(joueur: Player): string?
 	local humanoid = joueur.Character and joueur.Character:FindFirstChildOfClass("Humanoid")
 	if not humanoid or humanoid.Health <= 0 then
 		return "Pas maintenant."
+	elseif joueur:GetAttribute("Cache") ~= nil then
+		return "Sors d'abord de l'armoire."
 	end
 	local finCinematique = workspace:GetAttribute("CinematiqueFin")
 	if joueur:GetAttribute("EnJeu") ~= true or workspace:GetAttribute("PorteOuverte") == true
@@ -179,11 +183,69 @@ local function partir(joueur: Player): boolean
 	return true
 end
 
+-- Mode Chasse : le tour acheté sert à la manche suivante, dans l'ordre des demandes. Il n'est retiré qu'au départ.
+local file: { Player } = {}
+local function numeroter()
+	for rang, j in file do
+		j:SetAttribute("MonstreReserve", rang) -- affichage (Boutique, AvisChasse)
+	end
+end
+local function sortirDeLaFile(joueur: Player)
+	local rang = table.find(file, joueur)
+	if rang then
+		table.remove(file, rang)
+		joueur:SetAttribute("MonstreReserve", nil)
+		numeroter()
+	end
+end
+local function reserver(joueur: Player)
+	if not table.find(file, joueur) then
+		table.insert(file, joueur)
+		numeroter()
+	end
+	local rang = table.find(file, joueur) :: number
+	annoncer(joueur, if rang == 1 then "Réservé : tu es le monstre à la prochaine manche."
+		else ("Réservé : tu es le monstre dans %d manches."):format(rang))
+end
+
+-- Appelée par Chasse.server : « prendre » rend le prochain acheteur, son tour retiré ; « rendre » lui redonne
+local prochainMonstre = Instance.new("BindableFunction")
+prochainMonstre.Name = "ProchainMonstre"
+prochainMonstre.OnInvoke = function(ordre: string, concerne: Player?): Player?
+	if ordre == "rendre" and concerne then
+		if PaiementStudio.estActif() then
+			return nil
+		end
+		local rendu = modifierTours(concerne.UserId, 1, HttpService:GenerateGUID(false), ESSAIS_RECU)
+		if not rendu then
+			warn("MonstreJoueur : tour non rendu à " .. concerne.UserId)
+		elseif concerne.Parent then
+			annoncer(concerne, "La manche n'a pas pu se jouer : ton tour est gardé.")
+		end
+		return nil
+	end
+	while file[1] do
+		local joueur = file[1]
+		sortirDeLaFile(joueur)
+		if joueur.Parent == Players and joueur:GetAttribute("EnJeu") == true then
+			if PaiementStudio.estActif() or modifierTours(joueur.UserId, -1, HttpService:GenerateGUID(false), 1) then
+				return joueur
+			end
+			annoncer(joueur, "Impossible pour le moment. Ton tour est gardé.")
+		end
+	end
+	return nil
+end
+prochainMonstre.Parent = ServerStorage
+
 local function tenter(joueur: Player)
-	local motif = refus(joueur)
+	local chasse = workspace:GetAttribute("TypePartie") == "Chasse"
+	local motif = if not chasse then refus(joueur) elseif joueur:GetAttribute("EnJeu") ~= true then "Pas maintenant." else nil
 	local tours = joueur:GetAttribute("ToursMonstre")
 	local enReserve = type(tours) == "number" and tours > 0
-	if motif then
+	if chasse and not motif and (enReserve or PaiementStudio.estActif()) then
+		reserver(joueur)
+	elseif motif then
 		annoncer(joueur, if enReserve then motif .. " Ton tour est gardé." else motif)
 	elseif PaiementStudio.estActif() then
 		partir(joueur)
@@ -286,6 +348,7 @@ for _, joueur in Players:GetPlayers() do
 	task.spawn(chargerTours, joueur)
 end
 Players.PlayerRemoving:Connect(function(joueur)
+	sortirDeLaFile(joueur)
 	limiteDemande.oublier(joueur)
 	limitePilotage.oublier(joueur)
 	enCours[joueur] = nil

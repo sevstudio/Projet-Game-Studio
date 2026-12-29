@@ -31,7 +31,7 @@ local TOUCHES = {
 	Manette = { { "X", "Prendre" }, { "R2", "Nettoyer" }, { "L3", "Courir" } },
 }
 local HAUTEUR_LIGNE = 26
-local TAILLE_DOIGT = Vector2.new(88, 44) -- en tactile : zone à toucher d'au moins 44 px
+local TAILLE_DOIGT = Vector2.new(104, 44) -- en tactile : zone à toucher d'au moins 44 px
 
 local function appareil(): string
 	local prefere = UserInputService.PreferredInput
@@ -91,7 +91,7 @@ local function ligne(parent: Instance, classe: string, touche: string, texte: st
 	case.Size = UDim2.fromOffset(42, HAUTEUR_LIGNE - 2)
 	case.BackgroundColor3 = E.FOND
 	case.BackgroundTransparency = E.TRANSPARENCE_FOND
-	case.Font = E.POLICE_TEXTE
+	case.Font = Enum.Font.GothamMedium
 	case.TextSize = 14
 	case.TextColor3 = E.PAPIER
 	case.Text = touche
@@ -111,8 +111,8 @@ local function ligne(parent: Instance, classe: string, touche: string, texte: st
 	libelle.AutomaticSize = Enum.AutomaticSize.X
 	libelle.Size = UDim2.fromOffset(0, HAUTEUR_LIGNE)
 	libelle.BackgroundTransparency = 1
-	libelle.Font = E.POLICE_TITRE
-	libelle.TextSize = 20
+	libelle.Font = E.POLICE_TEXTE
+	libelle.TextSize = 21
 	libelle.TextColor3 = E.PAPIER
 	libelle.TextStrokeColor3 = E.NOIR
 	libelle.TextStrokeTransparency = 0.5
@@ -128,6 +128,10 @@ boutonReglages.Name = "BoutonReglages"
 boutonReglages.LayoutOrder = 3
 local zoneDoigt = Instance.new("UISizeConstraint")
 zoneDoigt.Parent = boutonReglages
+-- au doigt : un fond sombre pour voir où toucher (à la souris, la case « P » suffit)
+boutonReglages.BackgroundColor3 = E.NOIR
+E.coins(boutonReglages, 4)
+;(boutonReglages:FindFirstChildOfClass("UIListLayout") :: UIListLayout).HorizontalAlignment = Enum.HorizontalAlignment.Center
 
 local toucheReglages = boutonReglages:FindFirstChild("Touche") :: TextLabel
 local touchesAffichees = true
@@ -144,6 +148,7 @@ local function majTouches()
 	colonne.AnchorPoint = if tactile then Vector2.new(0, 0) else Vector2.new(0, 1)
 	colonne.Position = if tactile then UDim2.new(0, 16, 0.07, 40) else UDim2.new(0, 16, 1, -24)
 	toucheReglages.Visible = not tactile
+	boutonReglages.BackgroundTransparency = if tactile then 0.5 else 1
 	zoneDoigt.MinSize = if tactile then TAILLE_DOIGT else Vector2.zero
 	toucheReglages.Text = if quoi == "Manette" then "Y" else "P"
 	zoneTouches.Visible = touchesAffichees and not tactile
@@ -156,6 +161,9 @@ local function majTouches()
 	end
 end
 UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(majTouches)
+joueur:GetAttributeChangedSignal("Cache"):Connect(function() -- dans une armoire : rien que la vue
+	colonne.Visible = joueur:GetAttribute("Cache") == nil
+end)
 majTouches()
 
 ecran.Parent = joueur:WaitForChild("PlayerGui")
@@ -169,7 +177,7 @@ local feuille = Instance.new("Frame")
 feuille.Name = "Feuille"
 feuille.AnchorPoint = Vector2.new(0.5, 0.5)
 feuille.Position = UDim2.fromScale(0.5, 0.5)
-feuille.Size = UDim2.fromScale(0.36, 0.5)
+feuille.Size = UDim2.fromOffset(520, 340)
 feuille.BackgroundTransparency = 1
 feuille.SelectionGroup = true -- la manette reste dans le menu
 feuille.SelectionBehaviorUp = Enum.SelectionBehavior.Stop
@@ -177,38 +185,15 @@ feuille.SelectionBehaviorDown = Enum.SelectionBehavior.Stop
 feuille.SelectionBehaviorLeft = Enum.SelectionBehavior.Stop
 feuille.SelectionBehaviorRight = Enum.SelectionBehavior.Stop
 feuille.Parent = menu.groupe
-local proportions = Instance.new("UIAspectRatioConstraint")
-proportions.AspectRatio = 800 / 476 -- panneau.png, comme Victoire
-proportions.Parent = feuille
-local tailleMini = Instance.new("UISizeConstraint")
-tailleMini.MinSize = Vector2.new(330, 196)
-tailleMini.Parent = feuille
-E.image(feuille, "Parchemin", E.IMAGES.panneau, UDim2.fromScale(0.5, 0.5), UDim2.fromScale(1, 1))
+E.feuille(feuille, "Fond", UDim2.fromScale(0.5, 0.5), UDim2.fromScale(1, 1), true).ZIndex = 0
+E.adapter(feuille, 560, 380)
 
-local titre = E.texteCentre(feuille, "Titre", 0.15, 0.13, E.POLICE_TITRE, 18, 36)
+local titre = E.texteCentre(feuille, "Titre", 0.12, 0.14, E.POLICE_TITRE, 18, 48)
 titre.Text = "Réglages"
-titre.TextColor3 = E.BORDEAUX
-titre.ZIndex = 2
+titre.TextColor3 = E.SANG
 
--- Petit bouton parchemin (image bouton / boutonActif) avec son texte
-local function bouton(nom: string, texte: string, x: number, y: number, largeur: number): ImageButton
-	local b = Instance.new("ImageButton")
-	b.Name = nom
-	b.AnchorPoint = Vector2.new(0.5, 0.5)
-	b.Position = UDim2.fromScale(x, y)
-	b.Size = UDim2.fromScale(largeur, 0.13)
-	b.BackgroundTransparency = 1
-	b.Image = E.IMAGES.bouton
-	b.HoverImage = E.IMAGES.boutonActif
-	b.PressedImage = E.IMAGES.boutonActif
-	b.ScaleType = Enum.ScaleType.Stretch
-	b.ZIndex = 2
-	local t = E.texteCentre(b, "Libelle", 0.5, 0.7, E.POLICE_TITRE, 12, 26)
-	t.Text = texte
-	t.TextColor3 = E.PAPIER
-	t.ZIndex = 3
-	b.Parent = feuille
-	return b
+local function bouton(nom: string, texte: string, x: number, y: number, largeur: number): TextButton
+	return E.bouton(feuille, nom, texte, UDim2.fromScale(x, y), UDim2.new(largeur, 0, 0, 46))
 end
 
 local function intitule(texte: string, y: number): TextLabel
@@ -217,28 +202,28 @@ local function intitule(texte: string, y: number): TextLabel
 	t.Position = UDim2.fromScale(0.1, y)
 	t.Size = UDim2.fromScale(0.42, 0.12)
 	t.BackgroundTransparency = 1
-	t.Font = E.POLICE_TITRE
+	t.Font = E.POLICE_TEXTE
 	t.TextScaled = true
 	t.TextXAlignment = Enum.TextXAlignment.Left
-	t.TextColor3 = E.ENCRE
+	t.TextColor3 = E.PAPIER
 	t.Text = texte
 	t.ZIndex = 2
-	E.limiterTexte(t, 12, 26)
+	E.limiterTexte(t, 14, 28)
 	t.Parent = feuille
 	return t
 end
 
 -- Volume : % du volume prévu dans Reglages, appliqué au SoundGroup du même nom
 -- shortcut: les réglages ne sont pas sauvegardés entre deux sessions ; un DataStore si les joueurs le demandent
-local function ligneVolume(nomGroupe: string, texte: string, base: number, y: number): ImageButton
+local function ligneVolume(nomGroupe: string, texte: string, base: number, y: number): TextButton
 	local pourcent = 100
 	intitule(texte, y)
-	local moins = bouton("Moins" .. nomGroupe, "−", 0.6, y, 0.09)
+	local moins = bouton("Moins" .. nomGroupe, "−", 0.58, y, 0.11)
 	local valeur = intitule("100 %", y)
-	valeur.Position = UDim2.fromScale(0.66, y)
-	valeur.Size = UDim2.fromScale(0.14, 0.12)
+	valeur.Position = UDim2.fromScale(0.645, y)
+	valeur.Size = UDim2.fromScale(0.16, 0.1)
 	valeur.TextXAlignment = Enum.TextXAlignment.Center
-	local plus = bouton("Plus" .. nomGroupe, "+", 0.86, y, 0.09)
+	local plus = bouton("Plus" .. nomGroupe, "+", 0.87, y, 0.11)
 	local function appliquer(delta: number)
 		pourcent = math.clamp(pourcent + delta, 0, 100)
 		valeur.Text = pourcent .. " %"
@@ -260,7 +245,7 @@ local premier = ligneVolume("Musique", "Musique", Reglages.VOLUME_MUSIQUE, 0.33)
 ligneVolume("Effets", "Effets sonores", Reglages.VOLUME_EFFETS, 0.5)
 
 intitule("Rappel des touches", 0.67)
-local boutonTouches = bouton("Touches", "Affiché", 0.73, 0.67, 0.3)
+local boutonTouches = bouton("Touches", "Affiché", 0.725, 0.67, 0.4)
 boutonTouches.Activated:Connect(function()
 	touchesAffichees = not touchesAffichees
 	local libelle = boutonTouches:FindFirstChild("Libelle") :: TextLabel
@@ -268,7 +253,8 @@ boutonTouches.Activated:Connect(function()
 	majTouches()
 end)
 
-local fermer = bouton("Fermer", "Fermer", 0.5, 0.86, 0.3)
+local fermer = bouton("Fermer", "Fermer", 0.5, 0.86, 0.4)
+E.styler(fermer, "principal")
 fermer.Modal = true -- libère la souris si la caméra la bloque
 
 local function ouvrir(visible: boolean)

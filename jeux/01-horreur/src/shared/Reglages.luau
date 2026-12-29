@@ -54,8 +54,10 @@ return table.freeze({
 	CINE_MONSTRE_RETOUR = 0.7,       -- retour sur le joueur, puis « Il t'a entendu… »
 	DUREE_CINEMATIQUE_MONSTRE = 4,   -- total : monstre figé et joueurs protégés (CinematiqueFin)
 
-	-- Flèche vers la porte d'entrée quand on a la clé (client)
-	FLECHE_HAUTEUR = 3.6,            -- studs au-dessus du centre du personnage
+	-- Flèches au sol vers la destination : cercle du lobby, clé retombée, porte, dernière tache (client)
+	FLECHES_ECART = 3,               -- studs entre deux flèches
+	FLECHES_VITESSE = 5,             -- studs par seconde : elles avancent vers la destination
+	FLECHES_PORTEE = 120,            -- studs de chemin dessinés devant le joueur (40 flèches)
 
 	-- Éclairage du manoir (client, appliqué en entrant dans le manoir ; la cour garde le sien).
 	-- Réglé le 2026-12-14 d'après 06-Styles-valides (salle de vie, couloir) : halos chauds, coins noirs, teinte froide.
@@ -114,7 +116,7 @@ return table.freeze({
 		"Tu n'aurais pas dû faire de bruit.",
 	}),
 	MESSAGE_CLE_PERDUE = "Tu as perdu la clé.",                  -- écran noir du porteur attrapé
-	MESSAGE_CLE_RETOMBEE = "La clé est retombée : suis la flèche.", -- à toute l'équipe
+	MESSAGE_CLE_RETOMBEE = "La clé est retombée : suis les flèches.", -- à toute l'équipe
 	MESSAGE_GAME_OVER = "Le manoir t'a gardé.",
 	-- fin de partie vue par le joueur devenu le monstre
 	MESSAGE_MONSTRE_GAGNE = "Il ne reste plus personne.",
@@ -133,6 +135,12 @@ return table.freeze({
 		SEUIL_REPRISE = 0.3,
 	}),
 	MONSTRE_DELAI_CRI = 10,          -- secondes minimum entre deux cris de détection quand un joueur le dirige
+
+	-- Bougies et lustres qui vacillent près du monstre (client/BougiesMonstre)
+	VACILLE_PORTEE = 65,             -- studs : au delà, rien ; le monstre voit à 50
+	VACILLE_ETAGE = 3,               -- un stud de hauteur compte pour 3 : l'étage du dessus vacille à peine
+	VACILLE_BAISSE = 0.7,            -- part de lumière perdue tout contre lui
+	VACILLE_VITESSE = 5,             -- du bruit de Perlin ; environ 2 creux par seconde (WCAG 2.3.1 : moins de 3 éclairs)
 
 	-- Boutique à droite de l'écran (client/Interface/Boutique) : l'aspirateur et le monstre à tour de rôle
 	BOUTIQUE_PERIODE = 7,            -- secondes d'affichage de chacun

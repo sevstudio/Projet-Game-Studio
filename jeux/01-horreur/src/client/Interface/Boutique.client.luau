@@ -5,6 +5,7 @@
 	          - l'aspirateur, avec un « x2 » qui surgit et bat par-dessus, et « Nettoie x2 ! » dessous (touche B,
 	            croix gauche) ; elle disparaît une fois l'aspirateur possédé ;
 	          - le monstre, « Devenir le monstre » dessous (touche T, croix droite).
+	          En mode Chasse, elle réserve le monstre de la prochaine manche.
 	          Cachée aussi pendant une poursuite ou un nettoyage : elle ne gêne ni la fuite ni le travail.
 	          Cachée pour celui qui est devenu le monstre : il l'est jusqu'à la fin de la partie.
 	          Cliquables et touchables. Les images 3D sont des copies des vrais modèles (rien à importer). Prix lu
@@ -41,6 +42,7 @@ ecran.Name = "Boutique"
 ecran.ResetOnSpawn = false
 ecran.DisplayOrder = 5 -- comme le HUD, sous les messages (10)
 ecran.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+ecran.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 
 type Carte = { bouton: TextButton, echelle: UIScale, icone: ViewportFrame, nom: TextLabel, detail: TextLabel }
 
@@ -49,13 +51,12 @@ local function texte(parent: Instance, nom: string, y: number, hauteur: number, 
 	t.Name = nom
 	t.AnchorPoint = Vector2.new(0.5, 0)
 	t.Position = UDim2.fromScale(0.5, y)
-	t.Size = UDim2.fromScale(1.3, hauteur)
+	t.Size = UDim2.fromScale(0.88, hauteur)
 	t.BackgroundTransparency = 1
-	t.Font = E.POLICE_TITRE
+	t.Font = E.POLICE_FORTE
 	t.TextScaled = true
 	t.TextColor3 = E.PAPIER
 	t.TextStrokeColor3 = E.NOIR
-	t.TextStrokeTransparency = 0.3
 	t.ZIndex = 3
 	E.limiterTexte(t, mini, maxi)
 	t.Parent = parent
@@ -66,16 +67,25 @@ local function creerCarte(nom: string, demander: () -> ()): Carte
 	local bouton = Instance.new("TextButton")
 	bouton.Name = nom
 	bouton.AnchorPoint = Vector2.new(1, 0.5)
-	bouton.Size = UDim2.fromScale(0.27, 0.27)
+	bouton.Size = UDim2.fromScale(0.25, 0.25)
 	bouton.SizeConstraint = Enum.SizeConstraint.RelativeYY
 	bouton.BackgroundTransparency = 1
 	bouton.Text = ""
 	bouton.Selectable = false -- à la manette, c'est la croix qui achète
 	bouton.Visible = false
 	local bornes = Instance.new("UISizeConstraint")
-	bornes.MinSize = Vector2.new(112, 112)
-	bornes.MaxSize = Vector2.new(230, 230)
+	bornes.MinSize = Vector2.new(96, 96)
+	bornes.MaxSize = Vector2.new(190, 190)
 	bornes.Parent = bouton
+	-- coup de pinceau noir sous l'objet : c'est là qu'on touche
+	local pastille = Instance.new("Frame")
+	pastille.Name = "Pastille"
+	pastille.AnchorPoint = Vector2.new(0.5, 0)
+	pastille.Position = UDim2.fromScale(0.5, 0.62)
+	pastille.Size = UDim2.fromScale(1.25, 0.36)
+	pastille.BackgroundTransparency = 1
+	E.brosse(pastille, 12, 14)
+	pastille.Parent = bouton
 	local echelle = Instance.new("UIScale")
 	echelle.Parent = bouton
 	bouton.Activated:Connect(demander)
@@ -83,22 +93,30 @@ local function creerCarte(nom: string, demander: () -> ()): Carte
 	local icone = Instance.new("ViewportFrame")
 	icone.Name = "Icone"
 	icone.AnchorPoint = Vector2.new(0.5, 0.5)
-	icone.Position = UDim2.fromScale(0.5, 0.38)
-	icone.Size = UDim2.fromScale(0.7, 0.7)
+	icone.Position = UDim2.fromScale(0.5, 0.33)
+	icone.Size = UDim2.fromScale(0.66, 0.66)
+	icone.ZIndex = 2
 	icone.BackgroundTransparency = 1
 	icone.Ambient = Color3.fromRGB(200, 185, 160)
 	icone.LightColor = Color3.fromRGB(255, 235, 200)
 	icone.Parent = bouton
 	if not GuiService.ReducedMotionEnabled then -- flotte doucement
 		TweenService:Create(icone, TweenInfo.new(1.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
-			{ Position = UDim2.fromScale(0.5, 0.33), Rotation = 4 }):Play()
+			{ Position = UDim2.fromScale(0.5, 0.28), Rotation = 4 }):Play()
 	end
 
 	bouton.Parent = ecran
+	local detail = texte(bouton, "Detail", 0.8, 0.15, 13, 22)
+	detail.Font = E.POLICE_TEXTE
+	detail.TextColor3 = E.OR_CLAIR
+	local nomCarte = texte(bouton, "Nom", 0.645, 0.17, 12, 26)
+	nomCarte.TextColor3 = E.PAPIER
+	nomCarte.Font = E.POLICE_TEXTE
+	nomCarte.Size = UDim2.fromScale(1.18, 0.17)
 	return {
 		bouton = bouton, echelle = echelle, icone = icone,
-		nom = texte(bouton, "Nom", 0.73, 0.15, 14, 28),
-		detail = texte(bouton, "Detail", 0.88, 0.12, 14, 20),
+		nom = nomCarte,
+		detail = detail,
 	}
 end
 
@@ -112,7 +130,8 @@ end
 local OUTIL_DE_DEPART = Definitions.Reglages.OUTIL_DE_DEPART -- « Balai » : le monstre dort tant qu'on ne l'a pas pris
 -- « Devenir le monstre » n'est proposé qu'une fois le balai pris (le serveur refuse de toute façon avant)
 local function monstreProposable(): boolean
-	return joueur:GetAttribute("Possede" .. OUTIL_DE_DEPART) == true
+	return joueur:GetAttribute("MonstreReserve") == nil -- Chasse : déjà réservé pour une prochaine manche
+		and joueur:GetAttribute("Possede" .. OUTIL_DE_DEPART) == true
 end
 local function demanderMonstre()
 	if not monstreProposable() then
@@ -131,7 +150,7 @@ local fois2 = texte(carteAspirateur.bouton, "Fois2", 0.02, 0.34, 22, 64)
 fois2.Text = "x2"
 fois2.AnchorPoint = Vector2.new(0.5, 0.5)
 fois2.Position = UDim2.fromScale(0.78, 0.2)
-fois2.Size = UDim2.fromScale(0.5, 0.34)
+fois2.Size = UDim2.fromScale(0.42, 0.3)
 fois2.Rotation = -10
 fois2.TextColor3 = OR_VIF
 fois2.TextStrokeColor3 = E.BORDEAUX
@@ -201,10 +220,11 @@ local function touche(clavier: Enum.KeyCode, manette: string): string
 end
 
 local function placer()
-	-- tactile : sous les vies (en haut à droite), à gauche du bruit, et plus haut que les messages (Notification) sur un petit écran
+	-- tactile : à gauche, sous « Réglages » et au-dessus du joystick : le pouce droit a déjà tous les boutons d'action
 	local tactile = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 	for _, carte in { carteAspirateur, carteMonstre } do
-		carte.bouton.Position = if tactile then UDim2.new(1, -180, 0.36, 0) else UDim2.new(1, -36, 0.47, 0)
+		carte.bouton.AnchorPoint = if tactile then Vector2.zero else Vector2.new(1, 0.5)
+		carte.bouton.Position = if tactile then UDim2.new(0, 30, 0.07, 88) else UDim2.new(1, -48, 0.47, 0)
 	end
 end
 
@@ -212,7 +232,7 @@ local function majTextes()
 	carteAspirateur.nom.Text = ("Nettoie x%d !"):format(aspirateur.vitesseNettoyage)
 	carteAspirateur.detail.Text = touche(Reglages.ACHAT_ASPIRATEUR_CLAVIER, "◄") .. prix.aspirateur
 	local tours = joueur:GetAttribute("ToursMonstre")
-	carteMonstre.nom.Text = "Devenir le monstre"
+	carteMonstre.nom.Text = if workspace:GetAttribute("TypePartie") == "Chasse" then "Être le prochain monstre" else "Devenir le monstre"
 	carteMonstre.detail.Text = touche(Reglages.ACHAT_MONSTRE_CLAVIER, "►")
 		.. (if type(tours) == "number" and tours > 0 then tours .. " en réserve" else prix.monstre)
 end
@@ -282,7 +302,7 @@ local function maj()
 		afficher(prochaineCarte())
 	end
 end
-for _, nom in { "Possede" .. aspirateur.id, "Possede" .. OUTIL_DE_DEPART, "ToursMonstre" } do
+for _, nom in { "Possede" .. aspirateur.id, "Possede" .. OUTIL_DE_DEPART, "ToursMonstre", "MonstreReserve" } do
 	joueur:GetAttributeChangedSignal(nom):Connect(maj)
 end
 UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(function()
@@ -350,7 +370,8 @@ local function occupe(): boolean
 	local monstre = workspace:FindFirstChild("MonstreRodin")
 	local perso = joueur.Character
 	local outil = perso and perso:FindFirstChildWhichIsA("Tool")
-	return (monstre ~= nil and monstre:GetAttribute("CibleId") == joueur.UserId)
+	return joueur:GetAttribute("Cache") ~= nil -- dans une armoire : rien que la vue
+		or (monstre ~= nil and monstre:GetAttribute("CibleId") == joueur.UserId)
 		or joueur:GetAttribute("MonstreAttire") == true
 		or (outil ~= nil and outil:GetAttribute(Definitions.Reglages.ATTRIBUT_EN_UTILISATION) == true)
 end

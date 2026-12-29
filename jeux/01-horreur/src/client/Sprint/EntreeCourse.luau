@@ -3,7 +3,7 @@
 	Rôle    : la demande de course du joueur, avec une action nommée (ContextActionService) :
 	          - clavier : Shift (gauche ou droit : même place sur AZERTY et QWERTY) en le maintenant ;
 	          - manette : clic du stick gauche (L3) en le maintenant ;
-	          - mobile : bouton « Courir » créé par ContextActionService ; un appui lance la course,
+	          - mobile : bouton « Courir » (blanc sale tant qu'on court, voir Interface/BoutonTactile) ; un appui lance la course,
 	            un autre l'arrête (TACTILE_BASCULE), pour garder le pouce libre pour la caméra.
 	          Ne décide rien : il prévient seulement quand l'envie de courir change. Le serveur
 	          valide, tient l'endurance et fixe la vitesse.
@@ -11,11 +11,13 @@
 	          de Roblox (mouse lock), ce qui convient à un jeu d'horreur à la caméra libre.
 Origine : ÉCRIT PAR CLAUDE
 Auteur  : Romain Lesur
-Date    : 2026-11-25
+Date    : 2026-11-25 (modifié : 2026-12-29, bouton tactile habillé)
 ]]
 
 local ContextActionService = game:GetService("ContextActionService")
 local UserInputService = game:GetService("UserInputService")
+
+local BoutonTactile = require(script.Parent.Parent:WaitForChild("Interface"):WaitForChild("BoutonTactile"))
 
 export type EntreeCourse = {
 	veut: () -> boolean,
@@ -32,6 +34,7 @@ function EntreeCourse.demarrer(reglages: any, surChangement: (boolean) -> ()): E
 	local function definir(valeur: boolean)
 		if veut ~= valeur then
 			veut = valeur
+			BoutonTactile.allumer(reglages.NOM_ACTION, valeur)
 			surChangement(valeur)
 		end
 	end
@@ -53,23 +56,7 @@ function EntreeCourse.demarrer(reglages: any, surChangement: (boolean) -> ()): E
 	end
 
 	ContextActionService:BindAction(reglages.NOM_ACTION, surAction, true, table.unpack(reglages.TOUCHES))
-	ContextActionService:SetTitle(reglages.NOM_ACTION, reglages.TEXTE_BOUTON_TACTILE)
-	-- À gauche du bouton de saut, sans le recouvrir. Il faut attendre que Roblox ait créé et rangé le bouton :
-	-- donnée tout de suite, la position est ignorée et « Courir » se retrouve sur le saut.
-	task.spawn(function()
-		local fin = os.clock() + 15
-		while not ContextActionService:GetButton(reglages.NOM_ACTION) do
-			if os.clock() > fin then
-				return -- pas d'écran tactile
-			end
-			task.wait(0.2)
-		end
-		task.wait(0.2)
-		local ecran = workspace.CurrentCamera.ViewportSize
-		local petit = math.min(ecran.X, ecran.Y) <= 500 -- Roblox : saut de 70 px sur téléphone, 120 px sur tablette
-		ContextActionService:SetPosition(reglages.NOM_ACTION,
-			if petit then UDim2.new(1, -160, 1, -72) else UDim2.new(1, -235, 1, -102))
-	end)
+	BoutonTactile.habiller(reglages.NOM_ACTION, reglages.TEXTE_BOUTON_TACTILE)
 
 	-- fenêtre en arrière-plan : Shift relâché ailleurs ne nous prévient pas
 	local focus = UserInputService.WindowFocusReleased:Connect(function()

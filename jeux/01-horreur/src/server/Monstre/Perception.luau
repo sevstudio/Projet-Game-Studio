@@ -20,6 +20,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Modes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Modes"))
+local Cachettes = require(ReplicatedStorage.Shared:WaitForChild("Cachettes"))
 
 local Perception = {}
 
@@ -93,6 +94,7 @@ function Perception.nouveau(ctx)
 	function self.estIgnore(joueur: Player, maintenant: number): boolean
 		return (ignorerJusqua[joueur] or 0) > maintenant or joueur:GetAttribute("Invulnerable") == true
 			or joueur:GetAttribute("EnJeu") ~= true -- encore dans le lobby
+			or joueur:GetAttribute(Cachettes.ATTRIBUT) ~= nil -- dans une armoire (Cachettes.server décide s'il le trouve)
 	end
 
 	function self.oublier(joueur: Player)

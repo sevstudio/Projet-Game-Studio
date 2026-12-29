@@ -46,6 +46,17 @@ local Sons = {
 	TONNERRE = "rbxassetid://79603098912814", -- tonnerre
 	PLUIE = "rbxassetid://120537123663182", -- pluie, boucle
 
+	-- Leurres, armoires et boutons (2026-12-29) : sons gratuits du Creator Store, bibliothèques officielles
+	-- ProSoundEffects et APM Music (voir 05-Credits/CREDITS du coffre). Pas encore jugés à l'oreille par Romain.
+	LEURRE_HORLOGE = "rbxassetid://9116463812",    -- horloge de cheminée qui sonne (36 s)
+	LEURRE_GRAMOPHONE = "rbxassetid://1845455422", -- tango argentin (170 s, coupé à la fin du leurre)
+	LEURRE_PIANO = "rbxassetid://9045773987",      -- accord de piano (2,8 s)
+	LEURRE_CASSEROLES = "rbxassetid://9116737135", -- couvercle de métal qui tombe (2,2 s)
+	LEURRE_COFFRE = "rbxassetid://9045489028",     -- boîte à musique (10,6 s)
+	ARMOIRE_PORTE = "rbxassetid://9120838762",     -- porte qui grince (8,7 s, coupée court)
+	COEUR = "rbxassetid://9043365842",             -- battement de cœur, 96 par minute (60 s, boucle)
+	CLIC = "rbxassetid://9125654847",              -- petit coup sur du bois (0,6 s), clic des boutons
+
 	-- Lobby (petit manoir, 2026-12-14). À REMPLIR par Romain : boucles discrètes, jouées bas et en 3D
 	GOUTTE_SLIME = nil, -- "rbxassetid://A_REMPLIR" « ploc » très court d'une goutte de slime qui touche le sol (lot 8)
 	PORTE_SERRURE = nil, -- "rbxassetid://A_REMPLIR" clé qui tourne dans la serrure puis grincement (lot 3)

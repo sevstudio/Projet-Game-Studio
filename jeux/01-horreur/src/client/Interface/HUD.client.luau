@@ -11,7 +11,7 @@
 	          (CoreUISafeInsets : sous la barre Roblox et hors de l'encoche).
 	Origine : ÉCRIT PAR CLAUDE
 	Auteur  : Romain Lesur
-	Date    : 2026-11-28
+	Date    : 2026-11-28 (modifié : 2026-12-29, sans fond, flammes qui dansent et rougeoient)
 ]]
 
 local GuiService = game:GetService("GuiService")
@@ -32,49 +32,42 @@ ecran.Name = "HUD"
 ecran.ResetOnSpawn = false
 ecran.DisplayOrder = 5
 ecran.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+ecran.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 
--- Panneau : brun sombre semi-transparent (comme l'indicateur de bruit), filet d'or terni
+-- Pas de fond (29/12) : les bougies et le compte à même l'écran, comme les touches validées
+local LARGEUR, HAUTEUR = 300, 84
 local panneau = Instance.new("Frame")
 panneau.Name = "Panneau"
 panneau.AnchorPoint = Vector2.new(1, 0)
-panneau.Position = UDim2.fromScale(0.985, 0.02)
-panneau.Size = UDim2.fromScale(0.15, 0.15)
+panneau.Size = UDim2.fromOffset(LARGEUR, HAUTEUR)
 panneau.BackgroundTransparency = 1
-panneau.BorderSizePixel = 0
 panneau.Parent = ecran
+local echelle = Instance.new("UIScale")
+echelle.Parent = panneau
 
-local proportions = Instance.new("UIAspectRatioConstraint")
-proportions.AspectRatio = 1.8 -- largeur / hauteur
-proportions.Parent = panneau
--- borne basse seulement : sur un petit téléphone, 15 % de l'écran serait trop petit pour être lu
-local tailleMini = Instance.new("UISizeConstraint")
-tailleMini.MinSize = Vector2.new(140, 78)
-tailleMini.Parent = panneau
-
--- Haut du panneau : les bougies
 local zoneBougies = Instance.new("Frame")
 zoneBougies.Name = "Vies"
-zoneBougies.Position = UDim2.fromScale(0, 0.08)
-zoneBougies.Size = UDim2.fromScale(1, 0.52)
+zoneBougies.AnchorPoint = Vector2.new(1, 0)
+zoneBougies.Position = UDim2.fromScale(1, 0)
+zoneBougies.Size = UDim2.fromOffset(98, 50)
 zoneBougies.BackgroundTransparency = 1
 zoneBougies.Parent = panneau
 local bougies = E.rangeeBougies(zoneBougies, Reglages.VIES_DEPART)
 
--- Bas du panneau : le compteur de taches
 local compteur = Instance.new("TextLabel")
 compteur.Name = "Taches"
-compteur.AnchorPoint = Vector2.new(0.5, 0)
-compteur.Position = UDim2.fromScale(0.5, 0.6)
-compteur.Size = UDim2.fromScale(0.96, 0.4)
+compteur.Position = UDim2.fromOffset(0, 52)
+compteur.Size = UDim2.new(1, 0, 0, 30)
 compteur.TextWrapped = true -- l'objectif passe sur deux lignes
-compteur.BackgroundTransparency = 1
-compteur.Font = E.POLICE_TITRE
-compteur.TextColor3 = E.PAPIER
+compteur.TextXAlignment = Enum.TextXAlignment.Right
 compteur.TextStrokeColor3 = E.NOIR
-compteur.TextStrokeTransparency = 0.5 -- lisible même devant un mur clair
+compteur.TextStrokeTransparency = 0.45
+compteur.BackgroundTransparency = 1
+compteur.Font = E.POLICE_FORTE
+compteur.TextColor3 = E.PAPIER
 compteur.TextScaled = true
 compteur.Text = "Tâches –/–"
-E.limiterTexte(compteur, 14, 32)
+E.limiterTexte(compteur, 14, 24)
 compteur.Parent = panneau
 local sursaut = Instance.new("UIScale")
 sursaut.Parent = compteur
@@ -84,7 +77,8 @@ sursaut.Parent = compteur
 local function placerSelonAppareil()
 	local tactile = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 	ecran.ScreenInsets = if tactile then Enum.ScreenInsets.DeviceSafeInsets else Enum.ScreenInsets.CoreUISafeInsets
-	panneau.Position = if tactile then UDim2.new(0.985, 0, 0, 2) else UDim2.fromScale(0.985, 0.02)
+	panneau.Position = if tactile then UDim2.new(0.985, 0, 0, 4) else UDim2.fromScale(0.985, 0.02)
+	echelle.Scale = if tactile then 0.74 else 1
 end
 UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(placerSelonAppareil)
 placerSelonAppareil()
@@ -95,7 +89,8 @@ ecran.Parent = joueur:WaitForChild("PlayerGui")
 -- (drapeau à part : l'intro rallume elle-même l'écran juste avant que EnJeu passe à vrai)
 local etaitEnJeu = false
 local function majVisibilite()
-	local enJeu = joueur:GetAttribute("EnJeu") == true
+	-- en Chasse, AvisChasse montre la jauge et les vies de l'équipe
+	local enJeu = joueur:GetAttribute("EnJeu") == true and workspace:GetAttribute("TypePartie") ~= "Chasse"
 	if enJeu and not etaitEnJeu then
 		Notification.afficher(Reglages.MESSAGE_DEBUT_PARTIE, 4)
 	end
@@ -103,6 +98,7 @@ local function majVisibilite()
 	ecran.Enabled = enJeu
 end
 joueur:GetAttributeChangedSignal("EnJeu"):Connect(majVisibilite)
+workspace:GetAttributeChangedSignal("TypePartie"):Connect(majVisibilite)
 majVisibilite()
 
 -- Vies : on allume autant de bougies que de vies ; on anime seulement une vraie perte ou un gain
@@ -122,6 +118,29 @@ end
 joueur:GetAttributeChangedSignal("Vies"):Connect(majVies)
 majVies()
 
+-- Les flammes dansent un peu, chacune à son rythme
+if not GuiService.ReducedMotionEnabled then
+	for i, bougie in bougies do
+		local flamme = bougie.cadre:FindFirstChild("Allumee")
+		if flamme then
+			flamme.Rotation = -1.5
+			TweenService:Create(flamme, TweenInfo.new(0.7 + i * 0.17, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Rotation = 1.5 }):Play()
+		end
+	end
+end
+
+-- Les flammes des bougies faiblissent quand le monstre approche (attribut local posé par BougiesMonstre, 0 à 1)
+joueur:GetAttributeChangedSignal("Vacillement"):Connect(function()
+	local force = joueur:GetAttribute("Vacillement")
+	for i, bougie in bougies do
+		local flamme = bougie.cadre:FindFirstChild("Allumee")
+		if flamme and flamme:IsA("ImageLabel") and i <= (viesAffichees or 0) then
+			local teinte = 1 - 0.65 * (if type(force) == "number" then force else 0)
+			flamme.ImageColor3 = Color3.new(1, teinte, teinte) -- elles rougeoient : lisible sans être un clignotement
+		end
+	end
+end)
+
 -- Taches : workspace.Taches et ses attributs peuvent arriver plus tard (on attend sans bloquer)
 local faitesAffichees: number? = nil
 local function majTaches(dossier: Instance)
@@ -137,7 +156,7 @@ local function majTaches(dossier: Instance)
 		compteur.Text = if joueur:GetAttribute("Cle") == true then "Ouvre la porte, clé en main" else "Trouve la clé"
 	end
 	-- tout est propre : le compteur passe à l'or terni
-	compteur.TextColor3 = if total > 0 and faites >= total then E.OR_TERNI else E.PAPIER
+	compteur.TextColor3 = if total > 0 and faites >= total then E.OR_CLAIR else E.PAPIER
 	-- une tache de plus : petit sursaut du texte (sauf si le joueur a demandé moins de mouvement)
 	if faitesAffichees ~= nil and faites > (faitesAffichees :: number) and not GuiService.ReducedMotionEnabled then
 		sursaut.Scale = 1.2

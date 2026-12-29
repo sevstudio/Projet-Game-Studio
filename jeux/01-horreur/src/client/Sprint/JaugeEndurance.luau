@@ -58,21 +58,22 @@ function JaugeEndurance.nouveau(reglages: any): Jauge
 	contrainte.MaxSize = Vector2.new(reglages.JAUGE_LARGEUR_MAX, HAUTEUR)
 	contrainte.Parent = groupe
 
-	local rail = Instance.new("ImageLabel")
+	-- rail uni, sans cadre (29/12) : comme le reste de l'affichage en partie
+	local rail = Instance.new("Frame")
 	rail.Name = "Cadre"
-	rail.Size = UDim2.fromScale(1, 1)
-	rail.BackgroundTransparency = 1
-	rail.Image = "rbxassetid://88225273522167" -- Interface/ElementsInterface : IMAGES.jauge
-	rail.ScaleType = Enum.ScaleType.Slice
-	rail.SliceCenter = Rect.new(24, 10, 364, 23)
-	rail.SliceScale = HAUTEUR / 33
+	rail.AnchorPoint = Vector2.new(0.5, 0.5)
+	rail.Position = UDim2.fromScale(0.5, 0.5)
+	rail.Size = UDim2.new(1, 0, 0, 8)
+	rail.BackgroundColor3 = Color3.new(0, 0, 0)
+	rail.BackgroundTransparency = 0.5
+	rail.BorderSizePixel = 0
 	rail.Parent = groupe
 
 	-- zone intérieure du cadre : le remplissage et le repère y sont en proportion
 	local interieur = Instance.new("Frame")
 	interieur.AnchorPoint = Vector2.new(0.5, 0.5)
 	interieur.Position = UDim2.fromScale(0.5, 0.5)
-	interieur.Size = UDim2.new(1, -16, 0.4, 0)
+	interieur.Size = UDim2.new(1, -4, 0, 4)
 	interieur.BackgroundTransparency = 1
 	interieur.Parent = groupe
 
@@ -100,8 +101,9 @@ function JaugeEndurance.nouveau(reglages: any): Jauge
 
 	-- caché au lobby et pendant l'intro, comme le HUD
 	local function majVisibilite()
-		ecran.Enabled = joueur:GetAttribute("EnJeu") == true
+		ecran.Enabled = joueur:GetAttribute("EnJeu") == true and joueur:GetAttribute("Cache") == nil -- pas dans une armoire
 	end
+	joueur:GetAttributeChangedSignal("Cache"):Connect(majVisibilite)
 	joueur:GetAttributeChangedSignal("EnJeu"):Connect(majVisibilite)
 	majVisibilite()
 

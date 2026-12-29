@@ -11,6 +11,7 @@
 	          Remise à zéro (fin de partie, émise par Vies.server) : BindableEvent ServerStorage.ReinitialiserTaches.
 	          Une tache nettoyée n'est pas détruite (Nettoyage.effacer la rend transparente, coupe CanQuery et
 	          sa lumière, retire le tag, pose Nettoye) : on remet ce qu'on avait noté en la préparant.
+	          Mode Chasse : BindableEvent ServerStorage.TachesChasse, les taches vont et viennent (Chasse.server).
 	          Aucune règle de jeu ici : le nettoyage est fait par les outils
 	          (Outils/Utilisations/Nettoyage), le bruit est entendu par MonstreIA.
 	Origine : ÉCRIT PAR CLAUDE
@@ -25,6 +26,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local Partage = ReplicatedStorage:WaitForChild("Shared")
 local DefinitionsOutils = require(Partage:WaitForChild("Outils"):WaitForChild("DefinitionsOutils"))
 local ReglagesTaches = require(Partage:WaitForChild("Taches"):WaitForChild("ReglagesTaches"))
+local ReglagesChasse = require(Partage:WaitForChild("ReglagesChasse"))
 local EvenementsServeur = require(script.Parent.Parent:WaitForChild("Outils"):WaitForChild("EvenementsServeur"))
 
 local Outils = DefinitionsOutils.Reglages
@@ -281,6 +283,34 @@ end
 	publierCompteurs()
 	-- pas de compte ici : les taches qui finissent leur fondu sont remises un peu plus tard
 	print(("[Taches] remise à zéro des %d taches"):format(total))
+end)
+
+-- Mode Chasse (Chasse.server) : « vider » nettoie tout ; « salir », n salit n emplacements propres au hasard
+local tachesChasse = Instance.new("BindableEvent")
+tachesChasse.Name = "TachesChasse"
+tachesChasse.Parent = ServerStorage
+tachesChasse.Event:Connect(function(ordre: string, nombre: number?)
+	if ordre == "vider" then
+		table.clear(choisies)
+		for tache in table.clone(actives) do
+			ranger(tache)
+		end
+		total, restantes = 0, 0
+		publierCompteurs()
+		return
+	end
+	local libres: { Instance } = {}
+	for tache in toutes do
+		if actives[tache] == nil and os.clock() - (nettoyeA[tache] or -math.huge) > ReglagesChasse.REPOS_TACHE then
+			table.insert(libres, tache)
+		end
+	end
+	Random.new():Shuffle(libres)
+	for i = 1, math.min(nombre or 1, #libres, ReglagesChasse.TACHES_MAX - restantes) do
+		choisies[libres[i]] = true
+		total += 1
+		remettre(libres[i])
+	end
 end)
 
 -- Résumé au démarrage

@@ -3,7 +3,7 @@
 	Rôle    : aide quand il reste peu de taches. S'il en reste au plus Reglages.SEUIL_AIDE_TACHES, qu'aucune
 	          n'est finie pendant Reglages.DELAI_AIDE_TACHE secondes et que le mode le permet
 	          (Modes.aideDerniereTache), le serveur pose l'attribut « PositionDerniereTache » (Vector3) sur
-	          workspace : la tache restante la plus proche d'un joueur ; le client (Taches/VisibiliteTaches) montre alors la flèche dorée.
+	          workspace : la tache restante la plus proche d'un joueur ; le client (Taches/VisibiliteTaches) montre alors les flèches au sol.
 	          Retiré dès que le compteur change (tache nettoyée, partie relancée).
 	Origine : ÉCRIT PAR CLAUDE
 	Auteur  : Romain Lesur
@@ -50,7 +50,7 @@ local function surCompteur()
 	local moi = generation
 	workspace:SetAttribute(ATTRIBUT, nil)
 	local restantes = taches:GetAttribute(ReglagesTaches.ATTRIBUT_RESTANTES)
-	if type(restantes) ~= "number" or restantes < 1 or restantes > Reglages.SEUIL_AIDE_TACHES then
+	if workspace:GetAttribute("TypePartie") == "Chasse" or type(restantes) ~= "number" or restantes < 1 or restantes > Reglages.SEUIL_AIDE_TACHES then
 		return
 	end
 	task.delay(Reglages.DELAI_AIDE_TACHE, function()

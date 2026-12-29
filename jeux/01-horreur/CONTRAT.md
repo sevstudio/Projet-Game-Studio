@@ -10,7 +10,7 @@
 - Porteur de la clé : son bruit (`NiveauBruit`) ne descend jamais sous `STADE_CLE_IMMOBILE` (2), ni sous `STADE_CLE_MARCHE` (3) s'il se déplace, dans tous les modes (`server/Bruit/CalculNiveau`, champ `cle` de `Mesure`). Chaque client joue le tintement 3D sur le porteur, d'après `Cle` (`client/EffetCle`, sans RemoteEvent).
 - La clé posée porte le tag `CleManoir` (posé par `Cle.server`) : `client/EffetCle` y ajoute les effets dorés.
 - Taches : attributs `Total` et `Restantes` sur `workspace.Taches`. `Total` = taches tirées pour cette partie (`ReglagesTaches.PART_ACTIVES`, 7 sur les 10 de la place), nouveau tirage à chaque remise à zéro. Une tache pas tirée est propre dès le départ (`Nettoye` = true, sans tag `Nettoyable`).
-- Attributs de `workspace` écrits par le serveur (14/12/2026) : `CinematiqueFin` (`GetServerTimeNow()` de fin de la cinématique de la clé, posé par `Cle.server` ; MonstreIA est figé jusque-là, personne ne peut être attrapé) et `PositionPorte` (Vector3 de la porte d'entrée, posé par `Vies.server`, visé par la flèche `client/Interface/FlecheGuide`) ; `PorteOuverte` (vrai pendant l'ouverture de la porte d'entrée, `Vies.server` ; le client joue `PORTE_SERRURE`). `PositionDerniereTache` (Vector3, posé par `Taches/AideDerniereTache` quand il reste au plus SEUIL_AIDE_TACHES taches et qu'aucune n'est finie depuis DELAI_AIDE_TACHE s, dans tous les modes : la tache restante la plus proche d'un joueur ; flèche d'aide du client). `PositionCle` (Vector3, posé par `Cle.server` seulement quand la clé est retombée après une perte ; absent dès qu'elle est reprise ; message et flèche du client).
+- Attributs de `workspace` écrits par le serveur (14/12/2026) : `CinematiqueFin` (`GetServerTimeNow()` de fin de la cinématique de la clé, posé par `Cle.server` ; MonstreIA est figé jusque-là, personne ne peut être attrapé) et `PositionPorte` (Vector3 de la porte d'entrée, posé par `Vies.server`, visé par les flèches au sol de `client/Interface/FlecheGuide`) ; `PorteOuverte` (vrai pendant l'ouverture de la porte d'entrée, `Vies.server` ; le client joue `PORTE_SERRURE`). `PositionDerniereTache` (Vector3, posé par `Taches/AideDerniereTache` quand il reste au plus SEUIL_AIDE_TACHES taches et qu'aucune n'est finie depuis DELAI_AIDE_TACHE s, dans tous les modes : la tache restante la plus proche d'un joueur ; flèche d'aide du client). `PositionCle` (Vector3, posé par `Cle.server` seulement quand la clé est retombée après une perte ; absent dès qu'elle est reprise ; message et flèche du client).
 - `ReplicatedStorage.MonstreContact` (BindableEvent, serveur) : MonstreIA -> Vies.
 
 - Attributs du joueur `EnJeu` (vrai après le lobby) et `DebutPartie` (`GetServerTimeNow()` du départ), écrits par `Partie.server` ; `Vies.server` remet `DebutPartie` à chaque relance ; rejoindre une partie en cours donne le `DebutPartie` de l'équipe. Un groupe qui entre dans un manoir vide le retrouve sale. Tant que `EnJeu` n'est pas vrai : le monstre ignore le joueur, qui ne peut ni ramasser ni nettoyer.
@@ -21,9 +21,9 @@
 
 - `ServerStorage.TempsVictoire` (BindableEvent, serveur : userId, mode, secondes) : Vies -> Classement.server, qui tient les OrderedDataStore `Temps_<mode>` (suffixe `_Studio` en Studio) et remplit `Workspace.Lobby.Tableaux`.
 
-**RemoteEvent client -> serveur** : `ReplicatedStorage.CommencerPartie` (aucun argument), envoyé par le lobby, sans effet après la première fois. `ReplicatedStorage.ChoisirMode` (nom du mode) et `ChoisirJoueurs` (1 à 4), acceptés seulement du premier joueur d'un cercle (le mode : manoir vide). `ReplicatedStorage.LancerGroupe` (aucun argument) : le premier joueur d'un cercle avance le départ à maintenant, seulement si un décompte est en cours.
+**RemoteEvent client -> serveur** : `ReplicatedStorage.CommencerPartie` (aucun argument), envoyé par le lobby, sans effet après la première fois. `ReplicatedStorage.ChoisirMode` (nom du mode) et `ChoisirJoueurs` (1 à 4 ; 2 à 16 dans un cercle Chasse), acceptés seulement du premier joueur d'un cercle (le mode : manoir vide). `ReplicatedStorage.LancerGroupe` (aucun argument) : le premier joueur d'un cercle avance le départ à maintenant, seulement si un décompte est en cours.
 
-**RemoteEvents serveur -> client** : `ReplicatedStorage.Evenements`, créés par `server/Evenements.luau`. Trois vont du client au serveur, revérifiés là-bas : ChoixFin, DevenirMonstre, PiloterMonstre.
+**RemoteEvents serveur -> client** : `ReplicatedStorage.Evenements`, créés par `server/Evenements.luau`. Quatre vont du client au serveur, revérifiés là-bas : ChoixFin, DevenirMonstre, PiloterMonstre, SortirCachette.
 | Nom | Envoyé à | Arguments | Quand |
 |---|---|---|---|
 | MonstreVuJoueur | le joueur vu | aucun | une fois au début d'une poursuite (entrée en `alerte`) |
@@ -35,7 +35,9 @@
 | Victoire | chaque joueur `EnJeu` sauf le monstre (victoire d'équipe) | durée de la partie (s), nom du mode, vies restantes | toutes les taches propres et un joueur ouvre `PorteEntree` (invite « Ouvrir la porte ») avec l'outil `CleManoir` EN MAIN ; écran jusqu'à `ChoixFin` ou DELAI_CHOIX_FIN, puis relance (`Respawn`) |
 | MonstreApparu | chaque joueur `EnJeu` | position de la tête (Vector3), regard (Vector3) | premier balai ramassé : le monstre apparaît dans sa chambre ; cinématique `client/CinematiqueMonstre` ; `CinematiqueFin` le fige DUREE_CINEMATIQUE_MONSTRE s |
 | PorteRefusee | le joueur qui a essayé | message (texte) | porte essayée sans la clé (« La porte est fermée à clé. ») ou clé pas en main (« Il te faut la clé en main. ») |
-| ChoixFin (client -> serveur) | — | « Rejouer » ou « Quitter » | accepté seulement d'un joueur sur l'écran de victoire ; Quitter = retour au lobby (TeleportAsync vers un serveur public), dans Studio = Rejouer |
+| ChoixFin (client -> serveur) | — | « Lobby » | accepté seulement d'un joueur sur l'écran de victoire, ou en mode Chasse hors d'une manche ; retour au lobby (TeleportAsync vers un serveur public, `SpawnLobby` dans Studio) |
+| LeurreSonne | tous les joueurs | l'objet, son type | un leurre se met à sonner (`client/Leurres` joue le son) |
+| SortirCachette (client -> serveur) | — | aucun | sort de l'armoire où le serveur a mis ce joueur |
 | AnnonceMonstre | un joueur ou tous | message (texte) | un joueur devient le monstre, ou refus expliqué |
 | DevenirMonstre (client -> serveur) | — | aucun | bouton ou touche T : `MonstreJoueur.server` décide (conditions, tour en réserve, achat) |
 | PiloterMonstre (client -> serveur) | — | direction (Vector3), angle (radians) | 20 fois/s au plus, accepté seulement du pilote ; vitesse et murs restent au serveur |
@@ -56,3 +58,15 @@
 - A2 : `server/Vies.server.luau`, `server/Taches/Taches.server.luau` (remise à zéro), `server/MonstreIA.server.luau` + `server/Monstre/Perception.luau` (ignorer Invulnerable). En phase B, B2 reprend MonstreIA.
 - A4 : `client/Interface/*` (API : `EcranNoir.afficher(message, vies)`, `EcranNoir.masquer(fondu)`, `EcranFin.afficher()`, `EcranFin.masquer(fondu)`). B1 : `client/Audio/*` sauf `Lecteur.luau`, branchement des sons de nettoyage. B2 : `client/SonsMonstre.client.luau`, `client/RetourMonstre.client.luau`, MonstreIA (envoi de MonstreVuJoueur). B3 : `client/Screamer/*` (dont le cri d'attrapage).
 - Orchestrateur : `shared/Reglages.luau`, `shared/Sons.luau`, `server/Evenements.luau`, `client/Audio/Lecteur.luau` (création des sons, `nil` + warn si l'ID est vide), ce fichier.
+
+**Mode Chasse (29/12/2026)** : `server/Chasse.server.luau` (manches), chiffres dans `shared/ReglagesChasse.luau`.
+- `workspace.TypePartie` = « Chasse » (posé par `LobbyZones.server` à l'arrivée d'un groupe d'un cercle dont l'attribut `Jeu` vaut « Chasse » ; absent = ménage) et `JoueursAttendus` (taille du groupe).
+- Écrits par `Chasse.server` sur `workspace` : `ManchePhase` (attente, chasse, pause), `MancheDebut` (le monstre peut avancer), `MancheFin` (fin de la manche ou de la pause), `MancheResultat` (proies, monstre, absent = annulée), `JaugeFaits`, `JaugeObjectif`, `ViesEquipe` (`Vies.server` la baisse à chaque prise). L'attribut `Vies` du joueur ne bouge pas dans ce mode.
+- `ServerStorage.TachesChasse` (BindableEvent : « vider », ou « salir » et un nombre) : Chasse -> Taches. `ServerStorage.ProchainMonstre` (BindableFunction : « prendre » rend le prochain acheteur, son tour retiré ; « rendre », joueur) : Chasse -> MonstreJoueur. `MonstreReserve` (joueur) = son rang dans la file.
+- Pas de clé, de porte ni de flèche d'aide dans ce mode. Pause : `CinematiqueFin` fige le monstre, les armoires s'ouvrent, tout le monde revient dans le hall.
+
+**Leurres, armoires, grades (29/12/2026)**
+- `server/Leurres.server` (chiffres `shared/Leurres`) : objets sonores qui attirent le monstre par le même événement de bruit que le nettoyage.
+- `server/Cachettes.server` (chiffres `shared/Cachettes`) : attributs du joueur `Cache` (CFrame des yeux, absent = pas caché) et `CacheFin` (heure serveur où l'air manque) ; `Secouee` sur l'armoire, `Fouille` sur `MonstreRodin`. `Monstre/Perception` ignore un joueur caché.
+- `server/Grades.server` (`shared/Grades`) : attributs `PointsMenage` (total) et `PointsPartie`, DataStore `GradesMenage` (suffixe `_Studio` en Studio), `ServerStorage.PartieGagnee` (joueur, monstre ?).
+- `Vacillement` (0 à 1) est un attribut LOCAL du joueur, posé par `client/BougiesMonstre` et lu par le HUD : le serveur ne le lit jamais.

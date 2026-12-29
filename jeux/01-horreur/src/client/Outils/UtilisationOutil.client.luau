@@ -8,7 +8,7 @@
 	          La notification de fin n'est pas affichée ici (c'est Ramassage.client qui le fait).
 	Origine : ÉCRIT PAR CLAUDE
 	Auteur  : Romain Lesur
-	Date    : 2026-11-24
+	Date    : 2026-11-24 (modifié : 2026-12-29, bouton tactile habillé)
 ]]
 
 local ContextActionService = game:GetService("ContextActionService")
@@ -21,6 +21,7 @@ local Definitions = require(Partage:WaitForChild("DefinitionsOutils") :: ModuleS
 local Remotes = require(Partage:WaitForChild("Remotes") :: ModuleScript)
 local Types = require(Partage:WaitForChild("Types") :: ModuleScript)
 local DetecteurVisibilite = require(script.Parent:WaitForChild("DetecteurVisibilite") :: ModuleScript)
+local BoutonTactile = require(script.Parent.Parent:WaitForChild("Interface"):WaitForChild("BoutonTactile") :: ModuleScript)
 local AffichageCible = require(script.Parent:WaitForChild("AffichageCible") :: ModuleScript)
 
 type DefinitionOutil = Types.DefinitionOutil
@@ -55,33 +56,7 @@ local function lierBoutonNettoyer()
 		end
 		return Enum.ContextActionResult.Sink
 	end, true, Enum.KeyCode.ButtonR2)
-	ContextActionService:SetTitle(NOM_ACTION_NETTOYER, "Nettoyer")
-	-- Au dessus de « Courir », sans gêner le saut ni le joystick (même méthode que EntreeCourse :
-	-- il faut attendre que Roblox ait créé le bouton, sinon la position est ignorée).
-	task.spawn(function()
-		local fin = os.clock() + 15
-		while not ContextActionService:GetButton(NOM_ACTION_NETTOYER) do
-			if os.clock() > fin then
-				return -- pas d'écran tactile (ou outil déjà reposé)
-			end
-			task.wait(0.2)
-		end
-		task.wait(0.2)
-		local ecran = workspace.CurrentCamera.ViewportSize
-		local petit = math.min(ecran.X, ecran.Y) <= 500
-		ContextActionService:SetPosition(NOM_ACTION_NETTOYER,
-			if petit then UDim2.new(1, -160, 1, -150) else UDim2.new(1, -235, 1, -232))
-		-- le bouton de 45 px coupait le mot (« Nett ») et restait petit pour le doigt
-		local bouton = ContextActionService:GetButton(NOM_ACTION_NETTOYER)
-		local titre = bouton and bouton:FindFirstChildWhichIsA("TextLabel", true)
-		if bouton then
-			bouton.Size = UDim2.fromOffset(64, 64)
-		end
-		if titre then
-			titre.TextWrapped = false
-			titre.TextScaled = true
-		end
-	end)
+	BoutonTactile.habiller(NOM_ACTION_NETTOYER, "Nettoyer", true)
 end
 
 local function deconnecter(liste: { RBXScriptConnection })
@@ -160,8 +135,8 @@ local function equiper(tool: Tool)
 
 			if cible then
 				local consigne = if UserInputService.PreferredInput == Enum.PreferredInput.Touch
-					then "Maintenir « Nettoyer » : nettoyer la tache"
-					else "Maintenir le clic : nettoyer la tache"
+					then "Maintiens « Nettoyer »"
+					else "Maintiens le clic"
 				affichage.afficher(cible, consigne .. " (" .. pourcentage(cible) .. " %)")
 			else
 				affichage.masquer()
