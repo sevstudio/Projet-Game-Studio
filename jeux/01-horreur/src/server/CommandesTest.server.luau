@@ -6,7 +6,7 @@
 	          Une partie où l'une d'elles a servi (workspace.PartieTest) n'entre pas au classement (Vies.server).
 	Origine : ÉCRIT PAR CLAUDE
 	Auteur  : Romain Lesur
-	Date    : 2026-12-23
+	Date    : 2026-12-23 (modifié : 2026-12-29, /nuit, /monstre réveille toujours)
 ]]
 
 local CollectionService = game:GetService("CollectionService")
@@ -20,6 +20,7 @@ local TextChatService = game:GetService("TextChatService")
 local Partage = ReplicatedStorage:WaitForChild("Shared")
 local Reglages = require(Partage:WaitForChild("Reglages"))
 local Modes = require(Partage:WaitForChild("Modes"))
+local Nuits = require(Partage:WaitForChild("Nuits"))
 local Definitions = require(Partage:WaitForChild("Outils"):WaitForChild("DefinitionsOutils"))
 local Outils = script.Parent:WaitForChild("Outils")
 local evenementsOutils = require(Outils:WaitForChild("EvenementsServeur")).obtenir()
@@ -159,6 +160,7 @@ local commandes: { Commande } = {
 		if monstre:GetAttribute("Present") ~= true then
 			dire(joueur, "Le monstre se réveille : tu prends sa place dans quelques secondes.")
 			evenementsOutils.donnerOutil:Fire(joueur, balai.id) -- prendre le balai le réveille, comme en jeu
+			evenementsOutils.outilDonne:Fire(joueur, balai.id) -- et s'il l'avait déjà, rien n'aurait été donné
 		end
 		local pret = attendre(25, function()
 			return monstre:GetAttribute("Present") == true and monstre:GetAttribute("Etat") ~= "attente" and finCinematique()
@@ -266,6 +268,15 @@ local commandes: { Commande } = {
 			end
 		end
 		return "Écris /mode facile, /mode normal ou /mode difficile."
+	end },
+	{ nom = "nuit", aide = "impose la nuit (/nuit calme, orage, panne ou poussiere)", action = function(_, reste)
+		for _, nom in Nuits.ORDRE do
+			if sansAccent(nom) == sansAccent(reste) then
+				workspace:SetAttribute("NuitForcee", nom) -- Nuit.server l'applique aussitôt
+				return "Nuit " .. nom .. "."
+			end
+		end
+		return "Écris /nuit calme, orage, panne ou poussiere."
 	end },
 	{ nom = "aller", aide = "va dans une pièce (/aller seul : la liste)", action = function(joueur, reste)
 		local noms = {}

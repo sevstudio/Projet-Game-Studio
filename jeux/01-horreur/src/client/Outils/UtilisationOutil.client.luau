@@ -8,7 +8,7 @@
 	          La notification de fin n'est pas affichée ici (c'est Ramassage.client qui le fait).
 	Origine : ÉCRIT PAR CLAUDE
 	Auteur  : Romain Lesur
-	Date    : 2026-11-24 (modifié : 2026-12-29, bouton tactile habillé)
+	Date    : 2026-11-24 (modifié : 2026-12-29, bouton tactile habillé, « Doucement », visée ratée)
 ]]
 
 local ContextActionService = game:GetService("ContextActionService")
@@ -23,6 +23,10 @@ local Types = require(Partage:WaitForChild("Types") :: ModuleScript)
 local DetecteurVisibilite = require(script.Parent:WaitForChild("DetecteurVisibilite") :: ModuleScript)
 local BoutonTactile = require(script.Parent.Parent:WaitForChild("Interface"):WaitForChild("BoutonTactile") :: ModuleScript)
 local AffichageCible = require(script.Parent:WaitForChild("AffichageCible") :: ModuleScript)
+local Notification = require(script.Parent:WaitForChild("Notification") :: ModuleScript) :: any
+local MessagesOutils = require(script.Parent:WaitForChild("MessagesOutils") :: ModuleScript) :: any
+local ReglagesTaches = require(ReplicatedStorage.Shared:WaitForChild("Taches"):WaitForChild("ReglagesTaches") :: ModuleScript) :: any
+local DOUX = ReglagesTaches.DOUX
 
 type DefinitionOutil = Types.DefinitionOutil
 
@@ -35,6 +39,10 @@ local affichage = AffichageCible.nouveau() -- un seul affichage pour tout le scr
 local outilCourant: Tool? = nil
 local appuye = false                       -- le bouton est maintenu
 local derniereCibleDemandee: Instance? = nil
+local cibleVisee: Instance? = nil
+local detecteurCourant: Types.Detecteur? = nil
+local doux = false                         -- « Doucement », gardé d'un outil à l'autre
+local derniereBascule = -math.huge
 local generationOutil = 0                  -- change à chaque (dé)équipement : arrête la boucle
 local connexionsOutil: { RBXScriptConnection } = {}
 
@@ -47,10 +55,80 @@ local persoCourant: Model? = nil
 -- (le toucher de l'écran ne suffit pas : il sert à la caméra et au joystick).
 local NOM_ACTION_NETTOYER = "NettoyerTache"
 
+local NOM_ACTION_DOUX = "NettoyerDoucement"
+local PLACE_DOUX = { x = -168, y = -30, taille = 70 } -- autour du saut (voir BoutonTactile), libre
+local SAUT = 70
+
+-- Appui sans tache visée alors qu'une tache est là : on le dit
+local function appuyer()
+	appuye = true
+	local d = detecteurCourant
+	if not cibleVisee and d and d.aPortee() then
+		Notification.echec(MessagesOutils.texte("vise_tache"))
+	end
+end
+
+-- BoutonTactile n'a pas de place pour ce bouton : on prend son habillage, puis on change le mot et la place
+local function habillerBoutonDoux()
+	BoutonTactile.habiller(NOM_ACTION_DOUX, "Prendre")
+	task.spawn(function()
+		local fin = os.clock() + 15
+		local bouton: any, mot: any = nil, nil
+		repeat
+			bouton = ContextActionService:GetButton(NOM_ACTION_DOUX)
+			mot = bouton and bouton:FindFirstChild("Mot", true)
+			if not mot then
+				if os.clock() > fin then
+					return -- pas d'écran tactile, ou outil rangé
+				end
+				task.wait(0.1)
+			end
+		until mot
+		mot.Text = "Doucement"
+		BoutonTactile.allumer(NOM_ACTION_DOUX, doux)
+		local function placer()
+			local gui = joueurLocal:FindFirstChildOfClass("PlayerGui")
+			local tactile = gui and gui:FindFirstChild("TouchGui")
+			local saut = tactile and tactile:FindFirstChild("JumpButton", true)
+			local parent = bouton.Parent
+			if not (saut and saut:IsA("GuiObject") and saut.AbsoluteSize.X > 0 and parent and parent:IsA("GuiObject")) then
+				return
+			end
+			local k = saut.AbsoluteSize.X / SAUT
+			local centre = saut.AbsolutePosition + saut.AbsoluteSize / 2
+				+ Vector2.new(PLACE_DOUX.x, PLACE_DOUX.y) * k - parent.AbsolutePosition
+			bouton.AnchorPoint = Vector2.new(0.5, 0.5)
+			bouton.Position = UDim2.fromOffset(centre.X, centre.Y)
+			bouton.Size = UDim2.fromOffset(PLACE_DOUX.taille * k, PLACE_DOUX.taille * k)
+		end
+		-- habiller replace le bouton après coup : on reprend la main à chaque déplacement
+		bouton:GetPropertyChangedSignal("Position"):Connect(placer)
+		bouton:GetPropertyChangedSignal("Size"):Connect(placer)
+		placer()
+	end)
+end
+
+local function basculerDoux(_nom: string, etat: Enum.UserInputState)
+	if etat ~= Enum.UserInputState.Begin then
+		return Enum.ContextActionResult.Pass
+	end
+	if os.clock() - derniereBascule >= DOUX.DELAI_BASCULE then
+		derniereBascule = os.clock()
+		doux = not doux
+		BoutonTactile.allumer(NOM_ACTION_DOUX, doux)
+		if derniereCibleDemandee then
+			remotes.DemanderUtilisation:FireServer("doux", doux)
+		end
+	end
+	return Enum.ContextActionResult.Sink
+end
+
 local function lierBoutonNettoyer()
+	ContextActionService:BindAction(NOM_ACTION_DOUX, basculerDoux, true, DOUX.CLAVIER, DOUX.MANETTE)
+	habillerBoutonDoux()
 	ContextActionService:BindAction(NOM_ACTION_NETTOYER, function(_nom: string, etat: Enum.UserInputState)
 		if etat == Enum.UserInputState.Begin then
-			appuye = true
+			appuyer()
 		elseif etat == Enum.UserInputState.End or etat == Enum.UserInputState.Cancel then
 			appuye = false
 		end
@@ -70,6 +148,9 @@ end
 local function arreterOutil()
 	generationOutil += 1 -- la boucle en cours s'arrête à son prochain tour
 	ContextActionService:UnbindAction(NOM_ACTION_NETTOYER)
+	ContextActionService:UnbindAction(NOM_ACTION_DOUX)
+	cibleVisee = nil
+	detecteurCourant = nil
 	deconnecter(connexionsOutil)
 	if derniereCibleDemandee then
 		remotes.DemanderUtilisation:FireServer("arret")
@@ -105,9 +186,7 @@ local function equiper(tool: Tool)
 	local def: DefinitionOutil = definition
 
 	lierBoutonNettoyer()
-	table.insert(connexionsOutil, tool.Activated:Connect(function()
-		appuye = true
-	end))
+	table.insert(connexionsOutil, tool.Activated:Connect(appuyer))
 	table.insert(connexionsOutil, tool.Deactivated:Connect(function()
 		appuye = false
 	end))
@@ -115,7 +194,6 @@ local function equiper(tool: Tool)
 	local detecteur = DetecteurVisibilite.nouveau({
 		tag = def.tagCible,
 		portee = def.porteeUtilisation,
-		demiAngle = Reglages.DEMI_ANGLE_CIBLAGE,
 		-- on ignore ce qui est déjà propre, et ce qui exige un autre outil
 		filtre = function(objet: Instance): boolean
 			if objet:GetAttribute(Reglages.ATTRIBUT_NETTOYE) == true then
@@ -126,6 +204,8 @@ local function equiper(tool: Tool)
 		end,
 	})
 
+	detecteurCourant = detecteur
+
 	task.spawn(function()
 		while generationOutil == maGeneration do
 			local cible = detecteur.chercher()
@@ -133,10 +213,13 @@ local function equiper(tool: Tool)
 				break
 			end
 
+			cibleVisee = cible
 			if cible then
-				local consigne = if UserInputService.PreferredInput == Enum.PreferredInput.Touch
-					then "Maintiens « Nettoyer »"
-					else "Maintiens le clic"
+				local entree = UserInputService.PreferredInput
+				local tactile = entree == Enum.PreferredInput.Touch
+				local consigne = (if tactile then "Maintiens « Nettoyer »" else "Maintiens le clic")
+					.. " · " .. (if doux then "Doucement" else "Normal")
+					.. (if tactile then "" elseif entree == Enum.PreferredInput.Gamepad then " [L2]" else " [X]")
 				affichage.afficher(cible, consigne .. " (" .. pourcentage(cible) .. " %)")
 			else
 				affichage.masquer()
@@ -145,7 +228,7 @@ local function equiper(tool: Tool)
 			-- Anti-spam : « debut » n'est renvoyé que si la cible change ou après un
 			-- relâchement (pas de renvoi en boucle si le serveur a refusé).
 			if appuye and cible and cible ~= derniereCibleDemandee then
-				remotes.DemanderUtilisation:FireServer("debut", cible)
+				remotes.DemanderUtilisation:FireServer("debut", cible, doux)
 				derniereCibleDemandee = cible
 			elseif (not appuye or cible == nil) and derniereCibleDemandee then
 				remotes.DemanderUtilisation:FireServer("arret")

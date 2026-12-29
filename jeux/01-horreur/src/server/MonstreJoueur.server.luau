@@ -152,7 +152,7 @@ local function refus(joueur: Player): string?
 	elseif joueur:GetAttribute("Cle") == true then
 		return "Tu portes la clé : ton équipe a besoin de toi." -- sinon personne ne peut ouvrir la porte
 	elseif monstre:GetAttribute("Present") ~= true or monstre:GetAttribute("Etat") == "attente" then
-		return "Le monstre dort encore : prends d'abord le balai."
+		return "Le monstre dort encore : prends d'abord un balai ou un aspirateur."
 	elseif Pilotage.pilote() then
 		return "Quelqu'un est déjà le monstre."
 	elseif joueur:GetAttribute("Invulnerable") == true then

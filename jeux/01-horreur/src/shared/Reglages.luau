@@ -17,11 +17,11 @@ return table.freeze({
 
 	-- Enchaînement d'une prise (secondes, à partir de l'envoi de JoueurAttrape)
 	DUREE_SCREAMER = 2.2,            -- image plein écran + cri d'attrapage
-	DUREE_ECRAN_NOIR = 2.5,          -- écran noir avec le message de mort (après le screamer)
+	DUREE_ECRAN_NOIR = 4,            -- écran noir avec le message de mort et le conseil (après le screamer)
 	DELAI_TELEPORTATION = 0.4,       -- après le début de l'écran noir : le serveur téléporte au spawn (caché par le noir)
 	DUREE_FONDU_SORTIE = 0.8,        -- fondu du noir vers le jeu, après Respawn
 	INVINCIBILITE_APRES_RETOUR = 4,  -- le monstre ignore le joueur ce temps après qu'il a repris la main
-	DUREE_GAME_OVER = 6,             -- écran de fin avant la relance de la partie
+	DUREE_GAME_OVER = 15,            -- écran de fin ; sans choix, retour au lobby
 
 	-- Victoire : toutes les taches propres et la clé ramassée, puis sortir par la porte d'entrée
 	DUREE_VICTOIRE = 8,              -- écran de victoire avant la relance
@@ -37,7 +37,9 @@ return table.freeze({
 	LOBBY_DELAI = 25,                -- secondes de décompte avant le départ
 
 	-- Clé de la porte d'entrée (apparaît quand toutes les taches sont propres)
-	POINTS_CLE = table.freeze({ "Etage_Chambre2", "Garage" }), -- noms dans workspace.PointsPatrouille
+	POINTS_CLE = table.freeze({ -- noms dans workspace.PointsPatrouille (au moins 2 : jamais deux fois de suite le même)
+		"Etage_Chambre2", "Garage", "Etage_SalleStockage", "Etage_SalleDeJeux2", "SalleDeVie", "Etage_Chambre1",
+	}),
 	HAUTEUR_CLE = 2.5,               -- studs au-dessus du point
 	DISTANCE_CLE = 8,                -- studs pour la ramasser
 
@@ -78,8 +80,8 @@ return table.freeze({
 	}),
 
 	-- Screamer (client)
-	SCREAMER_ZOOM_DEPART = 0.85,     -- échelle de l'image à l'apparition...
-	SCREAMER_ZOOM_FIN = 1.25,        -- ... et à la fin (zoom rapide vers le joueur)
+	SCREAMER_ZOOM_DEPART = 1.08,     -- échelle à l'apparition (au moins 1 + 2 x le tremblement : l'écran reste plein)...
+	SCREAMER_ZOOM_FIN = 1.4,         -- ... et à la fin (zoom rapide vers le joueur)
 	SCREAMER_PERIODE_BOUCHE = 0.2,  -- secondes entre deux images visage / bouche ; pas moins : au-delà de 3 cycles/s, risque épileptique (WCAG 2.3.1)
 	SCREAMER_TRAUMA = 1,             -- force du tremblement pendant le screamer (0 à 1)
 
@@ -121,7 +123,6 @@ return table.freeze({
 	-- fin de partie vue par le joueur devenu le monstre
 	MESSAGE_MONSTRE_GAGNE = "Il ne reste plus personne.",
 	MESSAGE_MONSTRE_PERD = "Ils se sont échappés.",
-	MESSAGE_DEBUT_PARTIE = "Trouve le balai. Et surtout, ne fais pas de bruit.",
 
 	-- Devenir le monstre, jusqu'à la fin de la partie (server/MonstreJoueur, server/Monstre/Pilotage). À équilibrer en jouant à plusieurs.
 	PRODUIT_MONSTRE = 3750578264,    -- developer product « Devenir le monstre », 25 Robux (0 = « bientôt »)
@@ -142,6 +143,24 @@ return table.freeze({
 	VACILLE_BAISSE = 0.7,            -- part de lumière perdue tout contre lui
 	VACILLE_VITESSE = 5,             -- du bruit de Perlin ; environ 2 creux par seconde (WCAG 2.3.1 : moins de 3 éclairs)
 
+	-- Décor vivant (client/DecorVivant) : local et visuel
+	DECOR_PORTEE = 90,               -- studs de la caméra : au delà, rien ne bouge
+	DECOR_PERIODE_TRI = 0.5,         -- s entre deux recherches des objets proches
+	DECOR_BASCULES = table.freeze({  -- ANGLE en degrés, AXE du pivot (X = droite-gauche, Z = avant-arrière), ARRET en studs
+		FauteuilBascule = table.freeze({ ANGLE = 7, AXE = "X", PERIODE = 2, PAUSE_MIN = 20, PAUSE_MAX = 60, DUREE_MIN = 6, DUREE_MAX = 10, ARRET = 10, GRINCE = true }),
+		Berceau = table.freeze({ ANGLE = 5, AXE = "X", PERIODE = 1.8, PAUSE_MIN = 45, PAUSE_MAX = 120, DUREE_MIN = 6, DUREE_MAX = 10 }),
+	}),
+	DECOR_GRINCEMENT = "CRAQUEMENT_2", -- clé de Shared/Sons, au début du balancement du fauteuil
+	DECOR_GRINCEMENT_VOLUME = 0.3,
+	DECOR_GRINCEMENT_DISTANCE = 40,  -- studs
+	DECOR_RIDEAU_ANGLE = 1.5,        -- degrés
+	DECOR_RIDEAU_PERIODE = 5,        -- s
+	DECOR_CAGE_ANGLE = 10,
+	DECOR_CAGE_PERIODE = 4,
+	DECOR_FLAMME_VITESSE = 3,        -- du bruit de Perlin : doux, pas de clignotement
+	DECOR_FLAMME_TAILLE = 0.12,      -- part de hauteur en plus ou en moins
+	DECOR_FLAMME_PORTEE = 0.08,      -- part de portée de la lumière
+
 	-- Boutique à droite de l'écran (client/Interface/Boutique) : l'aspirateur et le monstre à tour de rôle
 	BOUTIQUE_PERIODE = 7,            -- secondes d'affichage de chacun
 	-- Touches au même endroit sur AZERTY et QWERTY.
@@ -154,4 +173,34 @@ return table.freeze({
 	REGLAGES_PAS_VOLUME = 10,            -- un clic sur − ou + (en %)
 	REGLAGES_TOUCHE_CLAVIER = Enum.KeyCode.P,
 	REGLAGES_TOUCHE_MANETTE = Enum.KeyCode.ButtonY,
+	LUMINOSITE_CRANS = 2,                -- crans de chaque côté du réglage d'origine
+	LUMINOSITE_PAS = 0.03,               -- ColorCorrection.Brightness par cran : assez bas pour garder les coins noirs
+	SENSIBILITE_MIN = 0.4,               -- UserInputService.MouseDeltaSensitivity (souris seulement)
+	SENSIBILITE_MAX = 2,
+	SENSIBILITE_PAS = 0.2,
+
+	-- ===== Interface : première partie, fins, boutique, nom des pièces (29/12) =====
+	TITRE_COURT = 1.8,                   -- s d'écran titre pour qui a déjà joué
+	DUREE_AIDE = 4,                      -- s d'une aide en jeu (chacune une seule fois par joueur)
+	AIDE_PROXIMITE = 0.3,                -- « Vacillement » à partir duquel l'aide « cache-toi » sort
+	AIDES = table.freeze({
+		depart = "Suis la lueur : prends un balai.",
+		outil = "Nettoie les taches. Attention, le bruit l'attire.",
+		tache = "Une de moins. Il en reste %d.",
+		monstre = "Il est tout près : cache-toi dans une armoire.",
+	}),
+	CONSEILS = table.freeze({            -- après une prise, d'après l'attribut CauseReperage (Player)
+		vue = "Il t'a vu. Mets un mur entre vous, ou cache-toi avant qu'il regarde.",
+		bruit_menage = "Il a entendu ton ménage. Nettoie doucement, ou attends qu'il s'éloigne.",
+		bruit_course = "Il t'a entendu courir. Marche quand il est près.",
+		bruit_autre = "Un bruit l'a attiré. Reste discret, ou détourne-le avec un objet sonore.",
+		armoire = "Il a ouvert l'armoire. Sors dès que les portes tremblent.",
+		proximite = "Il était tout près. Quand les lustres vacillent, éloigne-toi ou cache-toi.",
+		defaut = "Écoute la maison : quand les lustres vacillent, cache-toi.",
+	}),
+	ATTENTE_REJOUER = 5,                 -- s au plus pour attendre les autres joueurs sur un écran de fin
+	BOUTIQUE_REPOS_APRES_PRISE = 25,     -- s sans boutique après une prise
+	PIECE_DUREE = 2,                     -- s d'affichage du nom de la pièce
+	PIECE_REPETITION = 8,                -- s avant de redire le nom d'une pièce qu'on vient de quitter
+	PIECE_POURSUITE_PROCHE = 60,         -- studs : poursuite plus proche que ça, pas de nom
 })

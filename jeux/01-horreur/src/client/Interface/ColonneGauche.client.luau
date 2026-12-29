@@ -4,8 +4,10 @@
 	          - « Touches » : rappel des touches selon l'appareil (clavier ou manette ; rien en
 	            tactile, les boutons sont déjà à l'écran) ;
 	          - « Réglages » : bouton qui ouvre le menu (touche P ou Y à la manette).
-	          Menu Réglages : volume de la musique, volume des effets (SoundGroup Musique et Effets
-	          créés par Audio/Lecteur), rappel des touches affiché ou caché. Le jeu continue derrière.
+	          Menu Réglages : volume de la musique et des effets (SoundGroup Musique et Effets créés par
+	          Audio/Lecteur), luminosité, sensibilité de la souris (souris seulement : la propriété ne
+	          touche ni le doigt ni la manette), flashs réduits (attribut local FlashsReduits), rappel des
+	          touches. Le jeu continue derrière.
 	          En bas à gauche sur ordinateur ; en tactile, sous le chrono (le bas gauche est au
 	          joystick). Les achats sont à droite (Boutique). Caché au lobby et pendant l'intro (attribut EnJeu). Ne décide rien.
 	Origine : ÉCRIT PAR CLAUDE
@@ -17,6 +19,7 @@ local ContextActionService = game:GetService("ContextActionService")
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Lighting = game:GetService("Lighting")
 local SoundService = game:GetService("SoundService")
 local UserInputService = game:GetService("UserInputService")
 
@@ -59,6 +62,10 @@ local liste = Instance.new("UIListLayout")
 liste.SortOrder = Enum.SortOrder.LayoutOrder
 liste.Padding = UDim.new(0, 4)
 liste.Parent = colonne
+colonne.BackgroundColor3 = E.NOIR
+local marge = Instance.new("UIPadding")
+marge.PaddingLeft, marge.PaddingRight = UDim.new(0, 6), UDim.new(0, 6)
+marge.PaddingTop, marge.PaddingBottom = UDim.new(0, 4), UDim.new(0, 4)
 
 local zoneTouches = Instance.new("Frame")
 zoneTouches.Name = "Touches"
@@ -148,6 +155,8 @@ local function majTouches()
 	colonne.AnchorPoint = if tactile then Vector2.new(0, 0) else Vector2.new(0, 1)
 	colonne.Position = if tactile then UDim2.new(0, 16, 0.07, 40) else UDim2.new(0, 16, 1, -24)
 	toucheReglages.Visible = not tactile
+	-- fond sombre derrière les lignes : les flèches au sol passaient sous « P Réglages » et le brouillaient
+	colonne.BackgroundTransparency = if tactile then 1 else 0.4
 	boutonReglages.BackgroundTransparency = if tactile then 0.5 else 1
 	zoneDoigt.MinSize = if tactile then TAILLE_DOIGT else Vector2.zero
 	toucheReglages.Text = if quoi == "Manette" then "Y" else "P"
@@ -166,6 +175,7 @@ joueur:GetAttributeChangedSignal("Cache"):Connect(function() -- dans une armoire
 end)
 majTouches()
 
+marge.Parent = colonne
 ecran.Parent = joueur:WaitForChild("PlayerGui")
 
 -- ============ Menu Réglages ============
@@ -177,7 +187,7 @@ local feuille = Instance.new("Frame")
 feuille.Name = "Feuille"
 feuille.AnchorPoint = Vector2.new(0.5, 0.5)
 feuille.Position = UDim2.fromScale(0.5, 0.5)
-feuille.Size = UDim2.fromOffset(520, 340)
+feuille.Size = UDim2.fromOffset(680, 330) -- deux colonnes : tient sur un téléphone de 705 x 338
 feuille.BackgroundTransparency = 1
 feuille.SelectionGroup = true -- la manette reste dans le menu
 feuille.SelectionBehaviorUp = Enum.SelectionBehavior.Stop
@@ -186,21 +196,21 @@ feuille.SelectionBehaviorLeft = Enum.SelectionBehavior.Stop
 feuille.SelectionBehaviorRight = Enum.SelectionBehavior.Stop
 feuille.Parent = menu.groupe
 E.feuille(feuille, "Fond", UDim2.fromScale(0.5, 0.5), UDim2.fromScale(1, 1), true).ZIndex = 0
-E.adapter(feuille, 560, 380)
+E.adapter(feuille, 700, 336)
 
-local titre = E.texteCentre(feuille, "Titre", 0.12, 0.14, E.POLICE_TITRE, 18, 48)
+local titre = E.texteCentre(feuille, "Titre", 0.11, 0.14, E.POLICE_TITRE, 18, 40)
 titre.Text = "Réglages"
 titre.TextColor3 = E.SANG
 
-local function bouton(nom: string, texte: string, x: number, y: number, largeur: number): TextButton
-	return E.bouton(feuille, nom, texte, UDim2.fromScale(x, y), UDim2.new(largeur, 0, 0, 46))
+local HAUTEUR = 48
+local function bouton(parent: Instance, nom: string, texte: string, x: number, largeur: number): TextButton
+	return E.bouton(parent, nom, texte, UDim2.fromOffset(x, HAUTEUR / 2), UDim2.fromOffset(largeur, HAUTEUR))
 end
 
-local function intitule(texte: string, y: number): TextLabel
+local function texteLigne(parent: Instance, texte: string, x: number, largeur: number): TextLabel
 	local t = Instance.new("TextLabel")
-	t.AnchorPoint = Vector2.new(0, 0.5)
-	t.Position = UDim2.fromScale(0.1, y)
-	t.Size = UDim2.fromScale(0.42, 0.12)
+	t.Position = UDim2.fromOffset(x, 0)
+	t.Size = UDim2.fromOffset(largeur, HAUTEUR)
 	t.BackgroundTransparency = 1
 	t.Font = E.POLICE_TEXTE
 	t.TextScaled = true
@@ -208,58 +218,106 @@ local function intitule(texte: string, y: number): TextLabel
 	t.TextColor3 = E.PAPIER
 	t.Text = texte
 	t.ZIndex = 2
-	E.limiterTexte(t, 14, 28)
-	t.Parent = feuille
+	E.limiterTexte(t, 14, 24)
+	t.Parent = parent
 	return t
 end
 
--- Volume : % du volume prévu dans Reglages, appliqué au SoundGroup du même nom
--- shortcut: les réglages ne sont pas sauvegardés entre deux sessions ; un DataStore si les joueurs le demandent
-local function ligneVolume(nomGroupe: string, texte: string, base: number, y: number): TextButton
-	local pourcent = 100
-	intitule(texte, y)
-	local moins = bouton("Moins" .. nomGroupe, "−", 0.58, y, 0.11)
-	local valeur = intitule("100 %", y)
-	valeur.Position = UDim2.fromScale(0.645, y)
-	valeur.Size = UDim2.fromScale(0.16, 0.1)
+-- Une ligne de 310 px : colonne 1 ou 2, rang 1 à 3
+local function rangee(colonneMenu: number, rang: number, texte: string): Frame
+	local f = Instance.new("Frame")
+	f.Name = texte
+	f.Position = UDim2.fromOffset(if colonneMenu == 1 then 22 else 348, 74 + (rang - 1) * 62)
+	f.Size = UDim2.fromOffset(310, HAUTEUR)
+	f.BackgroundTransparency = 1
+	f.Parent = feuille
+	texteLigne(f, texte, 0, 130)
+	return f
+end
+
+-- « − valeur + » : « montrer » reçoit le cran, l'applique et renvoie le texte
+local function ligneCrans(f: Frame, mini: number, maxi: number, depart: number, montrer: (number) -> string): TextButton
+	local cran = depart
+	local moins = bouton(f, "Moins", "−", 162, 52)
+	local valeur = texteLigne(f, "", 191, 66)
 	valeur.TextXAlignment = Enum.TextXAlignment.Center
-	local plus = bouton("Plus" .. nomGroupe, "+", 0.87, y, 0.11)
-	local function appliquer(delta: number)
-		pourcent = math.clamp(pourcent + delta, 0, 100)
-		valeur.Text = pourcent .. " %"
-		local groupe = SoundService:FindFirstChild(nomGroupe)
-		if groupe and groupe:IsA("SoundGroup") then
-			groupe.Volume = base * pourcent / 100
-		end
+	local plus = bouton(f, "Plus", "+", 284, 52)
+	local function changer(delta: number)
+		cran = math.clamp(cran + delta, mini, maxi)
+		valeur.Text = montrer(cran)
 	end
+	valeur.Text = montrer(depart)
 	moins.Activated:Connect(function()
-		appliquer(-Reglages.REGLAGES_PAS_VOLUME)
+		changer(-1)
 	end)
 	plus.Activated:Connect(function()
-		appliquer(Reglages.REGLAGES_PAS_VOLUME)
+		changer(1)
 	end)
 	return moins
 end
 
-local premier = ligneVolume("Musique", "Musique", Reglages.VOLUME_MUSIQUE, 0.33)
-ligneVolume("Effets", "Effets sonores", Reglages.VOLUME_EFFETS, 0.5)
+-- Oui / non
+local function ligneChoix(f: Frame, texte: string, basculer: () -> string)
+	local b = bouton(f, "Choix", texte, 230, 160)
+	b.Activated:Connect(function()
+		(b:FindFirstChild("Libelle") :: TextLabel).Text = basculer()
+	end)
+end
 
-intitule("Rappel des touches", 0.67)
-local boutonTouches = bouton("Touches", "Affiché", 0.725, 0.67, 0.4)
-boutonTouches.Activated:Connect(function()
-	touchesAffichees = not touchesAffichees
-	local libelle = boutonTouches:FindFirstChild("Libelle") :: TextLabel
-	libelle.Text = if touchesAffichees then "Affiché" else "Caché"
-	majTouches()
+-- Volume : % du volume prévu dans Reglages, appliqué au SoundGroup du même nom
+-- shortcut: les réglages ne sont pas sauvegardés entre deux sessions ; un DataStore si les joueurs le demandent
+local PAS = Reglages.REGLAGES_PAS_VOLUME
+local function ligneVolume(nomGroupe: string, texte: string, base: number, rang: number): TextButton
+	local f = rangee(1, rang, texte)
+	local moins = ligneCrans(f, 0, 100 // PAS, 100 // PAS, function(cran)
+		local groupe = SoundService:FindFirstChild(nomGroupe)
+		if groupe and groupe:IsA("SoundGroup") then
+			groupe.Volume = base * cran * PAS / 100
+		end
+		return cran * PAS .. " %"
+	end)
+	return moins
+end
+
+local premier = ligneVolume("Musique", "Musique", Reglages.VOLUME_MUSIQUE, 1)
+ligneVolume("Effets", "Effets sonores", Reglages.VOLUME_EFFETS, 2)
+
+-- Luminosité : une correction à part, pour ne pas se battre avec le fondu d'Eclairage
+local lumiere = Instance.new("ColorCorrectionEffect")
+lumiere.Name = "Luminosite"
+lumiere.Parent = Lighting
+ligneCrans(rangee(1, 3, "Luminosité"), -Reglages.LUMINOSITE_CRANS, Reglages.LUMINOSITE_CRANS, 0, function(cran)
+	lumiere.Brightness = cran * Reglages.LUMINOSITE_PAS
+	return if cran > 0 then "+" .. cran else tostring(cran)
 end)
 
-local fermer = bouton("Fermer", "Fermer", 0.5, 0.86, 0.4)
-E.styler(fermer, "principal")
+local zoneSouris = rangee(2, 1, "Souris (vitesse)")
+local SENS = Reglages.SENSIBILITE_PAS
+local cran1 = math.round(1 / SENS)
+ligneCrans(zoneSouris, math.round(Reglages.SENSIBILITE_MIN / SENS), math.round(Reglages.SENSIBILITE_MAX / SENS), cran1, function(cran)
+	UserInputService.MouseDeltaSensitivity = cran * SENS
+	return ("x%.1f"):format(cran * SENS)
+end)
+
+ligneChoix(rangee(2, 2, "Flashs réduits"), "Non", function()
+	local reduits = joueur:GetAttribute("FlashsReduits") ~= true
+	joueur:SetAttribute("FlashsReduits", reduits)
+	return if reduits then "Oui" else "Non"
+end)
+
+ligneChoix(rangee(2, 3, "Rappel des touches"), "Affiché", function()
+	touchesAffichees = not touchesAffichees
+	majTouches()
+	return if touchesAffichees then "Affiché" else "Caché"
+end)
+
+local fermer = E.bouton(feuille, "Fermer", "Fermer", UDim2.fromOffset(340, 291), UDim2.fromOffset(200, HAUTEUR), "principal")
 fermer.Modal = true -- libère la souris si la caméra la bloque
 
 local function ouvrir(visible: boolean)
 	menu.ecran.Enabled = visible
 	menu.groupe.GroupTransparency = 0
+	zoneSouris.Visible = appareil() == "Clavier" -- la sensibilité ne concerne que la souris
 	if visible and appareil() == "Manette" then
 		GuiService.SelectedObject = premier
 	elseif not visible and GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(menu.ecran) then

@@ -1,6 +1,6 @@
 --!strict
 --[[
-	Rôle    : cinématique « le monstre est là », côté joueur seulement, au premier balai ramassé de la partie
+	Rôle    : cinématique « le monstre est là », côté joueur seulement, au premier outil de ménage (ou première tache) de la partie
 	          (MonstreApparu, envoyé par MonstreIA avec la position de sa tête et son regard).
 	          Caméra Scriptable et bandes noires (Interface/Cinematique), joueur figé : la caméra file vers sa
 	          chambre, avance lentement vers son visage, deux yeux rouges s'allument, il crie (CRI_DETECTION) et
@@ -11,7 +11,7 @@
 	          Effets réduits (Reglages.REDUIRE_EFFETS ou ReducedMotion) : pas de secousse.
 	Origine : ÉCRIT PAR CLAUDE
 	Auteur  : Romain Lesur
-	Date    : 2026-12-14
+	Date    : 2026-12-14 (modifié : 2026-12-29, FlashsReduits)
 ]]
 
 local GuiService = game:GetService("GuiService")
@@ -95,7 +95,7 @@ local function cinematique(tete: Vector3, regard: Vector3)
 		Debris:AddItem(cri, 6)
 	end
 	local base = camera.CFrame
-	local calme = Reglages.REDUIRE_EFFETS or GuiService.ReducedMotionEnabled
+	local calme = Reglages.REDUIRE_EFFETS or GuiService.ReducedMotionEnabled or joueur:GetAttribute("FlashsReduits") == true
 	local debut = os.clock()
 	local secousse = RunService.RenderStepped:Connect(function()
 		if calme then

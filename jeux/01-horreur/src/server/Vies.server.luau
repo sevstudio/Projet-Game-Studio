@@ -11,7 +11,9 @@
 	          Le porteur de la clé la perd (attribut Cle retiré) : Cle.server reprend l'outil et la fait retomber ailleurs.
 	          À 0 vie : PartieTerminee à t + DUREE_SCREAMER, puis à la fin de DUREE_GAME_OVER : retour au lobby.
 	          Victoire : écran de félicitations, puis retour au lobby au clic (ChoixFin « Lobby ») ou après
-	          DELAI_RETOUR_LOBBY. Mode Chasse : vies d'équipe (workspace.ViesEquipe), fin décidée par Chasse.server.
+	          DELAI_RETOUR_LOBBY. Sur un écran de fin (victoire, défaite, monstre), ChoixFin « Rejouer » : ceux qui
+	          l'ont choisi repartent ensemble, même difficulté, dans un nouveau serveur réservé (DepartGroupe) ;
+	          dans Studio, sur place. Mode Chasse : vies d'équipe (workspace.ViesEquipe), fin décidée par Chasse.server.
 	          Retour au lobby : téléportation vers un serveur public (le lobby) depuis le
 	          serveur de partie réservé ; dans Studio (pas de téléportation), nouveau personnage au Lobby.SpawnLobby.
 	          Joueur devenu le monstre (Monstre/Pilotage) : sa fin est à l'envers. Les autres sortent, ou il n'en reste
@@ -36,6 +38,7 @@ local Reglages = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("
 local Modes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Modes"))
 local Evenements = require(script.Parent:WaitForChild("Evenements"))
 local Pilotage = require(script.Parent:WaitForChild("Monstre"):WaitForChild("Pilotage"))
+local DepartGroupe = require(script.Parent:WaitForChild("DepartGroupe"))
 
 -- Absent de Reglages : marge au-dessus du spawn pour ne pas apparaître dans le sol (studs)
 local MARGE_SPAWN = 0.5
@@ -69,7 +72,8 @@ type Prise = {
 
 local numeros: { [Player]: number } = {}    -- dernier numéro de séquence donné à chaque joueur
 local prises: { [Player]: Prise } = {}      -- prise en cours (absente sinon)
-local victorieux: { [Player]: Prise } = {}  -- joueurs sur l'écran de félicitations, en attente du retour au lobby
+local surFin: { [Player]: boolean } = {}    -- joueurs sur un écran de fin (félicitations, défaite, monstre)
+local rejoue: { [Player]: boolean } = {}    -- ont choisi « Rejouer », en attente du départ
 
 -- Nouveau numéro : tout task.delay qui porte un ancien numéro devient sans effet
 local function nouveauNumero(joueur: Player): number
@@ -159,7 +163,7 @@ end
 -- Serveur de partie réservé par LobbyZones (un serveur privé payant a un propriétaire : ce n'est pas une partie)
 local serveurDePartie = game.PrivateServerId ~= "" and game.PrivateServerOwnerId == 0
 
-local enRoute: { [Player]: boolean } = {} -- téléportation vers le lobby demandée, pas encore partie
+local enRoute: { [Player]: string } = {} -- téléportation demandée, pas encore partie : "lobby" ou "rejouer"
 
 -- Retour dans la cour de ce serveur (Studio, ou téléportation ratée)
 local function retourSurPlace(joueur: Player)
@@ -179,11 +183,12 @@ local function retourAuLobby(joueur: Player)
 	if joueur.Parent ~= Players or enRoute[joueur] then
 		return
 	end
-	victorieux[joueur] = nil
+	surFin[joueur] = nil
+	rejoue[joueur] = nil
 	prises[joueur] = nil
 	nouveauNumero(joueur) -- les task.delay de la prise ou de la victoire ne font plus rien
 	if serveurDePartie then
-		enRoute[joueur] = true
+		enRoute[joueur] = "lobby"
 		local ok, err = pcall(TeleportService.TeleportAsync, TeleportService, game.PlaceId, { joueur })
 		if ok then
 			return -- reste sous l'écran noir jusqu'au départ (ou TeleportInitFailed plus bas)
@@ -196,20 +201,113 @@ end
 
 -- La téléportation peut échouer après coup (serveur plein, réseau) : sans ça, le joueur resterait sous l'écran noir
 TeleportService.TeleportInitFailed:Connect(function(joueur: Player, _resultat, message: string)
-	if enRoute[joueur] then
-		enRoute[joueur] = nil
+	local vers = enRoute[joueur]
+	enRoute[joueur] = nil
+	if vers == "rejouer" then
+		warn("Vies : nouvelle partie ratée (" .. tostring(message) .. "), retour au lobby")
+		retourAuLobby(joueur)
+	elseif vers then
 		warn("Vies : retour au lobby raté (" .. tostring(message) .. "), retour dans la cour de ce serveur")
 		retourSurPlace(joueur)
 	end
 end)
 
+-- ===== « Rejouer » =====
+-- Studio (pas de téléportation) : nouveau personnage au manoir, vies, taches et chrono remis
+local function repartirSurPlace(membres: { Player })
+	-- le manoir n'est refait que si personne d'autre n'y joue encore
+	local refaire = true
+	for _, autre in Players:GetPlayers() do
+		if not table.find(membres, autre) and autre:GetAttribute("EnJeu") == true and not surFin[autre] then
+			refaire = false
+		end
+	end
+	for i, joueur in membres do
+		if Pilotage.pilote() == joueur then
+			Pilotage.rendre()
+		end
+		rejoue[joueur] = nil
+		surFin[joueur] = nil
+		prises[joueur] = nil
+		local numero = nouveauNumero(joueur)
+		joueur:SetAttribute("Invulnerable", true)
+		joueur:SetAttribute("PointsPartie", 0)
+		relancer(joueur, refaire and i == 1)
+		joueur:SetAttribute("DebutPartie", workspace:GetServerTimeNow())
+		task.spawn(function()
+			joueur:LoadCharacter() -- LobbyZones le replace dans le hall (DansLeManoir)
+			Evenements.Respawn:FireClient(joueur)
+			programmerFinInvincibilite(joueur, numero)
+		end)
+	end
+end
+
+local function partirRejouer()
+	local membres: { Player } = {}
+	for _, joueur in Players:GetPlayers() do
+		if rejoue[joueur] then
+			-- le créateur du groupe d'abord : DepartGroupe en fait le « chef » (classement)
+			table.insert(membres, if joueur:GetAttribute("ChefGroupe") == joueur.UserId then 1 else #membres + 1, joueur)
+		end
+	end
+	if #membres == 0 then
+		return
+	end
+	if not serveurDePartie then
+		repartirSurPlace(membres)
+		return
+	end
+	for _, joueur in membres do
+		rejoue[joueur] = nil
+		surFin[joueur] = nil
+		prises[joueur] = nil
+		nouveauNumero(joueur)
+		enRoute[joueur] = "rejouer"
+	end
+	DepartGroupe.envoyer(membres, Modes.courant().nom, false, function()
+		for _, joueur in membres do
+			if enRoute[joueur] then
+				enRoute[joueur] = nil
+				retourAuLobby(joueur)
+			end
+		end
+	end)
+end
+
+local departEnAttente = false
+-- Celui qui clique attend au plus ATTENTE_REJOUER s les autres joueurs eux aussi sur un écran de fin
+local function demanderRejouer(joueur: Player)
+	rejoue[joueur] = true
+	if departEnAttente then
+		return
+	end
+	departEnAttente = true
+	task.spawn(function()
+		local limite = os.clock() + Reglages.ATTENTE_REJOUER
+		local function indecis(): boolean
+			for autre in surFin do
+				if not rejoue[autre] then
+					return true
+				end
+			end
+			return false
+		end
+		while os.clock() < limite and indecis() do
+			task.wait(0.2)
+		end
+		departEnAttente = false
+		partirRejouer()
+	end)
+end
+
 -- Fin de partie du joueur qui est le monstre
 local function finMonstre(joueur: Player, message: string)
 	joueur:SetAttribute("Invulnerable", true)
 	local numero = nouveauNumero(joueur)
+	surFin[joueur] = true
 	Evenements.PartieTerminee:FireClient(joueur, message)
 	task.delay(Reglages.DUREE_GAME_OVER, function()
-		if estActuel(joueur, numero) then
+		if estActuel(joueur, numero) and not rejoue[joueur] then
 			retourAuLobby(joueur)
 		end
 	end)
@@ -251,6 +349,9 @@ local function surContact(joueur: unknown)
 		return -- pas de corps vivant à attraper
 	end
 
+	-- lue avant tout le reste : l'agent monstre peut l'effacer ensuite
+	local cause = j:GetAttribute("CauseReperage")
+
 	-- Anti-doublon : posé avant tout le reste (deux contacts dans la même image -> le second s'arrête au-dessus)
 	j:SetAttribute("Invulnerable", true)
 
@@ -287,7 +388,7 @@ local function surContact(joueur: unknown)
 		j:SetAttribute("Cle", nil)
 	end
 
-	Evenements.JoueurAttrape:FireClient(j, restantes, clePerdue)
+	Evenements.JoueurAttrape:FireClient(j, restantes, clePerdue, cause)
 	for _, autre in Players:GetPlayers() do
 		if autre ~= j then
 			Evenements.CriLointain:FireClient(autre, "CRI_ATTRAPAGE")
@@ -303,6 +404,7 @@ local function surContact(joueur: unknown)
 	if partieFinie then
 		task.delay(Reglages.DUREE_SCREAMER, function()
 			if encoreValide() then
+				surFin[j] = true
 				Evenements.PartieTerminee:FireClient(j)
 			end
 		end)
@@ -318,7 +420,9 @@ local function surContact(joueur: unknown)
 			return
 		end
 		if partieFinie then
-			retourAuLobby(j)
+			if not rejoue[j] then
+				retourAuLobby(j)
+			end
 		else
 			terminer(j, prise)
 		end
@@ -333,6 +437,8 @@ local function surPersonnage(joueur: Player, personnage: Model)
 		return
 	end
 	prises[joueur] = nil
+	surFin[joueur] = nil
+	rejoue[joueur] = nil
 	local numero = nouveauNumero(joueur)
 	local vies = joueur:GetAttribute("Vies")
 	if type(vies) ~= "number" or vies <= 0 then
@@ -356,14 +462,14 @@ local function gagner(joueur: Player, personnage: Model, racine: BasePart): numb
 	end
 	local prise: Prise = { numero = nouveauNumero(joueur), personnage = personnage, racine = racine, ancrageAvant = ancrage }
 	prises[joueur] = prise
-	victorieux[joueur] = prise
+	surFin[joueur] = true
 	figer(prise)
 	local debut = joueur:GetAttribute("DebutPartie")
 	local duree = if type(debut) == "number" then workspace:GetServerTimeNow() - debut else 0
 	local vies = joueur:GetAttribute("Vies")
 	Evenements.Victoire:FireClient(joueur, duree, Modes.courant().nom, if type(vies) == "number" then vies else 0)
 	task.delay(Reglages.DELAI_RETOUR_LOBBY, function()
-		if victorieux[joueur] == prise then
+		if estActuel(joueur, prise.numero) and surFin[joueur] and not rejoue[joueur] then
 			retourAuLobby(joueur)
 		end
 	end)
@@ -379,7 +485,7 @@ local function gagnerEnEquipe(pilote: Player?)
 		local racine = personnage and personnage:FindFirstChild("HumanoidRootPart")
 		if joueur == pilote then
 			finMonstre(joueur, Reglages.MESSAGE_MONSTRE_PERD)
-		elseif joueur:GetAttribute("EnJeu") == true and personnage and humanoid and humanoid.Health > 0
+		elseif joueur:GetAttribute("EnJeu") == true and joueur:GetAttribute("Vies") ~= 0 and personnage and humanoid and humanoid.Health > 0
 			and racine and racine:IsA("BasePart") then
 			partieGagnee:Fire(joueur, false) -- avant l'écran de victoire, qui affiche les points
 			local duree = gagner(joueur, personnage, racine)
@@ -396,13 +502,18 @@ local function gagnerEnEquipe(pilote: Player?)
 	end
 end
 
--- « Retour au lobby » : pour un joueur sur l'écran de félicitations, ou entre deux manches de Chasse
+-- « Retour au lobby » (écran de fin, ou entre deux manches de Chasse) et « Rejouer » (écran de fin, Ménage)
 Evenements.ChoixFin.OnServerEvent:Connect(function(joueur: Player, choix: unknown)
 	-- en Chasse, on peut partir entre deux manches
 	local pause = workspace:GetAttribute("TypePartie") == "Chasse" and joueur:GetAttribute("EnJeu") == true
 		and workspace:GetAttribute("ManchePhase") ~= "chasse"
-	if (victorieux[joueur] or pause) and choix == "Lobby" then
+	if rejoue[joueur] then
+		return -- départ déjà demandé
+	end
+	if choix == "Lobby" and (surFin[joueur] or pause) then
 		retourAuLobby(joueur)
+	elseif choix == "Rejouer" and surFin[joueur] and workspace:GetAttribute("TypePartie") ~= "Chasse" then
+		demanderRejouer(joueur)
 	end
 end)
 
@@ -518,7 +629,8 @@ end
 Players.PlayerRemoving:Connect(function(joueur)
 	numeros[joueur] = nil
 	prises[joueur] = nil
-	victorieux[joueur] = nil
+	surFin[joueur] = nil
+	rejoue[joueur] = nil
 	enRoute[joueur] = nil
 end)
 

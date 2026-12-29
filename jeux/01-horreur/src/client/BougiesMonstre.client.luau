@@ -1,6 +1,6 @@
 --!strict
 --[[
-	Rôle    : les lustres et les chandeliers du manoir vacillent et faiblissent près du monstre, et les bougies du
+	Rôle    : les lustres, chandeliers et autres flammes du manoir vacillent et faiblissent près du monstre, et les bougies du
 	          HUD rougeoient quand il est près de NOUS (attribut local « Vacillement » du Player, 0 à 1, lu par HUD).
 	          C'est un avertissement : on le voit venir avant de l'entendre. Purement visuel, chez chaque joueur.
 	          Vacillement doux (bruit de Perlin, pas d'éclairs) ; « mouvement réduit » : elles baissent sans vaciller.
@@ -17,7 +17,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Reglages = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Reglages"))
 
 local PERIODE = 0.05
-local MODELES = { Lustre = true, Chandelier = true }
+local MODELES = { Lustre = true, Chandelier = true, Cheminee = true, TableManger = true, Applique = true, LampeHuile = true }
 
 local joueur = Players.LocalPlayer
 

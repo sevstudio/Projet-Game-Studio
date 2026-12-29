@@ -15,7 +15,8 @@
 	          parent : PlayerGui en jeu (ou StarterGui pour un aperçu en Edit).
 Origine : ÉCRIT PAR CLAUDE
 Auteur  : Romain Lesur
-Date    : 2026-11-25 (modifié : 2026-12-29, ne recouvre plus le compteur de taches)
+Date    : 2026-11-25 (modifié : 2026-12-29, ne recouvre plus le compteur de taches ;
+	          caché pour le joueur devenu le monstre)
 ]]
 
 local GuiService = game:GetService("GuiService")
@@ -178,9 +179,10 @@ function IndicateurBruit.nouveau(R: any, parent: Instance): Indicateur
 	local joueurLocal = game:GetService("Players").LocalPlayer
 	if joueurLocal then
 		local function majVisibilite()
-			ecran.Enabled = joueurLocal:GetAttribute("EnJeu") == true
+			ecran.Enabled = joueurLocal:GetAttribute("EnJeu") == true and joueurLocal:GetAttribute("EstMonstre") ~= true
 		end
 		table.insert(connexions, joueurLocal:GetAttributeChangedSignal("EnJeu"):Connect(majVisibilite))
+		table.insert(connexions, joueurLocal:GetAttributeChangedSignal("EstMonstre"):Connect(majVisibilite))
 		majVisibilite()
 	end
 

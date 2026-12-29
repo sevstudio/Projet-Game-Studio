@@ -31,6 +31,22 @@ local R = {
 	PAS_FACTEUR = 0.12,
 	FACTEUR_MIN = 0.6,
 	FACTEUR_MAX = 1.6,
+
+	-- Joueur devenu le monstre, en Chasse comme en Ménage (server/PouvoirsMonstre, client/PouvoirsMonstre)
+	BRUIT_PORTEE = 120,       -- studs : course et ménage des proies qu'il « entend »
+	BRUIT_DECALAGE_MIN = 8,   -- la position envoyée est fausse de 8 à 14 studs
+	BRUIT_DECALAGE_MAX = 14,
+	BRUIT_PERIODE = 1.5,      -- secondes minimum entre deux signalements d'une même proie
+	BRUIT_AFFICHAGE = 1.5,    -- secondes du trait rouge au bord de l'écran
+	BRUIT_TRAITS_MAX = 3,
+	BRUIT_PRES = 40,          -- plus près : trait épais
+	HURLEMENT_RECHARGE = 30,
+	HURLEMENT_PORTEE = 60,
+	HURLEMENT_AVERTISSEMENT = 1.2, -- les proies ont ce temps pour s'immobiliser
+	HURLEMENT_REVELATION = 2.5,
+	HURLEMENT_MOUVEMENT = 0.75,    -- studs parcourus dans le dernier quart de seconde : « il bouge »
+	HURLEMENT_CLAVIER = Enum.KeyCode.R,
+	HURLEMENT_MANETTE = Enum.KeyCode.ButtonR1, -- libre : le monstre n'a plus d'outils à faire défiler
 }
 
 export type Equilibre = { objectif: number, vies: number, depart: number, intervalle: number }

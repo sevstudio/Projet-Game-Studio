@@ -7,10 +7,11 @@
 	          1 bis. Cinématique d'arrivée (7 s, bouton « Passer ») : le manoir de dehors la nuit, travelling
 	             dans l'allée, la porte s'ouvre seule, on entre, fondu au noir. Décor, lumière, porte et sons :
 	             module CinematiqueArrivee. Sautée si « mouvement réduit » est activé.
-	          2. Tutoriel en fiches (panneau brossé, une capture du jeu par étape) : Précédent / Suivant / Jouer,
-	             et « Passer » pour qui connaît déjà.
+	          2. Une seule fiche (but en une phrase, une capture) et « Jouer ». La suite est dite en jeu (Aides).
 	          3. « Jouer » : rend la caméra et le personnage, réaffiche le HUD, envoie CommencerPartie
 	             (le serveur lance le chrono, voir Partie.server).
+	          Qui a déjà joué (réglage gardé par TeleportService, ou points de grade) : écran titre très court,
+	          puis le jeu, sans cinématique ni fiche.
 	          Pendant le lobby : personnage immobilisé, autres ScreenGui du joueur masqués
 	          (rétablis à la sortie, seulement ceux qu'on a masqués). Le serveur ne bloque rien : le monstre
 	          n'apparaît qu'après le ramassage du balai, donc attendre dans le lobby est sans danger.
@@ -18,7 +19,7 @@
 	Origine : ÉCRIT PAR CLAUDE
 	Auteur  : Romain Lesur
 	Date    : 2026-12-10 (modifié : 2026-12-14, cinématique d'arrivée avec décor extérieur ;
-	          2026-12-29, barre d'objets cachée, « Passer » plus grand)
+	          2026-12-29, barre d'objets cachée, « Passer » plus grand, une seule fiche)
 ]]
 
 local GuiService = game:GetService("GuiService")
@@ -35,41 +36,25 @@ local CinematiqueArrivee = require(script.Parent:WaitForChild("CinematiqueArrive
 
 local joueur = Players.LocalPlayer
 
+local TeleportService = game:GetService("TeleportService")
+local Grades = require(ReplicatedStorage.Shared:WaitForChild("Grades"))
+local REGLAGE_VU = "TutoVu"
+
+local function dejaJoue(): boolean
+	local points = joueur:GetAttribute(Grades.ATTRIBUT_POINTS)
+	return TeleportService:GetTeleportSetting(REGLAGE_VU) == true or (type(points) == "number" and points > 0)
+end
+
 -- ===== Textes et images =====
 local SURTITRE = "LE MANOIR · CHAPITRE I"
-local TITRE = "Nettoyer les tâches"
+local TITRE = "Nettoyer les taches"
 local ACCROCHE = "Des taches. Une clé. Une seule porte. Et quelque chose qui écoute."
 
--- Une fiche par étape. image = capture du jeu (sources : assets/tuto).
-type Etape = { titre: string, texte: string, tactile: string?, image: string }
-local ETAPES: { Etape } = {
-	{
-		titre = "Prends le balai",
-		texte = "Il brille à travers les murs dès ton arrivée. Suis la lueur et appuie sur E pour le ramasser.",
-		tactile = "Il brille à travers les murs dès ton arrivée. Suis la lueur, puis touche « Prendre ».",
-		image = "rbxassetid://114695352268573", -- assets/tuto
-	},
-	{
-		titre = "Trouve les taches",
-		texte = "Flaques sombres au sol, slime vert sur les murs, au rez-de-chaussée et à l'étage. Le compteur est en haut à droite.",
-		image = "rbxassetid://88549352580754", -- assets/tuto
-	},
-	{
-		titre = "Nettoie-les toutes",
-		texte = "Vise une tache et garde le clic enfoncé jusqu'au bout. L'aspirateur nettoie deux fois plus vite que le balai.",
-		tactile = "Approche-toi d'une tache et garde le doigt sur « Nettoyer » jusqu'au bout. L'aspirateur nettoie deux fois plus vite que le balai.",
-		image = "rbxassetid://73017233638163", -- assets/tuto
-	},
-	{
-		titre = "Ne te fais pas voir",
-		texte = "Nettoyer et courir font du bruit, et il écoute. Trois bougies, trois vies. Quand les lustres vacillent, il est tout près : file dans une armoire, ou remonte une horloge pour l'attirer ailleurs.",
-		image = "rbxassetid://87996993223887", -- assets/tuto
-	},
-	{
-		titre = "Prends la clé, puis sors",
-		texte = "Tout est propre ? Une clé dorée apparaît quelque part. Trouve-la, puis sors par la porte d'entrée.",
-		image = "rbxassetid://94665532953106", -- assets/tuto
-	},
+-- La seule fiche avant de jouer. image = capture du jeu (sources : assets/tuto).
+local FICHE = {
+	titre = "Cette nuit",
+	texte = "Nettoie les taches, prends la clé et sors, sans te faire attraper.",
+	image = "rbxassetid://94665532953106",
 }
 
 -- Caméra du titre : lent travelling dans le grand hall, devant le spawn (le personnage reste derrière)
@@ -105,18 +90,10 @@ end
 
 -- Mode Chasse : d'autres règles (jauge, vies communes, pas de clé). Mêmes images, vraies captures du jeu.
 if workspace:GetAttribute("TypePartie") == "Chasse" then
-	ETAPES = {
-		{
-			titre = "Remplissez la jauge",
-			texte = "Des taches apparaissent au hasard dans le manoir. Garde le clic enfoncé pour nettoyer. Jauge pleine : vous gagnez.",
-			tactile = "Des taches apparaissent au hasard dans le manoir. Garde le doigt sur « Nettoyer ». Jauge pleine : vous gagnez.",
-			image = "rbxassetid://73017233638163", -- assets/tuto
-		},
-		{
-			titre = "L'un de vous est le monstre",
-			texte = "À chaque prise, l'équipe perd une vie. Plus de vies, ou temps écoulé : le monstre gagne. Les armoires te cachent, mais il peut les ouvrir.",
-			image = "rbxassetid://87996993223887", -- assets/tuto
-		},
+	FICHE = {
+		titre = "Un contre tous",
+		texte = "L'un de vous est le monstre. Les autres nettoient pour remplir la jauge avant la fin, sans se faire attraper.",
+		image = "rbxassetid://87996993223887",
 	}
 end
 
@@ -143,7 +120,7 @@ vignette.BackgroundColor3 = E.NOIR
 vignette.BackgroundTransparency = 0.45
 vignette.BorderSizePixel = 0
 vignette.Parent = racine
-E.toiles(racine, 0.16)
+E.toiles(racine, 0.16, true) -- à droite, elle passait sous « Passer »
 
 -- Zone utile (hors encoche) : tout le contenu est dedans
 local zone = Instance.new("Frame")
@@ -185,7 +162,7 @@ local tailleMini = Instance.new("UISizeConstraint")
 tailleMini.MinSize = Vector2.new(170, 56) -- grand au doigt même sur petit téléphone
 tailleMini.Parent = boutonCommencer
 
--- ----- 2. Tutoriel en fiches -----
+-- ----- 2. La fiche -----
 local tuto = Instance.new("Frame")
 tuto.Name = "Tutoriel"
 tuto.Size = UDim2.fromScale(1, 1)
@@ -227,69 +204,27 @@ cadrePhoto.BorderSizePixel = 0
 local photo = E.image(cadrePhoto, "Capture", "", UDim2.fromScale(0.5, 0.5), UDim2.fromScale(0.96, 0.95))
 photo.ScaleType = Enum.ScaleType.Crop
 
--- Droite : numéro, titre, texte
-local numero = E.texteCentre(interieur, "Numero", 0.12, 0.1, E.POLICE_FORTE, 12, 20)
-numero.AnchorPoint = Vector2.new(0, 0.5)
-numero.Position = UDim2.fromScale(0.59, 0.1)
-numero.Size = UDim2.fromScale(0.41, 0.1)
-numero.TextXAlignment = Enum.TextXAlignment.Left
-numero.TextColor3 = E.PAPIER
-local titreEtape = E.texteCentre(interieur, "TitreEtape", 0.27, 0.18, E.POLICE_TITRE, 18, 38)
+-- Droite : titre, texte
+local titreEtape = E.texteCentre(interieur, "TitreEtape", 0.22, 0.2, E.POLICE_TITRE, 18, 38)
 titreEtape.AnchorPoint = Vector2.new(0, 0.5)
-titreEtape.Position = UDim2.fromScale(0.59, 0.27)
-titreEtape.Size = UDim2.fromScale(0.41, 0.18)
+titreEtape.Position = UDim2.fromScale(0.59, 0.22)
+titreEtape.Size = UDim2.fromScale(0.41, 0.2)
 titreEtape.TextXAlignment = Enum.TextXAlignment.Left
 titreEtape.TextColor3 = E.SANG
-local texteEtape = E.texteCentre(interieur, "TexteEtape", 0.62, 0.46, E.POLICE_TEXTE, 16, 32)
+local texteEtape = E.texteCentre(interieur, "TexteEtape", 0.66, 0.6, E.POLICE_TEXTE, 16, 34)
 texteEtape.AnchorPoint = Vector2.new(0, 0.5)
-texteEtape.Position = UDim2.fromScale(0.59, 0.62)
-texteEtape.Size = UDim2.fromScale(0.41, 0.46)
+texteEtape.Position = UDim2.fromScale(0.59, 0.66)
+texteEtape.Size = UDim2.fromScale(0.41, 0.6)
 texteEtape.TextXAlignment = Enum.TextXAlignment.Left
 texteEtape.TextYAlignment = Enum.TextYAlignment.Top
 texteEtape.TextColor3 = E.PAPIER
 
--- Sous la fiche, sur une seule ligne et alignés sur ses bords : Précédent, les points, Suivant
--- Points de progression (forme pleine/vide : lisible sans la couleur)
-local points = Instance.new("Frame")
-points.Name = "Points"
-points.AnchorPoint = Vector2.new(0.5, 0.5)
-points.Position = UDim2.new(0.5, 0, 1, 36)
-points.Size = UDim2.new(0.3, 0, 0, 9)
-points.BackgroundTransparency = 1
-points.Parent = fiche
-local rangee = Instance.new("UIListLayout")
-rangee.FillDirection = Enum.FillDirection.Horizontal
-rangee.HorizontalAlignment = Enum.HorizontalAlignment.Center
-rangee.Padding = UDim.new(0, 9)
-rangee.Parent = points
-local pastilles: { Frame } = {}
-for i = 1, #ETAPES do
-	local p = Instance.new("Frame")
-	p.Name = "Point" .. i
-	p.LayoutOrder = i
-	p.Size = UDim2.fromScale(1, 1)
-	p.SizeConstraint = Enum.SizeConstraint.RelativeYY
-	p.BackgroundColor3 = E.PAPIER
-	local rond = Instance.new("UICorner")
-	rond.CornerRadius = UDim.new(0.5, 0)
-	rond.Parent = p
-	local contour = Instance.new("UIStroke")
-	contour.Color = E.PAPIER
-	contour.Thickness = 1.5
-	contour.Parent = p
-	p.Parent = points
-	pastilles[i] = p
-end
+local boutonJouer = bouton(fiche, "Jouer", "Jouer", UDim2.new(0.5, 0, 1, 12), UDim2.new(0.4, 0, 0, 48), "principal")
+boutonJouer.AnchorPoint = Vector2.new(0.5, 0)
 
-local boutonPrecedent = bouton(fiche, "Precedent", "Précédent", UDim2.new(0, 0, 1, 12), UDim2.new(0.34, 0, 0, 48))
-boutonPrecedent.AnchorPoint = Vector2.new(0, 0)
-local boutonSuivant = bouton(fiche, "Suivant", "Suivant", UDim2.new(1, 0, 1, 12), UDim2.new(0.34, 0, 0, 48), "principal")
-boutonSuivant.AnchorPoint = Vector2.new(1, 0)
-
-local passer = Instance.new("TextButton")
+local passer = Instance.new("TextButton") -- « Passer » de la cinématique
 passer.Name = "Passer"
 passer.AnchorPoint = Vector2.new(1, 0)
-passer.Position = UDim2.fromScale(1, 0)
 passer.Size = UDim2.fromScale(0.12, 0.05)
 passer.BackgroundTransparency = 1
 passer.Font = E.POLICE_FORTE
@@ -301,7 +236,6 @@ E.limiterTexte(passer, 14, 22)
 local zonePasser = Instance.new("UISizeConstraint")
 zonePasser.MinSize = Vector2.new(96, 44) -- au doigt
 zonePasser.Parent = passer
-passer.Parent = tuto
 
 -- ----- 1 bis. Cinématique d'arrivée : bandes noires, voile du fondu, « Passer » -----
 local arrivee = Instance.new("Frame")
@@ -326,7 +260,7 @@ local bandeBas = bandeArrivee("Bas", 1)
 local voile = bandeArrivee("Voile", 0)
 voile.Size = UDim2.fromScale(1, 1)
 voile.BackgroundTransparency = 1
-local passerArrivee = passer:Clone()
+local passerArrivee = passer
 passerArrivee.Position = UDim2.fromScale(0.97, 0.13) -- sous la bande du haut
 passerArrivee.ZIndex = 2
 passerArrivee.Parent = arrivee
@@ -375,7 +309,6 @@ RunService:BindToRenderStep("LobbyCamera", Enum.RenderPriority.Camera.Value + 1,
 end)
 
 -- ===== Navigation =====
-local etape = 1
 local fini = false
 
 local function selectionner(objet: GuiObject)
@@ -389,34 +322,12 @@ local function selectionner(objet: GuiObject)
 	end
 end
 
-local function afficherEtape(n: number)
-	etape = math.clamp(n, 1, #ETAPES)
-	local e = ETAPES[etape]
-	numero.Text = ("Consigne %d sur %d"):format(etape, #ETAPES)
-	titreEtape.Text = e.titre
-	texteEtape.Text = if e.tactile and UserInputService.PreferredInput == Enum.PreferredInput.Touch then e.tactile else e.texte
-	photo.Image = e.image
-	for i, p in pastilles do
-		p.BackgroundTransparency = if i == etape then 0 else 1
-	end
-	boutonPrecedent.Visible = etape > 1
-	local libelle = boutonSuivant:FindFirstChild("Libelle") :: TextLabel
-	libelle.Text = if etape == #ETAPES then "Jouer" else "Suivant"
-	-- la photo est recollée et le texte glisse ; la feuille et les boutons ne bougent pas sous le doigt
-	E.poser(cadrePhoto, UDim2.fromScale(0, 0.5), if etape % 2 == 0 then 1.5 else -1.5)
-	for i, t in { numero, titreEtape, texteEtape } do
-		if not GuiService.ReducedMotionEnabled then
-			t.TextTransparency = 1
-		end
-		task.delay(0.05 * i, E.animer, t, 0.25, { TextTransparency = 0 })
-	end
-end
-
 local function jouer()
 	if fini then
 		return
 	end
 	fini = true
+	TeleportService:SetTeleportSetting(REGLAGE_VU, true)
 	if GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(ecran) then
 		GuiService.SelectedObject = nil
 	end
@@ -448,14 +359,21 @@ end
 local function ouvrirTutoriel()
 	titre.Visible = false
 	tuto.Visible = true
-	afficherEtape(1)
-	selectionner(boutonSuivant)
+	titreEtape.Text = FICHE.titre
+	texteEtape.Text = FICHE.texte
+	photo.Image = FICHE.image
+	E.poser(cadrePhoto, UDim2.fromScale(0, 0.5), -1.5)
+	selectionner(boutonJouer)
 end
 
--- Cinématique d'arrivée, puis le tutoriel. Une seule fois ; « Passer » coupe vers le fondu au noir.
+-- Cinématique d'arrivée, puis la fiche. Une seule fois ; « Passer » coupe vers le fondu au noir.
 local arriveeLancee = false
 local function lancerArrivee()
 	if arriveeLancee or fini then
+		return
+	end
+	if dejaJoue() then
+		jouer()
 		return
 	end
 	arriveeLancee = true
@@ -503,36 +421,27 @@ local function lancerArrivee()
 	task.delay(math.max(CinematiqueArrivee.DUREE - CinematiqueArrivee.FONDU, 0), finir)
 end
 
-local function suivant()
-	if etape >= #ETAPES then
-		jouer()
-	else
-		afficherEtape(etape + 1)
-	end
-end
-
 boutonCommencer.Activated:Connect(lancerArrivee)
-boutonSuivant.Activated:Connect(suivant)
-boutonPrecedent.Activated:Connect(function()
-	afficherEtape(etape - 1)
-	selectionner(if etape > 1 then boutonPrecedent else boutonSuivant)
-end)
-passer.Activated:Connect(jouer)
+boutonJouer.Activated:Connect(jouer)
 
--- Clavier : Entrée / flèche droite = suivant, flèche gauche = précédent
+-- Clavier : Entrée
 UserInputService.InputBegan:Connect(function(entree, traite)
 	if fini or traite then
 		return
 	end
-	local touche = entree.KeyCode
-	if not tuto.Visible then
-		if touche == Enum.KeyCode.Return or touche == Enum.KeyCode.KeypadEnter then
+	if entree.KeyCode == Enum.KeyCode.Return or entree.KeyCode == Enum.KeyCode.KeypadEnter then
+		if tuto.Visible then
+			jouer()
+		else
 			lancerArrivee()
 		end
-	elseif touche == Enum.KeyCode.Return or touche == Enum.KeyCode.KeypadEnter or touche == Enum.KeyCode.Right then
-		suivant()
-	elseif touche == Enum.KeyCode.Left then
-		afficherEtape(etape - 1)
+	end
+end)
+
+-- Déjà joué : le titre passe tout seul (les points de grade arrivent juste après le joueur)
+task.delay(Reglages.TITRE_COURT, function()
+	if dejaJoue() and not arriveeLancee then
+		jouer()
 	end
 end)
 

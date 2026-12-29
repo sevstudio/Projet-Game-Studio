@@ -10,7 +10,7 @@
 	          de contact normale (MonstreIA) fait le reste. Même règle pour un joueur devenu le monstre.
 	Origine : ÉCRIT PAR CLAUDE
 	Auteur  : Romain Lesur
-	Date    : 2026-12-29
+	Date    : 2026-12-29 (modifié : 2026-12-29, portée réelle de la toux, CauseReperage)
 ]]
 
 local Players = game:GetService("Players")
@@ -160,6 +160,7 @@ local function surveiller(armoire: Armoire, joueur: Player, maintenant: number)
 		local vers = (armoire.devant - racineMonstre.Position) * Vector3.new(1, 0, 1)
 		local place = racineMonstre.Position + (if vers.Magnitude > 2.5 then vers.Unit * 2.5 else vers)
 		place = Vector3.new(place.X, armoire.devant.Y + 3.2, place.Z)
+		joueur:SetAttribute("CauseReperage", "armoire")
 		sortir(armoire, CFrame.lookAt(place, place - armoire.dedans.LookVector))
 	end
 end
@@ -237,7 +238,7 @@ while true do
 		elseif maintenant >= armoire.fin then
 			local devant = armoire.devant
 			sortir(armoire)
-			bruitMonstre:Fire(devant, R.PORTEE_SORTIE_FORCEE, joueur)
+			bruitMonstre:Fire(devant, R.PORTEE_SORTIE_FORCEE, joueur, R.STADE_SORTIE_FORCEE, "armoire")
 			Evenements.AnnonceMonstre:FireClient(joueur, "Plus d'air ! Tu as toussé, il t'a peut-être entendu.")
 		else
 			humanoid:UnequipTools() -- pas de ménage depuis une armoire

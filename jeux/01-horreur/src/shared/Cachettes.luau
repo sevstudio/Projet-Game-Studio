@@ -22,6 +22,7 @@ return table.freeze({
 	ALERTE_AIR = 8,                 -- dernières secondes : la vue s'assombrit, le cœur bat
 	DELAI_RETOUR = 6,               -- secondes avant de pouvoir se recacher
 	PORTEE_SORTIE_FORCEE = 45,      -- à bout de souffle, il tousse : bruit entendu à cette portée
+	STADE_SORTIE_FORCEE = 3,        -- ... et il y réagit comme à une course (stades de Shared/Bruit/ReglagesBruit)
 
 	DISTANCE_TEMOIN = 60,           -- studs : plus près et sans mur entre eux, le monstre l'a vu entrer
 	DISTANCE_FOUILLE = 13,          -- studs entre le monstre et le devant de l'armoire pour l'ouvrir

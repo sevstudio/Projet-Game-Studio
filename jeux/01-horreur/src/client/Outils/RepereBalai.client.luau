@@ -3,13 +3,13 @@
 	Rôle    : au début de la partie, montre le balai à travers les murs (Highlight AlwaysOnTop,
 	          style chaud et discret comme AffichageCible) avec un petit texte « Prends le balai ».
 	          Tout est local : les autres joueurs ne voient rien. Le repère disparaît dès que le joueur
-	          a le balai (Backpack ou main) et revient s'il le perd. Il est séparé de la surbrillance
+	          a un outil de ménage (Backpack ou main) et revient s'il le perd. Il est séparé de la surbrillance
 	          d'AffichageCible (« SurbrillanceOutil », mode Occluded) qu'il ne touche pas.
 	          Le texte se cache quand le joueur est tout près : « [E] Prendre le balai » prend le relais.
 	          Le client ne décide rien : le ramassage reste vérifié par le serveur.
 	Origine : ÉCRIT PAR CLAUDE
 	Auteur  : Romain Lesur
-	Date    : 2026-11-25
+	Date    : 2026-11-25 (modifié : 2026-12-29, n'importe quel outil de ménage)
 ]]
 
 local CollectionService = game:GetService("CollectionService")
@@ -36,12 +36,13 @@ local COULEUR_TEXTE = Color3.fromRGB(255, 236, 205)
 local repere: Highlight? = nil
 local etiquette: BillboardGui? = nil
 
-local function aLOutil(id: string): boolean
+-- N'importe quel outil de ménage : inutile de réclamer le balai à qui tient l'aspirateur
+local function aUnOutil(): boolean
 	local sac = joueur:FindFirstChildOfClass("Backpack")
 	for _, conteneur in { sac, joueur.Character } do
 		if conteneur then
 			for _, enfant in conteneur:GetChildren() do
-				if enfant:IsA("Tool") and enfant:GetAttribute(Reglages.ATTRIBUT_OUTIL) == id then
+				if enfant:IsA("Tool") and Definitions.obtenir(enfant:GetAttribute(Reglages.ATTRIBUT_OUTIL)) then
 					return true
 				end
 			end
@@ -156,7 +157,7 @@ task.spawn(function()
 		local humanoide = perso and perso:FindFirstChildOfClass("Humanoid")
 		local vivant = humanoide ~= nil and humanoide.Health > 0
 		if balai and vivant and joueur:GetAttribute("EnJeu") == true and joueur:GetAttribute("EstMonstre") ~= true
-			and not aLOutil(Reglages.OUTIL_DE_DEPART) then
+			and not aUnOutil() then
 			montrer(balai)
 		else
 			cacher()

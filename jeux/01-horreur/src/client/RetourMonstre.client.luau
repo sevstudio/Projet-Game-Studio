@@ -11,7 +11,8 @@
 	Origine : ÉCRIT PAR CLAUDE
 	Auteur  : Romain Lesur
 	Date    : 2026-11-24 (modifié : 2026-11-28 : secousse déclenchée par MonstreVuJoueur et réglages partagés ;
-	          éclair et message de prise retirés)
+	          éclair et message de prise retirés ;
+	          2026-12-29, retour de prise du monstre joueur, FlashsReduits)
 ]]
 
 local Players = game:GetService("Players")
@@ -26,7 +27,8 @@ local PORTEE_TENSION = 45 -- en poursuite, la tension monte en dessous de cette 
 -- (lu à chaque choc : le joueur peut cocher « réduire les animations » de Roblox en cours de partie)
 local GuiService = game:GetService("GuiService")
 local function facteurEffets(): number
-	return if Reglages.REDUIRE_EFFETS or GuiService.ReducedMotionEnabled then Reglages.FACTEUR_EFFETS_REDUITS else 1
+	return if Reglages.REDUIRE_EFFETS or GuiService.ReducedMotionEnabled or Players.LocalPlayer:GetAttribute("FlashsReduits") == true
+		then Reglages.FACTEUR_EFFETS_REDUITS else 1
 end
 local ANGLE_SECOUSSE_MAX = math.rad(Reglages.TREMBLEMENT_ANGLE_MAX_DEG)
 
@@ -61,6 +63,14 @@ end
 ReplicatedStorage:WaitForChild("Evenements"):WaitForChild("MonstreVuJoueur").OnClientEvent:Connect(function()
 	ajouterTrauma(Reglages.DETECTION_TRAUMA)
 	Notification.afficher("Il t'a vu ! Cours !", 2)
+end)
+
+-- Je suis le monstre et j'ai attrapé quelqu'un (server/PouvoirsMonstre)
+ReplicatedStorage.Evenements:WaitForChild("PriseMonstre").OnClientEvent:Connect(function(nom: string, vies: number)
+	Notification.afficher(("Attrapé : %s. Vies restantes à l'équipe : %d."):format(nom, vies), 3)
+	if facteurEffets() == 1 then -- effets réduits : aucune secousse
+		ajouterTrauma(Reglages.DETECTION_TRAUMA)
+	end
 end)
 
 local BLANC = Color3.new(1, 1, 1)

@@ -6,7 +6,7 @@
 	          Contrats (le serveur valide tout, le client n'envoie que des intentions) :
 	            DemanderRamassage  client -> serveur  (objet: Instance)
 	            AcheterOutil       client -> serveur  (idOutil: string) bouton d'achat, sans être devant l'objet
-	            DemanderUtilisation client -> serveur ("debut", cible: Instance) ou ("arret")
+	            DemanderUtilisation client -> serveur ("debut", cible: Instance, doux: boolean), ("doux", doux: boolean) ou ("arret")
 	            RetourOutil        serveur -> client  (code: string, idOutil: string?)
 	              codes : ramasse, achete, achat_propose, achat_annule, achat_indisponible,
 	                      achat_non_configure (game pass pas encore créé),

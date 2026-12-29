@@ -10,7 +10,7 @@
 	          Les chiffres viennent de Shared/Bruit/ReglagesBruit (passés en paramètre).
 Origine : ÉCRIT PAR CLAUDE
 Auteur  : Romain Lesur
-Date    : 2026-11-25 (modifié : 2026-12-29, la clé fait du bruit)
+Date    : 2026-11-25 (modifié : 2026-12-29, la clé fait du bruit, nettoyage doux)
 ]]
 
 -- Ce que le serveur a observé d'un joueur à un instant donné
@@ -18,6 +18,7 @@ export type Mesure = {
 	vitesse: number,      -- vitesse à plat de la racine (studs/s)
 	auSol: boolean,       -- false en l'air (saut, chute)
 	nettoie: boolean,     -- un outil en main est en train de nettoyer (attribut posé par le serveur)
+	doux: boolean?,       -- ... en mode « Doucement » : pas plus fort qu'une action
 	cle: boolean,         -- il porte la clé du manoir (attribut Cle, écrit par Cle.server)
 	actionJusqua: number, -- instant jusqu'auquel une action bruyante dure encore (ramassage, atterrissage)
 }
@@ -37,16 +38,16 @@ end
 
 -- Stade du bruit fait en ce moment (0..STADE_MAX), sans lissage
 function CalculNiveau.stadeBrut(m: Mesure, R: any, maintenant: number): number
-	if m.nettoie then
+	if m.nettoie and not m.doux then
 		return R.STADE_NETTOYAGE
 	end
-	local stade = 0
+	local stade = if m.nettoie then R.STADE_ACTION else 0
 	-- en l'air, les pieds ne font pas de bruit : c'est l'atterrissage qui en fait (actionJusqua)
 	if m.auSol then
 		if m.vitesse > R.SEUIL_VITESSE_COURSE then
 			stade = R.STADE_COURSE
 		elseif m.vitesse > R.VITESSE_MIN_MARCHE then
-			stade = R.STADE_MARCHE
+			stade = math.max(stade, R.STADE_MARCHE)
 		end
 	end
 	if maintenant < m.actionJusqua then

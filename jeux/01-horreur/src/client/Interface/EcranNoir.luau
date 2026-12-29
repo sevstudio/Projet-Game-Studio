@@ -56,6 +56,10 @@ local function creer(): E.PleinEcran
 
 	sousTitre = E.texteCentre(p.groupe, "ViesRestantes", 0.81, 0.05, E.POLICE_TEXTE, 14, 24)
 	;(sousTitre :: TextLabel).TextColor3 = E.OR_TERNI
+
+	-- pourquoi, et quoi faire la prochaine fois
+	local aide = E.texteCentre(p.groupe, "Conseil", 0.91, 0.12, E.POLICE_TEXTE, 15, 28)
+	aide.Size = UDim2.fromScale(0.8, 0.12)
 	return p
 end
 
@@ -73,12 +77,13 @@ local function texteVies(vies: number): string
 end
 
 -- Noir immédiat + message + vies restantes
-function EcranNoir.afficher(texte: string, viesRestantes: number)
+function EcranNoir.afficher(texte: string, viesRestantes: number, conseil: string?)
 	if not plein or not plein.ecran.Parent then
 		plein = creer()
 	end
 	local vies = math.max(0, math.floor(viesRestantes))
 	;(message :: TextLabel).Text = texte
+	;((plein :: E.PleinEcran).groupe:FindFirstChild("Conseil") :: TextLabel).Text = conseil or ""
 	;(sousTitre :: TextLabel).Text = texteVies(vies)
 	for i, bougie in bougies do
 		bougie.allumer(i <= vies, false)

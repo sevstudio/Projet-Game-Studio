@@ -9,7 +9,7 @@
 	          Pose sur l'outil « TypeCible » (Sol / Mur) pour que le client choisisse l'animation.
 	Origine : ÉCRIT PAR CLAUDE
 	Auteur  : Romain Lesur
-	Date    : 2026-11-24 (TypeCible : 2026-11-25)
+	Date    : 2026-11-24 (TypeCible : 2026-11-25 ; « Doucement » : 2026-12-29)
 ]]
 
 local Players = game:GetService("Players")
@@ -20,6 +20,7 @@ local Types = require(Partage:WaitForChild("Types"))
 local DefinitionsOutils = require(Partage:WaitForChild("DefinitionsOutils"))
 local Remotes = require(Partage:WaitForChild("Remotes"))
 local LimiteDebit = require(script.Parent:WaitForChild("LimiteDebit"))
+local DOUX = require(ReplicatedStorage.Shared:WaitForChild("Taches"):WaitForChild("ReglagesTaches")).DOUX
 
 local Reglages = DefinitionsOutils.Reglages
 
@@ -54,6 +55,16 @@ function ServiceUtilisation.demarrer(dependances: Dependances)
 	local sessions: { [Player]: Types.SessionUtilisation } = {}
 	local limite = LimiteDebit.nouveau(LIMITE_CAPACITE, LIMITE_RECHARGE)
 
+	-- Mode « Doucement » de la session : la stratégie lit donnees.doux, les clients l'attribut (anim, son)
+	local function appliquerDoux(session: Types.SessionUtilisation, doux: boolean?)
+		session.donnees.doux = doux == true
+		local valeur = if doux then true else nil
+		if session.outil.Parent then
+			session.outil:SetAttribute(DOUX.ATTRIBUT, valeur)
+		end
+		session.cible:SetAttribute(DOUX.ATTRIBUT, valeur)
+	end
+
 	-- Arrête la session d'un joueur : retire la session, remet l'outil au repos,
 	-- laisse la stratégie finir son travail, puis prévient le client.
 	local function terminer(joueur: Player, raison: string)
@@ -62,6 +73,7 @@ function ServiceUtilisation.demarrer(dependances: Dependances)
 			return
 		end
 		sessions[joueur] = nil
+		appliquerDoux(session, false)
 
 		if session.outil.Parent then
 			session.outil:SetAttribute(Reglages.ATTRIBUT_EN_UTILISATION, false)
@@ -87,7 +99,7 @@ function ServiceUtilisation.demarrer(dependances: Dependances)
 	end
 
 	-- Traite une demande « debut »
-	local function demarrerUtilisation(joueur: Player, cible: unknown)
+	local function demarrerUtilisation(joueur: Player, cible: unknown, doux: boolean)
 		local outil, definition = validation.outilEquipe(joueur)
 		if not outil or not definition then
 			repondre(joueur, "mauvais_outil", nil)
@@ -127,6 +139,7 @@ function ServiceUtilisation.demarrer(dependances: Dependances)
 		local ancienne = sessions[joueur]
 		if ancienne then
 			if ancienne.cible == objet then
+				appliquerDoux(ancienne, doux)
 				return
 			end
 			terminer(joueur, "arret")
@@ -151,13 +164,14 @@ function ServiceUtilisation.demarrer(dependances: Dependances)
 		end
 
 		sessions[joueur] = session
+		appliquerDoux(session, doux)
 		-- Type de la cible pour l'animation sol / mur (avant EnUtilisation : le client lit les deux)
 		local typeTache = objet:GetAttribute(Reglages.ATTRIBUT_TYPE_TACHE)
 		outil:SetAttribute(Reglages.ATTRIBUT_TYPE_CIBLE, if typeTache == "Mur" then "Mur" else "Sol")
 		outil:SetAttribute(Reglages.ATTRIBUT_EN_UTILISATION, true)
 	end
 
-	remotes.DemanderUtilisation.OnServerEvent:Connect(function(joueur: Player, action: unknown, cible: unknown)
+	remotes.DemanderUtilisation.OnServerEvent:Connect(function(joueur: Player, action: unknown, cible: unknown, doux: unknown)
 		if not limite.consommer(joueur) then
 			return
 		end
@@ -166,7 +180,12 @@ function ServiceUtilisation.demarrer(dependances: Dependances)
 				terminer(joueur, "arret")
 			end
 		elseif action == "debut" then
-			demarrerUtilisation(joueur, cible)
+			demarrerUtilisation(joueur, cible, doux == true)
+		elseif action == "doux" and type(cible) == "boolean" then
+			local session = sessions[joueur]
+			if session then
+				appliquerDoux(session, cible)
+			end
 		end
 		-- toute autre action est ignorée
 	end)

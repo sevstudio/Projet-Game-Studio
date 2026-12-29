@@ -158,7 +158,7 @@ end)
 
 RunService:BindToRenderStep("Cachette", Enum.RenderPriority.Camera.Value + 2, function()
 	local t = os.clock()
-	local calme = GuiService.ReducedMotionEnabled
+	local calme = GuiService.ReducedMotionEnabled or joueur:GetAttribute("FlashsReduits") == true
 	for modele, origine in tremblantes do
 		if modele.Parent and not calme then
 			modele:PivotTo(origine * CFrame.Angles(0, math.rad(1.2) * math.sin(t * 38), math.rad(0.8) * math.sin(t * 31)))

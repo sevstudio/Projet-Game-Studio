@@ -5,7 +5,7 @@
 	          Les textes avec « %s » reçoivent l'article de l'outil (« le balai »).
 	Origine : ÉCRIT PAR CLAUDE
 	Auteur  : Romain Lesur
-	Date    : 2026-11-24 (modifié : 2026-11-26, code achat_non_configure)
+	Date    : 2026-11-24 (modifié : 2026-11-26, code achat_non_configure ; 2026-12-29, visée ratée)
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -25,6 +25,8 @@ local MESSAGES: { [string]: string } = table.freeze({
 	trop_loin = "Trop loin.",
 	pas_visible = "Tu ne vois pas l'objet.",
 	mauvais_outil = "Il te faut le bon outil.",
+	vise_tache = "Vise la tache",
+	tourne_objet = "Tourne-toi vers l'objet",
 	utilisation_fini = "C'est propre !",
 	utilisation_arretee = "",
 })

@@ -32,6 +32,8 @@ local texte: TextLabel = nil :: any
 local repos = UDim2.new()
 local bornes: UISizeConstraint = nil :: any
 local generation = 0
+local DELAI_ECHEC = 3 -- secondes entre deux « vise mieux »
+local dernierEchec = -math.huge
 local tweens: { Tween } = {}
 
 local function creerInterface(): ScreenGui
@@ -114,6 +116,14 @@ function Notification.afficher(message: string, duree: number?)
 			fondre(false)
 		end
 	end)
+end
+
+-- Message d'action ratée : au plus un toutes les DELAI_ECHEC secondes
+function Notification.echec(message: string)
+	if os.clock() - dernierEchec >= DELAI_ECHEC then
+		dernierEchec = os.clock()
+		Notification.afficher(message)
+	end
 end
 
 return Notification

@@ -7,15 +7,18 @@
 	          - dureeEcoute : temps figé à écouter avant d'aller voir (court pour les gros bruits) ;
 	          - vitesseEnquete : vitesse pour aller voir (rapide pour les gros bruits) ;
 	          - plusFort : quel bruit l'attire le plus (stade d'abord, puis intensité).
-	          Contrat de MonstreBruit:Fire(position, portee, joueur?, stade?) :
-	            - avec stade (1..STADE_MAX, Server/Bruit) : bruit de corps ; portée = PORTEE_OUIE_STADE_n
-	              (le paramètre portee est ignoré : c'est l'oreille du monstre qui décide) ;
+	          Contrat de MonstreBruit:Fire(position, portee, joueur?, stade?, cause?, attenuation?) :
+	            - avec stade (1..STADE_MAX) : bruit de corps ; portée = PORTEE_OUIE_STADE_n, sauf si une portée
+	              est donnée (toux de l'armoire) : c'est alors elle, exactement ;
 	            - sans stade (Outils/Utilisations/Nettoyage) : bruit d'outil = nettoyage, stade max ;
-	              portée = max(portee x MULTIPLICATEUR_NETTOYAGE, PORTEE_OUIE_STADE_max).
+	              portée = max(portee x MULTIPLICATEUR_NETTOYAGE, PORTEE_OUIE_STADE_max x attenuation) ;
+	            - cause : « armoire » (toux), lue par MonstreIA ; attenuation (0 à 1, absent = 1) : Doucement, nuit,
+	              tonnerre. L'émetteur l'a déjà appliquée à portee ; elle baisse ici le plancher, et dans MonstreIA
+	              l'écoute lointaine.
 	          Chiffres : Monstre/Reglages.
 Origine : ÉCRIT PAR CLAUDE
 Auteur  : Romain Lesur
-Date    : 2026-11-25
+Date    : 2026-11-25 (modifié : 2026-12-29, portée exacte avec stade)
 ]]
 
 local Players = game:GetService("Players")
@@ -38,7 +41,7 @@ export type Bruit = {
 export type ReactionBruit = {
 	stadeMax: number,
 	profil: (stade: number) -> Profil,
-	normaliser: (position: unknown, portee: unknown, source: unknown, stade: unknown) -> Bruit?,
+	normaliser: (position: unknown, portee: unknown, source: unknown, stade: unknown, attenuation: unknown) -> Bruit?,
 	dureeEcoute: (stade: number, intensite: number) -> number,
 	vitesseEnquete: (stade: number) -> number,
 	plusFort: (stadeA: number, intensiteA: number, stadeB: number, intensiteB: number) -> boolean,
@@ -71,7 +74,7 @@ function ReactionBruit.nouveau(R: any, stadeMax: number): ReactionBruit
 		return profils[math.clamp(math.floor(stade), 1, stadeMax)]
 	end
 
-	local function normaliser(position: unknown, portee: unknown, source: unknown, stade: unknown): Bruit?
+	local function normaliser(position: unknown, portee: unknown, source: unknown, stade: unknown, attenuation: unknown): Bruit?
 		if typeof(position) ~= "Vector3" then
 			return nil
 		end
@@ -90,7 +93,7 @@ function ReactionBruit.nouveau(R: any, stadeMax: number): ReactionBruit
 		local nettoyage = false
 		if type(stade) == "number" and stade == math.floor(stade) and stade >= 1 and stade <= stadeMax then
 			niveau = stade
-			distance = profils[niveau].portee
+			distance = if estFini(portee) and (portee :: number) > 0 then portee :: number else profils[niveau].portee
 		else
 			-- bruit d'outil : c'est un nettoyage, le plus attirant des bruits
 			if not estFini(portee) or (portee :: number) <= 0 then
@@ -98,7 +101,8 @@ function ReactionBruit.nouveau(R: any, stadeMax: number): ReactionBruit
 			end
 			niveau = stadeMax
 			nettoyage = true
-			distance = math.max((portee :: number) * R.MULTIPLICATEUR_NETTOYAGE, profils[stadeMax].portee)
+			local a = if estFini(attenuation) then math.clamp(attenuation :: number, 0, 1) else 1
+			distance = math.max((portee :: number) * R.MULTIPLICATEUR_NETTOYAGE, profils[stadeMax].portee * a)
 		end
 		return {
 			position = p,
@@ -107,6 +111,11 @@ function ReactionBruit.nouveau(R: any, stadeMax: number): ReactionBruit
 			stade = niveau,
 			nettoyage = nettoyage,
 		}
+	end
+	do -- auto-vérification : une portée donnée avec un stade est respectée, sans devenir un nettoyage
+		local toux = normaliser(Vector3.zero, 45, nil, 3, nil) :: Bruit
+		assert(toux.portee == 45 and not toux.nettoyage, "ReactionBruit : portée avec stade ignorée")
+		assert((normaliser(Vector3.zero, nil, nil, 3, nil) :: Bruit).portee == profils[3].portee, "ReactionBruit : portée du stade perdue")
 	end
 
 	-- intensite : 1 tout près, 0 au bout de la portée

@@ -15,7 +15,7 @@
 	          la physique). Ce repli n'est vu que par le joueur lui-même.
 	Origine : ÉCRIT PAR CLAUDE
 	Auteur  : Romain Lesur
-	Date    : 2026-11-24 (corps entier, sol / mur : 2026-11-25 ; nouveaux essais et repli : 2026-12-29)
+	Date    : 2026-11-24 (corps entier, sol / mur : 2026-11-25 ; nouveaux essais et repli, « Doucement » : 2026-12-29)
 ]]
 
 local KeyframeSequenceProvider = game:GetService("KeyframeSequenceProvider")
@@ -29,6 +29,7 @@ local Definitions = require(Partage:WaitForChild("DefinitionsOutils") :: ModuleS
 local Formes = require(script.Parent:WaitForChild("FormesAnimation") :: ModuleScript)
 
 local Reglages = Definitions.Reglages
+local DOUX = require(ReplicatedStorage.Shared:WaitForChild("Taches"):WaitForChild("ReglagesTaches") :: ModuleScript).DOUX
 
 local FONDU_ENTREE = 0.15
 local FONDU_SORTIE = 0.2
@@ -148,6 +149,7 @@ do -- auto-vérification
 end
 
 local repli: RBXScriptConnection? = nil
+local vitesse = 1 -- « Doucement » : gestes plus lents
 local formeDemandee: string? = nil -- forme en cours ; change ou nil : les essais de chargement s'arrêtent
 
 local function arreterRepli()
@@ -172,9 +174,9 @@ local function lancerRepli(nomForme: string)
 			articulations[nom] = articulation
 		end
 	end
-	local debut = os.clock()
-	repli = RunService.PreSimulation:Connect(function()
-		local t = os.clock() - debut
+	local t = 0
+	repli = RunService.PreSimulation:Connect(function(dt: number)
+		t += dt * vitesse
 		local a, b, p = clesAutour(forme, t)
 		local avance = TweenService:GetValue(p, Enum.EasingStyle.Cubic, Enum.EasingDirection.InOut)
 		local poids = math.min(1, t / FONDU_ENTREE)
@@ -235,6 +237,7 @@ local function jouer(nomForme: string)
 		end
 		arreterRepli()
 		piste:Play(FONDU_ENTREE)
+		piste:AdjustSpeed(vitesse)
 		pisteActive = piste
 		return true
 	end
@@ -258,6 +261,10 @@ end
 -- Joue ou arrête selon l'attribut posé par le serveur
 local function mettreAJour()
 	local tool = outilSuivi
+	vitesse = if tool and tool:GetAttribute(DOUX.ATTRIBUT) == true then DOUX.LENTEUR else 1
+	if pisteActive then
+		pisteActive:AdjustSpeed(vitesse)
+	end
 	if not tool or tool.Parent ~= personnageCourant then
 		arreterPiste()
 		return
@@ -293,6 +300,7 @@ local function suivreOutil(tool: Tool)
 	outilSuivi = tool
 	table.insert(connexionsOutil, tool:GetAttributeChangedSignal(Reglages.ATTRIBUT_EN_UTILISATION):Connect(mettreAJour))
 	table.insert(connexionsOutil, tool:GetAttributeChangedSignal(Reglages.ATTRIBUT_TYPE_CIBLE):Connect(mettreAJour))
+	table.insert(connexionsOutil, tool:GetAttributeChangedSignal(DOUX.ATTRIBUT):Connect(mettreAJour))
 	mettreAJour()
 end
 

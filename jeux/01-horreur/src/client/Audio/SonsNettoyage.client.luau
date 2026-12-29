@@ -8,7 +8,7 @@
 	          Un ID vide (Shared/Sons) = pas de Sound, sans erreur (le Lecteur prévient une fois).
 	Origine : ÉCRIT PAR CLAUDE
 	Auteur  : Romain Lesur
-	Date    : 2026-11-28
+	Date    : 2026-11-28 (modifié : 2026-12-29, frottement « Doucement »)
 ]]
 
 local CollectionService = game:GetService("CollectionService")
@@ -18,6 +18,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Lecteur = require(script.Parent:WaitForChild("Lecteur") :: ModuleScript) :: any
 local Definitions = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Outils"):WaitForChild("DefinitionsOutils") :: ModuleScript) :: any
 local Reglages = Definitions.Reglages
+local DOUX = (require(ReplicatedStorage.Shared:WaitForChild("Taches"):WaitForChild("ReglagesTaches") :: ModuleScript) :: any).DOUX
 
 -- Valeurs absentes de Shared/Reglages (à y déplacer si l'orchestrateur le souhaite)
 local R = table.freeze({
@@ -67,6 +68,9 @@ local function demarrerFrottement(tache: Instance, suivi: Suivi)
 	if not son then
 		return -- ID vide : rien à jouer
 	end
+	local doux = tache:GetAttribute(DOUX.ATTRIBUT) == true
+	son.PlaybackSpeed = if doux then DOUX.LENTEUR else 1
+	son.Volume = R.VOLUME_FROTTEMENT * (if doux then DOUX.VOLUME else 1)
 	if not son.Playing then
 		son:Play()
 	end

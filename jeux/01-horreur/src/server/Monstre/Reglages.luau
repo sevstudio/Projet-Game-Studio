@@ -6,14 +6,23 @@
 	          Lu une seule fois au démarrage du serveur.
 	Origine : ÉCRIT PAR CLAUDE
 	Auteur  : Romain Lesur
-	Date    : 2026-11-24 (modifié : 2026-11-25, écoute des bruits de nettoyage, AGENT_HAUTEUR 16, apparition au balai ;
+	Date    : 2026-11-24 (modifié : 2026-11-25, écoute des bruits de nettoyage, AGENT_HAUTEUR 16, apparition au balai ; 2026-12-29, rythme et prise ;
 	          réaction par stade de bruit : le seuil de course est passé dans Shared/Bruit/ReglagesBruit)
 ]]
 
 local DEFAUTS = {
 	-- Départ
 	DELAI_DEPART = 7,              -- secondes après son apparition dans la chambre (conception : 7 s)
-	OUTIL_APPARITION = "Balai",    -- il n'apparaît que quand un joueur ramasse cet outil (id dans DefinitionsOutils)
+	DELAI_OUTIL_DEJA_POSSEDE = 15, -- entré avec un outil déjà à lui : il apparaît ce temps après (sinon : au 1er outil reçu)
+
+	-- Rythme garanti (Ménage ; le délai par mode est Modes.delaiPassage)
+	PASSAGE_DISTANCE = 45,         -- plus près que ça d'un joueur : il est « passé »
+	PASSAGE_BUT_MIN = 25,          -- son but de patrouille forcé est entre ces deux distances du joueur
+	PASSAGE_BUT_MAX = 45,
+
+	-- Prise
+	DELAI_REACTION_CONTACT = 1.2,  -- touché hors poursuite : secondes d'alerte pendant lesquelles il ne prend personne
+	MEMOIRE_CAUSE = 12,            -- un bruit plus vieux n'explique plus le repérage (attribut CauseReperage)
 	PROFONDEUR_CACHE = 250,        -- avant son apparition : rangé 250 studs sous sa chambre, ancré (reste sous FallenPartsDestroyHeight = -500)
 
 	-- Vue
@@ -34,6 +43,7 @@ local DEFAUTS = {
 	IMPRECISION_OUIE = 0.12,       -- de loin il situe mal le bruit : erreur jusqu'à 12 % de la distance...
 	IMPRECISION_MAX = 6,           -- ... sans dépasser 6 studs
 	PORTEE_BRUIT_MAX = 200,        -- portée max acceptée pour MonstreBruit
+	ATTENUATION_SANS_APPEL = 0.5,  -- bruit atténué sous cette part (Doucement, tonnerre) : pas d'appel lointain
 	ECART_NOUVEAU_BRUIT = 4,       -- un bruit à plus de 4 studs du précédent est un autre endroit : il change de but
 	DISTANCE_SUR_PLACE = 12,       -- à moins de 12 studs d'un bruit qu'il fouille déjà, un bruit au même endroit ne le fait plus se remettre à écouter
 	DUREE_VIE_BRUIT = 3,           -- un bruit entendu mais pas encore traité est oublié au bout de 3 s

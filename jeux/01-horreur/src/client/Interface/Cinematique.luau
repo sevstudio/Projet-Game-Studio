@@ -48,6 +48,8 @@ noir.ZIndex = 0
 ecran.Parent = joueur:WaitForChild("PlayerGui")
 
 local actif = false
+local masques: { ScreenGui } = {} -- HUD caché le temps de la séquence
+local A_MASQUER = { "HUD", "Chrono", "ColonneGauche" }
 local personnage: Model? = nil
 local racineFigee: BasePart? = nil -- joueur figé comme dans l'intro : racine ancrée chez lui (il simule son personnage)
 local ancrageAvant = false
@@ -83,6 +85,10 @@ local function rendre()
 			ecran.Enabled = false
 		end
 	end)
+	for _, g in masques do
+		g.Enabled = true
+	end
+	table.clear(masques)
 	actif = false
 end
 
@@ -103,6 +109,13 @@ function Cinematique.commencer(): boolean
 	racine.AssemblyLinearVelocity = Vector3.zero
 	racine.Anchored = true
 	ecran.Enabled = true
+	for _, nom in A_MASQUER do
+		local g = (joueur :: any).PlayerGui:FindFirstChild(nom)
+		if g and g:IsA("ScreenGui") and g.Enabled then
+			g.Enabled = false
+			table.insert(masques, g)
+		end
+	end
 	TweenService:Create(haut, FONDU_BANDES, { Size = UDim2.fromScale(1, HAUTEUR_BANDE) }):Play()
 	TweenService:Create(bas, FONDU_BANDES, { Size = UDim2.fromScale(1, HAUTEUR_BANDE) }):Play()
 	-- mort ou départ pendant la séquence : on rend tout de suite la main

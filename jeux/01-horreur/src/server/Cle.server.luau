@@ -15,7 +15,7 @@
 	          manque (personnage recréé) ; il est retiré quand l'attribut disparaît.
 Origine : ÉCRIT PAR CLAUDE
 Auteur  : Romain Lesur
-Date    : 2026-12-08 (modifié : 2026-12-14, cinématique d'apparition ; clé à tenir en main ; 2026-12-29, clé perdue à la capture)
+Date    : 2026-12-08 (modifié : 2026-12-14, cinématique d'apparition ; clé à tenir en main ; 2026-12-29, clé perdue à la capture, lieux variés)
 ]]
 
 local CollectionService = game:GetService("CollectionService")
@@ -31,6 +31,7 @@ local points = workspace:WaitForChild("PointsPatrouille") -- points au sol, déj
 
 local cle: Model? = nil
 local dernierPoint: string? = nil -- où elle est apparue en dernier ; nil = pas encore apparue pour ce ménage
+local precedent: string? = nil -- pareil, mais gardé d'une partie à l'autre : jamais deux fois de suite
 local NOM_OUTIL = "CleManoir"
 
 -- L'outil : copie de CleModele, pièces soudées à la poignée (Handle), sans collision
@@ -100,13 +101,43 @@ local function enlever()
 	workspace:SetAttribute("PositionCle", nil)
 end
 
+-- « Pièce » d'un joueur : le point de patrouille le plus proche de lui (l'étage compte triple)
+local function piecesOccupees(): { [string]: boolean }
+	local occupees: { [string]: boolean } = {}
+	for _, joueur in Players:GetPlayers() do
+		local racine = joueur.Character and joueur.Character:FindFirstChild("HumanoidRootPart")
+		if joueur:GetAttribute("EnJeu") == true and racine and racine:IsA("BasePart") then
+			local proche, distance = nil, math.huge
+			for _, point in points:GetChildren() do
+				if point:IsA("BasePart") then
+					local d = ((point.Position - racine.Position) * Vector3.new(1, 3, 1)).Magnitude
+					if d < distance then
+						proche, distance = point.Name, d
+					end
+				end
+			end
+			if proche then
+				occupees[proche] = true
+			end
+		end
+	end
+	return occupees
+end
+
 -- apresPerte : elle a déjà été prise puis perdue, donc version courte (ni cinématique, ni monstre figé)
 local function creer(apresPerte: boolean)
-	local noms = {}
+	local occupees = if apresPerte then {} else piecesOccupees()
+	local noms, libres = {}, {}
 	for _, nom in Reglages.POINTS_CLE do
-		if nom ~= dernierPoint or #Reglages.POINTS_CLE == 1 then
-			table.insert(noms, nom) -- de préférence pas là où on l'avait trouvée
+		if nom ~= precedent then
+			table.insert(noms, nom)
+			if not occupees[nom] then
+				table.insert(libres, nom) -- au premier tirage, pas dans la pièce d'un joueur
+			end
 		end
+	end
+	if #libres > 0 then
+		noms = libres
 	end
 	local nomPoint = noms[math.random(#noms)]
 	local point = points:FindFirstChild(nomPoint)
@@ -151,6 +182,7 @@ local function creer(apresPerte: boolean)
 	copie.Parent = workspace
 	cle = copie
 	dernierPoint = nomPoint
+	precedent = nomPoint
 	print("[Cle] apparue : " .. nomPoint .. (if apresPerte then " (perdue par son porteur)" else ""))
 	if apresPerte then
 		workspace:SetAttribute("PositionCle", copie:GetPivot().Position)

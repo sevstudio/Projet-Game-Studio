@@ -204,7 +204,11 @@ end
 
 local function lancerScreamer()
 	-- Accessibilité : option du jeu OU réglage « réduire les animations » de Roblox (propriété vérifiée dans Studio)
-	local facteur = if Reglages.REDUIRE_EFFETS or GuiService.ReducedMotionEnabled then Reglages.FACTEUR_EFFETS_REDUITS else 1
+	-- « Flashs réduits » (menu Réglages) : ni flash, ni alternance, ni secousse ; le visage et le zoom restent
+	local sansFlash = Players.LocalPlayer:GetAttribute("FlashsReduits") == true
+	local facteur = if sansFlash then 0
+		elseif Reglages.REDUIRE_EFFETS or GuiService.ReducedMotionEnabled then Reglages.FACTEUR_EFFETS_REDUITS
+		else 1
 	local amplitude = DECALAGE_MAX * Reglages.SCREAMER_TRAUMA * Reglages.SCREAMER_TRAUMA * facteur -- trauma² comme dans game-feel
 	local duree = Reglages.DUREE_SCREAMER
 	local debut = os.clock()
@@ -216,7 +220,7 @@ local function lancerScreamer()
 		visuel.Position = UDim2.fromScale(0.5 + alea:NextNumber(-1, 1) * amplitude, 0.5 + alea:NextNumber(-1, 1) * amplitude)
 		flash.BackgroundTransparency = if t < DUREE_FLASH then 1 - FORCE_FLASH * facteur * (1 - t / DUREE_FLASH) else 1
 
-		local ouverte = choisirBouche(t, duree)
+		local ouverte = not sansFlash and choisirBouche(t, duree)
 		if imageVisage and imageBouche then
 			imageVisage.Visible = not ouverte
 			imageBouche.Visible = ouverte
@@ -224,7 +228,7 @@ local function lancerScreamer()
 			-- repli : la bouche s'ouvre de plus en plus, le rouge du fond pulse lentement
 			bouche.Size = UDim2.fromScale(0.1, if ouverte then 0.05 + 0.25 * p else 0.008)
 			local pulsation = (math.sin(t / PERIODE_PULSATION * 2 * math.pi) + 1) / 2
-			fond.BackgroundColor3 = ROUGE_SOMBRE:Lerp(ROUGE_VIF, pulsation)
+			fond.BackgroundColor3 = if sansFlash then ROUGE_SOMBRE else ROUGE_SOMBRE:Lerp(ROUGE_VIF, pulsation)
 		end
 	end
 
@@ -249,12 +253,18 @@ local function surRespawn()
 	EcranFin.masquer(Reglages.DUREE_FONDU_SORTIE)
 end
 
-joueurAttrape.OnClientEvent:Connect(function(viesRecues: unknown, clePerdue: unknown)
+local derniereCause: string? = nil -- pour l'écran de fin
+
+joueurAttrape.OnClientEvent:Connect(function(viesRecues: unknown, clePerdue: unknown, cause: unknown)
 	if screamerAffiche then
 		return -- déjà en plein screamer : pas de seconde séquence par-dessus
 	end
 	-- le serveur envoie un nombre ; sinon on se rabat sur l'attribut Vies qu'il a écrit
 	local vies = if type(viesRecues) == "number" then viesRecues else (Players.LocalPlayer:GetAttribute("Vies") or 0) :: number
+
+	derniereCause = if type(cause) == "string" then cause else nil
+	local conseils = Reglages.CONSEILS :: { [string]: string }
+	local conseil = conseils[derniereCause or "defaut"] or conseils.defaut
 
 	numero += 1
 	local monNumero = numero
@@ -270,12 +280,12 @@ joueurAttrape.OnClientEvent:Connect(function(viesRecues: unknown, clePerdue: unk
 		end
 		couperScreamer()
 		if vies > 0 or workspace:GetAttribute("TypePartie") == "Chasse" then
-			EcranNoir.afficher(if clePerdue == true then Reglages.MESSAGE_CLE_PERDUE else Reglages.MESSAGES_MORT[1], vies)
+			EcranNoir.afficher(if clePerdue == true then Reglages.MESSAGE_CLE_PERDUE else Reglages.MESSAGES_MORT[1], vies, conseil)
 		end -- sinon le serveur envoie PartieTerminee maintenant
 	end)
 
 	-- Filet de sécurité : si Respawn n'arrive jamais, on ne reste pas bloqué dans le noir
-	local attenteMax = Reglages.DUREE_SCREAMER + math.max(Reglages.DUREE_ECRAN_NOIR, Reglages.DUREE_GAME_OVER) + MARGE_SECURITE
+	local attenteMax = Reglages.DUREE_SCREAMER + math.max(Reglages.DUREE_ECRAN_NOIR, Reglages.DUREE_GAME_OVER + Reglages.ATTENTE_REJOUER) + MARGE_SECURITE
 	task.delay(attenteMax, function()
 		if monNumero == numero and enAttenteRetour then
 			warn("Screamer : Respawn non reçu à temps, sortie forcée de l'écran noir")
@@ -292,7 +302,8 @@ partieTerminee.OnClientEvent:Connect(function(message: unknown)
 	end
 	couperScreamer()
 	EcranNoir.masquer(0)
-	EcranFin.afficher(texte)
+	local conseils = Reglages.CONSEILS :: { [string]: string }
+	EcranFin.afficher(texte, conseils[derniereCause or "defaut"] or conseils.defaut)
 end)
 
 respawn.OnClientEvent:Connect(surRespawn)

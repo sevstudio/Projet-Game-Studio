@@ -1,8 +1,9 @@
 --[[
 	Rôle    : IA du monstre du jeu 1 (horreur), machine à états côté serveur.
-	          attente   : absent (rangé sous sa chambre, ancré, attribut Present = false) tant qu'aucun joueur n'a ramassé
-	                      le balai ; à ce moment le serveur le remet dans la chambre 1 (Present = true), puis il part
-	                      DELAI_DEPART secondes plus tard
+	          attente   : absent (rangé sous sa chambre, ancré, attribut Present = false) tant qu'aucun joueur EnJeu n'a
+	                      reçu d'outil de ménage (balai ou aspirateur) ni nettoyé de tache ; à ce moment le serveur le
+	                      remet dans la chambre 1 (Present = true), puis il part DELAI_DEPART secondes plus tard. Un joueur
+	                      qui entre avec son outil déjà acheté le réveille DELAI_OUTIL_DEJA_POSSEDE s après. Une seule fois.
 	          patrouille: va de point en point (rez-de-chaussée et étage), évite les derniers visités
 	          soupcon   : il a entrevu quelqu'un : il s'arrête, fixe l'endroit, la tête penchée ;
 	                      si le joueur reste visible -> alerte, s'il se cache -> il va voir (enquete)
@@ -26,8 +27,14 @@
 	          (modifiables par attributs sur Workspace.MonstreRodin, ex. DELAI_DEPART, DEBUG).
 	          Modes (Shared/Modes) : en Normal et Difficile, un bruit de tâche hors de sa portée est un « appel »
 	          (il écoute tempsReaction puis y va en marchant) ; en Difficile il patrouille autour d'un joueur.
+	          Rythme (Ménage) : en patrouille, s'il n'est passé près d'aucun joueur depuis Modes.delaiPassage s, son
+	          prochain but est un point de la zone d'un joueur, à PASSAGE_BUT_MIN..MAX studs (jamais sa position).
+	          Prise : hors poursuite engagée ou fouille, un contact passe d'abord par « alerte »
+	          (DELAI_REACTION_CONTACT s sans prise). Attribut CauseReperage du Player : pourquoi il l'a repéré.
 	          Émet MonstreContact (BindableEvent, ReplicatedStorage) au contact : Vies.server retire une vie.
-	          Écoute MonstreBruit (BindableEvent, ServerStorage) : MonstreBruit:Fire(position, portee, joueur?, stade?).
+	          Écoute MonstreBruit (BindableEvent, ServerStorage) : MonstreBruit:Fire(position, portee, joueur?, stade?, cause?, attenuation?).
+	          attenuation (0 à 1) réduit aussi l'écoute lointaine (rayonEcouteTache x attenuation) ; sous
+	          ATTENUATION_SANS_APPEL (Doucement, tonnerre), pas d'appel lointain du tout, même en Difficile.
 	          Server/Bruit en émet pour les pas et les actions (avec le stade) ; tout nettoyage en émet un
 	          (Outils/Utilisations/Nettoyage, sans stade = stade max). Validation et portées : Monstre/ReactionBruit.
 	          Il va voir avec l'imprécision de Perception.entendre. Le client ne peut pas en envoyer.
@@ -38,7 +45,8 @@
 	Origine : ÉCRIT PAR CLAUDE
 	Auteur  : Romain Lesur
 	Date    : 2026-11-18 (refonte en modules : 2026-11-24 ; écoute et bruits de nettoyage, apparition au balai,
-	          réaction par stade de bruit : 2026-11-25 ; envoi de MonstreVuJoueur à l'entrée en alerte : modifié : 2026-11-28)
+	          réaction par stade de bruit : 2026-11-25 ; envoi de MonstreVuJoueur à l'entrée en alerte : modifié : 2026-11-28 ;
+	          réveil à tout outil de ménage, rythme garanti, alerte avant toute prise, CauseReperage : modifié : 2026-12-29)
 ]]
 
 local Players = game:GetService("Players")
@@ -62,6 +70,8 @@ local STADE_MAX = require(Partage:WaitForChild("Bruit"):WaitForChild("ReglagesBr
 -- mode de difficulté du manoir (Facile ne change rien au monstre)
 local Modes = require(Partage:WaitForChild("Modes"))
 local Cachettes = require(Partage:WaitForChild("Cachettes"))
+local OUTILS = require(Partage:WaitForChild("Outils"):WaitForChild("DefinitionsOutils")).Definitions
+local EvenementsServeur = require(script.Parent:WaitForChild("Outils"):WaitForChild("EvenementsServeur"))
 
 -- RemoteEvents serveur -> client (MonstreVuJoueur : le client joue le cri et la secousse de détection)
 local Evenements = require(script.Parent:WaitForChild("Evenements"))
@@ -166,6 +176,7 @@ if not evenementBruit then
 end
 
 local etat = nil -- défini par changerEtat
+local dernierPassage = os.clock() -- dernière fois qu'il était près d'un joueur (rythme garanti)
 
 -- Apparition : le serveur le remet dans sa chambre. Le délai de départ compte à partir d'ici.
 local function apparaitre()
@@ -184,6 +195,7 @@ local function apparaitre()
 		racine:SetNetworkOwner(nil)
 	end)
 	debutApparition = os.clock()
+	dernierPassage = debutApparition + R.DELAI_DEPART
 	monstre:SetAttribute("Present", true)
 	-- Cinématique « le monstre est là » (client/CinematiqueMonstre) : figé, personne n'est attrapé (enPause)
 	local fin = workspace:GetServerTimeNow() + ReglagesPartages.DUREE_CINEMATIQUE_MONSTRE
@@ -201,32 +213,84 @@ local function apparaitre()
 	end
 end
 
--- OutilDonne (ServerStorage, tiré par ServiceRamassage) : seul le serveur le déclenche, jamais le client
-local evenementOutil = ServerStorage:FindFirstChild("OutilDonne")
-if not evenementOutil then
-	evenementOutil = Instance.new("BindableEvent")
-	evenementOutil.Name = "OutilDonne"
-	evenementOutil.Parent = ServerStorage
-end
-evenementOutil.Event:Connect(function(joueur, idOutil)
-	if typeof(joueur) == "Instance" and joueur:IsA("Player") and idOutil == R.OUTIL_APPARITION then
+-- Réveil : BindableEvent de ServerStorage, seul le serveur les déclenche. Un outil acheté est redonné dès le
+-- lobby : il ne compte qu'une fois le joueur EnJeu.
+local evenementsOutils = EvenementsServeur.obtenir()
+local function reveiller(joueur)
+	if typeof(joueur) == "Instance" and joueur:IsA("Player") and joueur:GetAttribute("EnJeu") == true then
 		apparaitre()
+	end
+end
+evenementsOutils.outilDonne.Event:Connect(reveiller)
+evenementsOutils.termine.Event:Connect(reveiller) -- première tache nettoyée
+
+-- CauseReperage (lu par l'interface pour expliquer la mort) et dernier bruit de chacun
+local ATTRIBUT_CAUSE = "CauseReperage"
+local bruitDe = {} -- [joueur] = { cause, instant }
+
+local function marquerCause(joueur)
+	local b = bruitDe[joueur]
+	local r = joueur.Character and joueur.Character:FindFirstChild("HumanoidRootPart")
+	local cause = if b and os.clock() - b.instant < R.MEMOIRE_CAUSE then b.cause
+		elseif r and (r.Position - racine.Position).Magnitude < R.PORTEE_PROXIMITE * Modes.courant().vue then "proximite"
+		else "vue"
+	joueur:SetAttribute(ATTRIBUT_CAUSE, cause)
+end
+
+-- Outil déjà en main au départ (aspirateur acheté, ou donné avant d'entrer) : aucun « OutilDonne » ne viendra
+local function suivre(joueur)
+	local function entre()
+		if joueur:GetAttribute("EnJeu") ~= true then
+			return
+		end
+		for id in OUTILS do
+			if joueur:GetAttribute("Possede" .. id) == true then
+				task.delay(R.DELAI_OUTIL_DEJA_POSSEDE, reveiller, joueur)
+				return
+			end
+		end
+	end
+	joueur:GetAttributeChangedSignal("EnJeu"):Connect(entre)
+	joueur:GetAttributeChangedSignal("DebutPartie"):Connect(function() -- partie recommencée
+		joueur:SetAttribute(ATTRIBUT_CAUSE, nil)
+		bruitDe[joueur] = nil
+	end)
+	entre()
+end
+Players.PlayerAdded:Connect(suivre)
+for _, joueur in Players:GetPlayers() do
+	task.spawn(suivre, joueur)
+end
+workspace:GetAttributeChangedSignal("ManchePhase"):Connect(function()
+	if workspace:GetAttribute("ManchePhase") == "chasse" then
+		for _, joueur in Players:GetPlayers() do
+			joueur:SetAttribute(ATTRIBUT_CAUSE, nil)
+		end
 	end
 end)
 
 local dernierAppel = -math.huge -- dernier bruit de nettoyage entendu de loin (Modes : delaiAppels)
-evenementBruit.Event:Connect(function(position, portee, source, stade)
+evenementBruit.Event:Connect(function(position, portee, source, stade, cause, attenuation)
 	if etat == "attente" or etat == "joueur" then
 		return
 	end
 	-- validation, stade et portée d'écoute : ReactionBruit (source gardée seulement si c'est un vrai joueur présent)
-	local bruit = reaction.normaliser(position, portee, source, stade)
+	local bruit = reaction.normaliser(position, portee, source, stade, attenuation)
 	if not bruit or (bruit.source and bruit.source:GetAttribute("EnJeu") ~= true) then
 		return -- invalide, ou fait par un joueur encore dans la cour ou le tutoriel
 	end
 	local mode = Modes.courant()
 	local appelPermis = bruit.nettoyage and os.clock() - dernierAppel >= mode.delaiAppels
-	local entendu = perception.entendre(bruit.position, bruit.portee, bruit.source, bruit.stade, if appelPermis then mode.rayonEcouteTache else 0)
+	local a = if type(attenuation) == "number" and attenuation >= 0 then math.min(attenuation, 1) else 1
+	local rayonAppel = if appelPermis and a >= R.ATTENUATION_SANS_APPEL then mode.rayonEcouteTache * a else 0
+	local entendu = perception.entendre(bruit.position, bruit.portee, bruit.source, bruit.stade, rayonAppel)
+	if entendu and bruit.source then
+		bruitDe[bruit.source] = {
+			cause = if cause == "armoire" then "armoire" elseif bruit.nettoyage then "bruit_menage"
+				elseif bruit.stade == 3 then "bruit_course" else "bruit_autre",
+			instant = os.clock(),
+		}
+	end
 	if entendu and memoire.bruit.appel then
 		dernierAppel = os.clock()
 	end
@@ -271,6 +335,10 @@ end
 
 local dernierContact = {}
 local contactsEnAttente = {} -- joueurs attrapés, traités par la machine à états
+local aPrevenir = nil      -- touché hors poursuite : il passe d'abord par « alerte »
+local finReaction = -math.huge -- avant cette heure (os.clock), personne n'est pris en poursuite
+local finFouille = -math.huge
+local alerteContact = false
 
 -- Cinématique en cours (workspace.CinematiqueFin, posé par Cle.server) : le monstre est figé et n'attrape personne
 local function enPause(): boolean
@@ -290,8 +358,19 @@ task.spawn(function()
 					local ecart = r.Position - racine.Position
 					-- distance à plat : sauter au dessus de lui ne permet pas d'esquiver
 					if Vector3.new(ecart.X, 0, ecart.Z).Magnitude < R.PORTEE_CONTACT and math.abs(ecart.Y) < R.HAUTEUR_CONTACT then
-						if not dernierContact[joueur] or maintenant - dernierContact[joueur] > R.DELAI_CONTACT then
+						local arrache = etat == "fouille" or maintenant - finFouille < 1
+						local engage = arrache or etat == "joueur" or (etat == "poursuite" and maintenant >= finReaction)
+						if not engage then
+							if etat ~= "alerte" and maintenant >= finReaction then
+								aPrevenir = { joueur = joueur, position = r.Position }
+							end
+						elseif not dernierContact[joueur] or maintenant - dernierContact[joueur] > R.DELAI_CONTACT then
 							dernierContact[joueur] = maintenant
+							dernierPassage = maintenant
+							-- l'armoire a déjà posé sa cause (Cachettes.server)
+							if not arrache and (etat == "joueur" or joueur ~= memoire.cible or joueur:GetAttribute(ATTRIBUT_CAUSE) == nil) then
+								marquerCause(joueur)
+							end
 							-- répit posé tout de suite : pas de second contact avant que la décision passe
 							perception.ignorer(joueur, maintenant + R.REPIT_APRES_CONTACT)
 							table.insert(contactsEnAttente, { joueur = joueur, position = r.Position })
@@ -308,6 +387,7 @@ end)
 Players.PlayerRemoving:Connect(function(joueur)
 	perception.oublier(joueur)
 	dernierContact[joueur] = nil
+	bruitDe[joueur] = nil
 	if joueur == joueurPrevenu then
 		joueurPrevenu = nil
 	end
@@ -369,6 +449,9 @@ local function changerEtat(nouveau)
 	if etat == "soupcon" then
 		finSoupcon = os.clock()
 	end
+	if etat == "fouille" then
+		finFouille = os.clock()
+	end
 	deplacement.repartir()
 	deplacement.vider()
 	cheminPret = false
@@ -387,7 +470,19 @@ local function changerEtat(nouveau)
 	definirAttribut("Etat", def.publie or nouveau)
 
 	-- une seule fois par poursuite : la reprise directe en « poursuite » ne passe pas par « alerte »
+	if nouveau == "alerte" then
+		alerteContact = false
+		finReaction = os.clock() + R.DELAI_REACTION_CONTACT
+	end
+	if nouveau == "patrouille" then -- il a perdu tout le monde pour de bon (un joueur attrapé garde sa cause)
+		for _, j in Players:GetPlayers() do
+			if j:GetAttribute("Invulnerable") ~= true then
+				j:SetAttribute(ATTRIBUT_CAUSE, nil)
+			end
+		end
+	end
 	if nouveau == "alerte" and memoire.cible then
+		marquerCause(memoire.cible)
 		Evenements.MonstreVuJoueur:FireClient(memoire.cible)
 		for _, autre in game:GetService("Players"):GetPlayers() do
 			if autre ~= memoire.cible then
@@ -536,11 +631,74 @@ local function pointsAutourDunJoueur()
 	return if #proches >= 2 then proches else nil
 end
 
+-- Rythme garanti : près de l'un de ces joueurs ?
+local function noterPassage(maintenant)
+	local ici = terrain.auSol(racine.Position)
+	for _, joueur in Players:GetPlayers() do
+		local r = racineDe(joueur)
+		if r and joueur:GetAttribute("EnJeu") == true and joueur:GetAttribute("EstMonstre") ~= true then
+			local e = terrain.auSol(r.Position) - ici
+			if Vector3.new(e.X, e.Y * R.FACTEUR_ETAGE, e.Z).Magnitude < R.PASSAGE_DISTANCE then
+				dernierPassage = maintenant
+				return
+			end
+		end
+	end
+end
+
+-- Un endroit de la zone d'un joueur, à PASSAGE_BUT_MIN..MAX studs de lui. Les points de patrouille sont espacés de
+-- 60 studs et plus : à défaut, un endroit sur la ligne entre le joueur et l'un d'eux.
+local function butRythme()
+	local mode = Modes.courant()
+	if workspace:GetAttribute("TypePartie") == "Chasse" or loinDe or os.clock() - dernierPassage < mode.delaiPassage then
+		return nil
+	end
+	local racines = {}
+	for _, joueur in Players:GetPlayers() do
+		local r = racineDe(joueur)
+		if r and not perception.estIgnore(joueur, os.clock()) then
+			table.insert(racines, r)
+		end
+	end
+	if #racines == 0 then
+		return nil
+	end
+	local sol = terrain.auSol(racines[math.random(#racines)].Position)
+	local zone = terrain.zoneDe(sol)
+	if zone == "escalier" then
+		return nil
+	end
+	local reels, entre = {}, {}
+	for _, p in POINTS do
+		if terrain.zoneDe(p) == zone and p ~= visites[#visites] then
+			local e = Vector3.new(p.X - sol.X, 0, p.Z - sol.Z)
+			if e.Magnitude > R.PASSAGE_BUT_MAX then
+				local rayon = R.PASSAGE_BUT_MIN + math.random() * (R.PASSAGE_BUT_MAX - R.PASSAGE_BUT_MIN)
+				local q = terrain.auSol(sol + e.Unit * rayon + Vector3.new(0, 3, 0))
+				if math.abs(q.Y - sol.Y) < 2 then
+					table.insert(entre, q)
+				end
+			elseif e.Magnitude >= R.PASSAGE_BUT_MIN then
+				table.insert(reels, p)
+			end
+		end
+	end
+	local choix = if #reels > 0 then reels else entre
+	return if #choix > 0 then choix[math.random(#choix)] else nil
+end
+
 -- Choisit un point de patrouille : pas un des derniers visités, et loin du joueur
 -- qu'il vient d'attraper s'il y en a un
 local function choisirPointPatrouille()
 	if #POINTS == 1 then
 		return POINTS[1]
+	end
+	local rythme = butRythme()
+	if rythme then
+		if R.DEBUG then
+			print("[Monstre] rythme garanti : il va dans la zone d'un joueur")
+		end
+		return rythme
 	end
 	-- juste après une prise (loinDe), il s'éloigne d'abord : pas de rôde
 	local autour = not loinDe and pointsAutourDunJoueur()
@@ -587,7 +745,7 @@ end
 local MAJ = {}
 
 function MAJ.attente(maintenant)
-	-- absent tant que personne n'a ramassé le balai ; le compte à rebours part de son apparition
+	-- absent tant que personne n'a d'outil de ménage ; le compte à rebours part de son apparition
 	if not apparu then
 		return
 	end
@@ -687,7 +845,7 @@ function MAJ.alerte(_maintenant, dansEtat)
 		deplacement.faireFace(memoire.dernierePosition, 0.35)
 		regard = memoire.dernierePosition + Vector3.new(0, 3, 0)
 	end
-	if dansEtat >= R.DUREE_ALERTE then
+	if dansEtat >= (if alerteContact then R.DELAI_REACTION_CONTACT else R.DUREE_ALERTE) then
 		changerEtat("poursuite")
 	end
 end
@@ -846,6 +1004,7 @@ end
 function MAJ.joueur(maintenant)
 	local dt = math.min(maintenant - pilotage.dernier, 0.25)
 	pilotage.dernier = maintenant
+	dernierPassage = maintenant
 	if not Pilotage.verifier() then
 		humanoid:Move(Vector3.zero)
 		corpsDePilote(false)
@@ -890,7 +1049,21 @@ local function decider(maintenant)
 	end
 	local def = ETATS[etat]
 
+	local touche = aPrevenir
+	aPrevenir = nil
+
 	if etat ~= "attente" and etat ~= "joueur" then
+		-- 0. il vient de buter sur quelqu'un sans le poursuivre : il le montre avant de pouvoir le prendre
+		if touche and etat ~= "attaque" and #contactsEnAttente == 0 then
+			memoire.cible = touche.joueur
+			memoire.voitCible = false
+			memoire.dernierePosition = terrain.auSol(touche.position)
+			memoire.derniereVitesse = Vector3.zero
+			changerEtat("alerte")
+			alerteContact = true
+			return
+		end
+
 		-- 1. il vient d'attraper quelqu'un (priorité sur tout)
 		local prise = table.remove(contactsEnAttente, 1)
 		if prise and etat ~= "attaque" then
@@ -1026,6 +1199,7 @@ while true do
 			end)
 		end
 		derniereVision = os.clock() -- la pause ne compte pas comme du temps passé à regarder
+		dernierPassage = derniereVision
 	end
 	local maintenant = os.clock()
 	if etat == "attente" then
@@ -1034,6 +1208,7 @@ while true do
 		-- dt plafonné : un calcul de chemin long ne doit pas remplir la vigilance d'un coup
 		local dt = math.min(maintenant - derniereVision, 0.5)
 		perception.percevoir(dt, maintenant, ETATS[etat].chasse == true)
+		noterPassage(maintenant)
 		derniereVision = maintenant
 	end
 	decider(maintenant)

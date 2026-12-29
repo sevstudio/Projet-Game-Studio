@@ -4,7 +4,7 @@
 	          en bas au centre, les messages au centre bas) :
 	          - une bougie par vie (attribut « Vies » du Player, écrit par Vies.server) : une bougie
 	            s'éteint quand on perd une vie ;
-	          - « Tâches x/N » : x = taches faites = Total - Restantes (attributs de workspace.Taches,
+	          - « Taches x/N » : x = taches faites = Total - Restantes (attributs de workspace.Taches,
 	            écrits par Taches.server), petit sursaut quand une tache est finie.
 	          Pas d'indication d'action : AffichageCible montre déjà l'action sur l'objet visé.
 	          Rien n'est calculé ici à part l'affichage. ResetOnSpawn = false ; zones sûres
@@ -22,7 +22,6 @@ local UserInputService = game:GetService("UserInputService")
 
 local Reglages = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Reglages"))
 local E = require(script.Parent:WaitForChild("ElementsInterface"))
-local Notification = require(script.Parent.Parent:WaitForChild("Outils"):WaitForChild("Notification") :: ModuleScript) :: any
 
 local joueur = Players.LocalPlayer
 
@@ -66,7 +65,7 @@ compteur.BackgroundTransparency = 1
 compteur.Font = E.POLICE_FORTE
 compteur.TextColor3 = E.PAPIER
 compteur.TextScaled = true
-compteur.Text = "Tâches –/–"
+compteur.Text = "Taches –/–"
 E.limiterTexte(compteur, 14, 24)
 compteur.Parent = panneau
 local sursaut = Instance.new("UIScale")
@@ -85,21 +84,29 @@ placerSelonAppareil()
 
 ecran.Parent = joueur:WaitForChild("PlayerGui")
 
--- caché dans la cour et pendant l'intro ; à l'entrée en partie, un rappel de l'objectif
--- (drapeau à part : l'intro rallume elle-même l'écran juste avant que EnJeu passe à vrai)
-local etaitEnJeu = false
+-- caché dans la cour et pendant l'intro (l'objectif est dit par Interface/Aides)
 local function majVisibilite()
 	-- en Chasse, AvisChasse montre la jauge et les vies de l'équipe
 	local enJeu = joueur:GetAttribute("EnJeu") == true and workspace:GetAttribute("TypePartie") ~= "Chasse"
-	if enJeu and not etaitEnJeu then
-		Notification.afficher(Reglages.MESSAGE_DEBUT_PARTIE, 4)
-	end
-	etaitEnJeu = enJeu
 	ecran.Enabled = enJeu
 end
 joueur:GetAttributeChangedSignal("EnJeu"):Connect(majVisibilite)
 workspace:GetAttributeChangedSignal("TypePartie"):Connect(majVisibilite)
 majVisibilite()
+
+-- Les flammes des bougies faiblissent quand le monstre approche (attribut local posé par BougiesMonstre, 0 à 1).
+-- Toutes sont teintes, allumées ou non : une bougie rallumée à la partie suivante ne reste pas orange.
+local function majTeinte()
+	local force = joueur:GetAttribute("Vacillement")
+	local teinte = 1 - 0.65 * (if type(force) == "number" then force else 0)
+	for _, bougie in bougies do
+		local flamme = bougie.cadre:FindFirstChild("Allumee")
+		if flamme and flamme:IsA("ImageLabel") then
+			flamme.ImageColor3 = Color3.new(1, teinte, teinte) -- elles rougeoient : lisible sans être un clignotement
+		end
+	end
+end
+joueur:GetAttributeChangedSignal("Vacillement"):Connect(majTeinte)
 
 -- Vies : on allume autant de bougies que de vies ; on anime seulement une vraie perte ou un gain
 local viesAffichees: number? = nil
@@ -114,6 +121,7 @@ local function majVies()
 		end
 	end
 	viesAffichees = vies
+	majTeinte()
 end
 joueur:GetAttributeChangedSignal("Vies"):Connect(majVies)
 majVies()
@@ -129,29 +137,17 @@ if not GuiService.ReducedMotionEnabled then
 	end
 end
 
--- Les flammes des bougies faiblissent quand le monstre approche (attribut local posé par BougiesMonstre, 0 à 1)
-joueur:GetAttributeChangedSignal("Vacillement"):Connect(function()
-	local force = joueur:GetAttribute("Vacillement")
-	for i, bougie in bougies do
-		local flamme = bougie.cadre:FindFirstChild("Allumee")
-		if flamme and flamme:IsA("ImageLabel") and i <= (viesAffichees or 0) then
-			local teinte = 1 - 0.65 * (if type(force) == "number" then force else 0)
-			flamme.ImageColor3 = Color3.new(1, teinte, teinte) -- elles rougeoient : lisible sans être un clignotement
-		end
-	end
-end)
-
 -- Taches : workspace.Taches et ses attributs peuvent arriver plus tard (on attend sans bloquer)
 local faitesAffichees: number? = nil
 local function majTaches(dossier: Instance)
 	local total = dossier:GetAttribute("Total")
 	local restantes = dossier:GetAttribute("Restantes")
 	if type(total) ~= "number" or type(restantes) ~= "number" then
-		compteur.Text = "Tâches –/–"
+		compteur.Text = "Taches –/–"
 		return
 	end
 	local faites = math.clamp(total - restantes, 0, total)
-	compteur.Text = ("Tâches %d/%d"):format(faites, total)
+	compteur.Text = ("Taches %d/%d"):format(faites, total)
 	if total > 0 and faites >= total then
 		compteur.Text = if joueur:GetAttribute("Cle") == true then "Ouvre la porte, clé en main" else "Trouve la clé"
 	end

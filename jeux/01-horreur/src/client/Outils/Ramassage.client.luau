@@ -8,7 +8,7 @@
 	          Le client ne décide rien : il demande, le serveur vérifie tout.
 	Origine : ÉCRIT PAR CLAUDE
 	Auteur  : Romain Lesur
-	Date    : 2026-11-24
+	Date    : 2026-11-24 (modifié : 2026-12-29, visée tolérante, outil payant déjà pris)
 ]]
 
 local ContextActionService = game:GetService("ContextActionService")
@@ -34,28 +34,39 @@ local DELAI_ANTI_REPETITION = 0.4 -- secondes entre deux demandes
 local remotes = Remotes.obtenir()
 
 -- Détecteur et affichage sont créés ici puis utilisés seulement par leur interface
-local detecteur = DetecteurVisibilite.nouveau({
-	tag = Reglages.TAG_RAMASSABLE,
-	portee = Reglages.PORTEE_RAMASSAGE,
-	demiAngle = Reglages.DEMI_ANGLE_CIBLAGE,
-	filtre = function(objet: Instance): boolean
-		local id = objet:GetAttribute(Reglages.ATTRIBUT_OUTIL)
-		if Definitions.obtenir(id) == nil then
-			return false
-		end
-		-- inutile de proposer un outil que le joueur a déjà (sac ou main)
-		local joueur = Players.LocalPlayer
-		local sac = joueur:FindFirstChildOfClass("Backpack")
-		for _, conteneur in { sac, joueur.Character } do
-			if conteneur then
-				for _, enfant in conteneur:GetChildren() do
-					if enfant:IsA("Tool") and enfant:GetAttribute(Reglages.ATTRIBUT_OUTIL) == id then
-						return false
-					end
+-- L'outil est-il déjà dans le sac ou en main ?
+local function dansLeSac(id: unknown): boolean
+	local joueur = Players.LocalPlayer
+	local sac = joueur:FindFirstChildOfClass("Backpack")
+	for _, conteneur in { sac, joueur.Character } do
+		if conteneur then
+			for _, enfant in conteneur:GetChildren() do
+				if enfant:IsA("Tool") and enfant:GetAttribute(Reglages.ATTRIBUT_OUTIL) == id then
+					return true
 				end
 			end
 		end
-		return true
+	end
+	return false
+end
+
+local detecteur = DetecteurVisibilite.nouveau({
+	tag = Reglages.TAG_RAMASSABLE,
+	portee = Reglages.PORTEE_RAMASSAGE,
+	filtre = function(objet: Instance): boolean
+		local definition = Definitions.obtenir(objet:GetAttribute(Reglages.ATTRIBUT_OUTIL))
+		-- un outil gratuit déjà pris n'est plus proposé ; un payant le reste, pour répondre « tu l'as déjà »
+		return definition ~= nil and (definition.payant or not dansLeSac(definition.id))
+	end,
+	penalite = function(objet: Instance): number
+		local definition = Definitions.obtenir(objet:GetAttribute(Reglages.ATTRIBUT_OUTIL))
+		if not definition or not definition.payant then
+			return 0
+		elseif dansLeSac(definition.id) then
+			return 2 * Reglages.PENALITE_ACHAT
+		end
+		-- « Possede<Outil> » : écrit par le serveur quand le pass a déjà donné l'outil
+		return if Players.LocalPlayer:GetAttribute("Possede" .. definition.id) == true then 0 else Reglages.PENALITE_ACHAT
 	end,
 })
 local affichage = AffichageCible.nouveau()
@@ -81,8 +92,12 @@ local function construireTexte(cible: Instance): string
 	if not definition then
 		return ""
 	end
-	local verbe = if definition.payant then "Acheter " else "Prendre "
-	local suffixe = if definition.payant then " (Robux)" else ""
+	if dansLeSac(definition.id) then
+		return nomTouche() .. " Tu as déjà " .. definition.article
+	end
+	local aAcheter = definition.payant and Players.LocalPlayer:GetAttribute("Possede" .. definition.id) ~= true
+	local verbe = if aAcheter then "Acheter " else "Prendre "
+	local suffixe = if aAcheter then " (Robux)" else ""
 	return nomTouche() .. " " .. verbe .. definition.article .. suffixe
 end
 
@@ -141,6 +156,16 @@ task.spawn(function()
 			texteActuel = texte
 		end
 		task.wait(Reglages.PERIODE_DETECTION)
+	end
+end)
+
+-- E ou X sans cible alors qu'un outil est là : on le dit (sans cible, l'action n'est pas liée)
+UserInputService.InputBegan:Connect(function(entree: InputObject, traitee: boolean)
+	if traitee or cibleActuelle or Players.LocalPlayer:GetAttribute("EnJeu") ~= true then
+		return
+	end
+	if (entree.KeyCode == Enum.KeyCode.E or entree.KeyCode == Enum.KeyCode.ButtonX) and detecteur.aPortee() then
+		Notification.echec(MessagesOutils.texte("tourne_objet"))
 	end
 end)
 

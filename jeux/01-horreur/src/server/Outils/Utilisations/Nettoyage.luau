@@ -10,7 +10,7 @@
 	          s'arrête : un autre joueur (ou une autre tentative) reprend là où c'était.
 	Origine : ÉCRIT PAR CLAUDE
 	Auteur  : Romain Lesur
-	Date    : 2026-11-24 (modifié : 2026-11-25, vitesse de l'outil, bruit pour tous les outils, halo éteint)
+	Date    : 2026-11-24 (modifié : 2026-11-25, vitesse de l'outil, bruit pour tous les outils, halo éteint ; 2026-12-29, « Doucement » et nuits)
 ]]
 
 local CollectionService = game:GetService("CollectionService")
@@ -23,6 +23,8 @@ local DefinitionsOutils = require(Partage:WaitForChild("DefinitionsOutils"))
 local LigneDeVue = require(Partage:WaitForChild("LigneDeVue"))
 
 local Reglages = DefinitionsOutils.Reglages
+local Nuits = require(ReplicatedStorage.Shared:WaitForChild("Nuits"))
+local DOUX = require(ReplicatedStorage.Shared:WaitForChild("Taches"):WaitForChild("ReglagesTaches")).DOUX
 
 local DUREE_EFFACEMENT = 0.8 -- secondes pour que la saleté devienne transparente
 local VITESSE_MIN = 0.1      -- garde-fou : une vitesse d'outil absurde ne gèle pas la progression
@@ -118,6 +120,11 @@ function Nettoyage.nouveau(evenements: Evenements): Types.StrategieUtilisation
 		if dureeCible ~= nil and dureeCible > 0 then
 			duree = dureeCible
 		end
+		-- La nuit tirée (Nuit.server) et le choix « Doucement » changent la durée et le bruit
+		local dureeNuit, bruitNuit = Nuits.effets(workspace:GetAttribute("Nuit"), workspace:GetAttribute("Tonnerre") == true)
+		local doux = session.donnees.doux == true
+		duree *= dureeNuit * (if doux then DOUX.DUREE else 1)
+		local attenuation = bruitNuit * (if doux then DOUX.BRUIT else 1)
 		-- Un outil plus rapide fait avancer la progression plus vite (aspirateur : x2)
 		local vitesse = math.max(definition.vitesseNettoyage, VITESSE_MIN)
 
@@ -146,7 +153,8 @@ function Nettoyage.nouveau(evenements: Evenements): Types.StrategieUtilisation
 					-- une tache murale (slime) s'entend plus loin qu'une tache au sol : FacteurBruit
 					local facteur = math.clamp(nombreAttribut(cible, Reglages.ATTRIBUT_FACTEUR_BRUIT) or 1, FACTEUR_BRUIT_MIN, FACTEUR_BRUIT_MAX)
 					-- 3e argument : le joueur qui nettoie (le monstre peut l'avertir, voir MonstreIA)
-					evenements.bruitMonstre:Fire(position, bruit.portee * facteur, session.joueur)
+					-- 6e argument : l'atténuation seule, pour que MonstreIA réduise aussi son écoute lointaine (le 5e est la cause)
+					evenements.bruitMonstre:Fire(position, bruit.portee * facteur * attenuation, session.joueur, nil, nil, attenuation)
 				end
 				session.donnees.dernierBruit = os.clock()
 			end

@@ -34,4 +34,5 @@ ServiceBruit.demarrer({
 	evenementBruit = evenementServeur("MonstreBruit"),
 	evenementOutil = evenementServeur("OutilDonne"),
 	attributEnUtilisation = ReglagesOutils.ATTRIBUT_EN_UTILISATION,
+	attributDoux = require(game:GetService("ReplicatedStorage").Shared.Taches.ReglagesTaches).DOUX.ATTRIBUT,
 })

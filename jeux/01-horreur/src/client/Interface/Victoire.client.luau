@@ -3,8 +3,8 @@
 	Rôle    : écran de félicitations à la victoire, dans le style brossé de l'interface (ElementsInterface) :
 	          rouge très sombre, les bougies s'allument une à une (une par vie restante), le panneau se peint
 	          (« Félicitations », temps, vies, mode, points et grade, rang au classement s'il arrive), de la
-	          poussière flotte, puis le bouton « Retour au lobby » et
-	          un décompte. Au clic : ChoixFin « Lobby » et fondu au noir.
+	          poussière flotte, puis les boutons « Rejouer » et « Retour au
+	          lobby » et un décompte. Au clic : ChoixFin « Rejouer » ou « Lobby » et fondu au noir.
 	          Il ne décide rien : le serveur (Vies.server) constate la victoire, mesure le temps, renvoie au
 	          lobby au clic ou après Reglages.DELAI_RETOUR_LOBBY (téléportation, ou nouveau personnage dans
 	          la cour sous Studio : l'écran se ferme alors au Respawn). Le rang vient de Classement.server
@@ -119,11 +119,14 @@ local rang = ligne("Rang", 0.865, 0.08, E.OR_CLAIR, 14, 30)
 local lignes = { titre, sousTitre, temps, vies, mode, grade }
 
 -- ===== Bouton et décompte =====
-local boutonLobby = E.bouton(plein.groupe, "RetourLobby", "Retour au lobby", UDim2.fromScale(0.5, 0.86), UDim2.fromScale(0.22, 0.09), "principal")
+local boutonLobby = E.bouton(plein.groupe, "RetourLobby", "Retour au lobby", UDim2.fromScale(0.64, 0.86), UDim2.fromScale(0.22, 0.09))
 boutonLobby.ZIndex = 2
 local tailleMini = Instance.new("UISizeConstraint")
 tailleMini.MinSize = Vector2.new(170, 48) -- grand au doigt même sur petit téléphone
 tailleMini.Parent = boutonLobby
+local boutonRejouer = E.bouton(plein.groupe, "Rejouer", "Rejouer", UDim2.fromScale(0.36, 0.86), UDim2.fromScale(0.22, 0.09), "principal")
+boutonRejouer.ZIndex = 2
+tailleMini:Clone().Parent = boutonRejouer
 
 local decompte = E.texteCentre(plein.groupe, "Decompte", 0.965, 0.045, E.POLICE_TEXTE, 12, 24)
 decompte.TextColor3 = E.OR_TERNI
@@ -147,6 +150,7 @@ ecranTeleport.IgnoreGuiInset = true
 local noirTeleport = depart:Clone()
 noirTeleport.BackgroundTransparency = 0
 ;(noirTeleport:FindFirstChild("Texte") :: TextLabel).TextTransparency = 0
+;(noirTeleport:FindFirstChild("Texte") :: TextLabel).Text = "La porte se referme..." -- lobby ou nouvelle partie
 noirTeleport.Parent = ecranTeleport
 -- posé seulement en fin de partie : sinon il s'afficherait aussi au départ de la cour vers le manoir
 local function preparerTeleport()
@@ -160,12 +164,14 @@ local generation = 0 -- une nouvelle victoire ou un Respawn arrête la séquence
 local choisi = false
 local battement: RBXScriptConnection? = nil
 
-local function partir()
+local function partir(rejouer: boolean?)
 	if choisi then
 		return
 	end
 	choisi = true
-	boutonLobby.Active = false
+	boutonLobby.Active, boutonRejouer.Active = false, false
+	texteDepart.Text = if rejouer then "Nouvelle partie..." else TEXTE_DEPART
+	decompte.Text = texteDepart.Text
 	tween(depart, 0.5, { BackgroundTransparency = 0 })
 	tween(texteDepart, 0.5, { TextTransparency = 0 })
 end
@@ -175,11 +181,17 @@ boutonLobby.Activated:Connect(function()
 		partir()
 	end
 end)
+boutonRejouer.Activated:Connect(function()
+	if not choisi then
+		choixFin:FireServer("Rejouer") -- le serveur attend les autres un instant, puis repart avec ceux qui l'ont choisi
+		partir(true)
+	end
+end)
 
 -- Manette : le bouton est sélectionné d'office (à la souris, le cadre de sélection gênerait)
 local function selectionnerBouton()
 	if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
-		GuiService.SelectedObject = boutonLobby
+		GuiService.SelectedObject = boutonRejouer
 	end
 end
 
@@ -237,8 +249,9 @@ local function etatInitial(reduit: boolean)
 	end
 	rang.TextTransparency = 1
 	filet.BackgroundTransparency = visible
-	boutonLobby.Visible = reduit
-	boutonLobby.Active = true
+	boutonLobby.Visible, boutonRejouer.Visible = reduit, reduit
+	boutonLobby.Active, boutonRejouer.Active = true, true
+	texteDepart.Text = TEXTE_DEPART
 	decompte.Text = ""
 	depart.BackgroundTransparency = 1
 	texteDepart.TextTransparency = 1
@@ -320,7 +333,7 @@ victoire.OnClientEvent:Connect(function(duree: number, nomMode: string, viesRest
 	if not attendre(0.4, maGeneration) then
 		return
 	end
-	boutonLobby.Visible = true
+	boutonLobby.Visible, boutonRejouer.Visible = true, true
 	selectionnerBouton()
 end)
 

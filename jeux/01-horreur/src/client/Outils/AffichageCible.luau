@@ -23,7 +23,7 @@ local COULEUR_FOND = Color3.fromRGB(20, 14, 10)
 local COULEUR_TEXTE = Color3.fromRGB(255, 236, 205)
 
 local DISTANCE_MAX_ETIQUETTE = 25
-local TAILLE_ETIQUETTE = UDim2.fromOffset(240, 40)
+local TAILLE_ETIQUETTE = UDim2.fromOffset(330, 40)
 local DECALAGE_ETIQUETTE = Vector3.new(0, 1.5, 0)
 
 local AffichageCible = {}

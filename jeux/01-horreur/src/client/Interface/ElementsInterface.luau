@@ -83,15 +83,15 @@ function E.image(parent: Instance, nom: string, id: string, position: UDim2, tai
 end
 
 -- Toiles d'araignée dans les deux coins du haut (la droite est le miroir de la gauche)
-function E.toiles(parent: Instance, largeur: number)
-	for _, droite in { false, true } do
+function E.toiles(parent: Instance, largeur: number, gaucheSeule: boolean?)
+	for _, droite in (if gaucheSeule then { false } else { false, true }) do
 		local toile = E.image(parent, "Toile", E.IMAGES.toile, UDim2.fromScale(if droite then 1 else 0, 0), UDim2.fromScale(largeur, largeur))
 		toile.AnchorPoint = Vector2.new(if droite then 1 else 0, 0)
 		toile.SizeConstraint = Enum.SizeConstraint.RelativeXX
-		toile.Size = UDim2.fromScale(largeur, largeur * 0.64)
+		toile.Size = UDim2.fromScale(largeur, largeur * 107 / 140) -- l'image fait 140 x 107
 		if droite then
-			toile.ImageRectSize = Vector2.new(-124, 79) -- miroir
-			toile.ImageRectOffset = Vector2.new(124, 0)
+			toile.ImageRectSize = Vector2.new(-140, 107) -- miroir
+			toile.ImageRectOffset = Vector2.new(140, 0)
 		end
 	end
 end

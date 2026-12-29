@@ -24,7 +24,6 @@
 	Date    : 2026-12-10
 ]]
 
-local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -35,6 +34,7 @@ local Reglages = require(Partage:WaitForChild("Reglages"))
 local Modes = require(Partage:WaitForChild("Modes"))
 local ReglagesChasse = require(Partage:WaitForChild("ReglagesChasse"))
 
+local DepartGroupe = require(script.Parent:WaitForChild("DepartGroupe"))
 local PaiementStudio = require(script.Parent:WaitForChild("Outils"):WaitForChild("PaiementStudio"))
 
 local MODE_CHASSE = "Normal" -- ne règle plus que l'IA de secours, si le joueur monstre s'en va
@@ -74,7 +74,7 @@ end
 local lobby = workspace:FindFirstChild("Lobby")
 local dossierZones = lobby and lobby:FindFirstChild("Zones")
 
-type Partie = { mode: string, chef: number, membres: { number }, chasse: boolean? }
+type Partie = DepartGroupe.Partie
 
 -- Les données d'un groupe parti d'une cour, ou nil (arrivée ordinaire dans un serveur public)
 local function lirePartie(donnees: unknown): Partie?
@@ -293,29 +293,11 @@ TeleportService.TeleportInitFailed:Connect(function(joueur: Player, _, message: 
 	end
 end)
 
--- Un serveur réservé neuf par groupe : son manoir, ses tâches et son monstre sont à lui
 local function envoyer(membres: { Player }, mode: string, chasse: boolean)
-	local ids = {}
-	for _, joueur in membres do
-		table.insert(ids, joueur.UserId)
-		joueur:SetAttribute("Depart", true)
-	end
-	local options = Instance.new("TeleportOptions")
-	options.ReservedServerId = HttpService:GenerateGUID(false)
-	local partie = { partie = true, mode = mode, chef = ids[1], membres = ids, chasse = chasse }
-	options:SetTeleportData(partie)
+	local partie = DepartGroupe.envoyer(membres, mode, chasse)
 	for _, joueur in membres do
 		enRoute[joueur] = partie
 	end
-	task.spawn(function()
-		local ok, err = pcall(TeleportService.TeleportAsync, TeleportService, game.PlaceId, membres, options)
-		if not ok then
-			warn("LobbyZones : départ impossible : " .. tostring(err))
-			for _, joueur in membres do
-				joueur:SetAttribute("Depart", nil)
-			end
-		end
-	end)
 end
 
 while not serveurDePartie do

@@ -62,7 +62,10 @@ export type StrategieUtilisation = {
 	finir: (session: SessionUtilisation, raison: string) -> (), -- "fini" | "arret" | "invalide" | "depart"
 }
 
-export type Detecteur = { chercher: () -> Instance? }
+export type Detecteur = {
+	chercher: () -> Instance?,
+	aPortee: () -> boolean, -- un objet voulu est à portée et visible de la tête, visé ou non
+}
 
 export type Affichage = {
 	afficher: (cible: Instance, texte: string) -> (),

@@ -70,3 +70,12 @@
 - `server/Cachettes.server` (chiffres `shared/Cachettes`) : attributs du joueur `Cache` (CFrame des yeux, absent = pas caché) et `CacheFin` (heure serveur où l'air manque) ; `Secouee` sur l'armoire, `Fouille` sur `MonstreRodin`. `Monstre/Perception` ignore un joueur caché.
 - `server/Grades.server` (`shared/Grades`) : attributs `PointsMenage` (total) et `PointsPartie`, DataStore `GradesMenage` (suffixe `_Studio` en Studio), `ServerStorage.PartieGagnee` (joueur, monstre ?).
 - `Vacillement` (0 à 1) est un attribut LOCAL du joueur, posé par `client/BougiesMonstre` et lu par le HUD : le serveur ne le lit jamais.
+
+**Ajouts du 29/12 (soir)**
+- Attributs du joueur (serveur) : `CauseReperage` (vue, proximite, bruit_course, bruit_menage, bruit_autre, armoire), `HurlementPret` (heure serveur). Local au client : `FlashsReduits`.
+- Attributs de workspace (serveur) : `Nuit`, `Tonnerre` ; `NuitForcee` pour les tests. Attribut `Doux` sur l'outil et la tache pendant un nettoyage doux.
+- `MonstreBruit:Fire(position, portee, joueur?, stade?, cause?, attenuation?)` : une portée donnée avec un stade est respectée ; l'atténuation (0 à 1) réduit aussi l'écoute lointaine.
+- `DemanderUtilisation` : `("debut", tache, doux)` et `("doux", booléen)`.
+- `JoueurAttrape` : 3e argument, la cause. `ChoixFin` : « Lobby » ou « Rejouer » (accepté seulement depuis un écran de fin, hors Chasse).
+- Monstre joueur : `BruitProie`, `Revelation`, `PriseMonstre` (serveur vers lui), `Hurler` (de lui vers le serveur, qui vérifie pilote, recharge et cinématique).
+- Durées : écran noir 4 s, écran de défaite 15 s.

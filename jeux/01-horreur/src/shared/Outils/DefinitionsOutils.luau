@@ -34,7 +34,11 @@ local Reglages = {
 	-- Distances et angles
 	PORTEE_RAMASSAGE = 8,                -- studs
 	TOLERANCE_PORTEE = 4,                -- marge de latence, utilisée côté serveur
-	DEMI_ANGLE_CIBLAGE = math.rad(30),   -- cône de visée autour de la caméra
+	-- cône de visée autour de la caméra : large près de l'objet, il se resserre jusqu'à la portée max
+	ANGLE_PRES = math.rad(70),
+	ANGLE_LOIN = math.rad(35),
+	DISTANCE_PRES = 8,                   -- studs de la tête : jusque-là, ANGLE_PRES
+	PENALITE_ACHAT = math.rad(15),       -- un objet à acheter doit être mieux visé d'au moins ça pour passer devant
 
 	-- Temps
 	PERIODE_DETECTION = 0.1,             -- secondes entre deux détections côté client

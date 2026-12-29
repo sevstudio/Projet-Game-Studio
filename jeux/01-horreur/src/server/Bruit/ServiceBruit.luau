@@ -28,6 +28,7 @@ export type Contexte = {
 	evenementBruit: BindableEvent,       -- ServerStorage.MonstreBruit
 	evenementOutil: BindableEvent?,      -- ServerStorage.OutilDonne (ramassage)
 	attributEnUtilisation: string,       -- nom de l'attribut posé sur l'outil pendant un nettoyage
+	attributDoux: string,                -- ... et de celui du mode « Doucement »
 	horloge: (() -> number)?,            -- os.clock par défaut
 }
 
@@ -54,6 +55,8 @@ local function verifier(R: any)
 	assert(stade(0, false, false) == 0 and stade(16, false, false) == R.STADE_MARCHE, "CalculNiveau : sans clé, rien ne change")
 	assert(stade(0, true, false) == R.STADE_CLE_IMMOBILE and stade(16, true, false) == R.STADE_CLE_MARCHE, "CalculNiveau : minimum de la clé")
 	assert(stade(0, true, true) == R.STADE_NETTOYAGE, "CalculNiveau : la clé ne baisse jamais un bruit plus fort")
+	assert(CalculNiveau.stadeBrut({ vitesse = 0, auSol = true, nettoie = true, doux = true, cle = false, actionJusqua = 0 }, R, 1)
+		== R.STADE_ACTION, "CalculNiveau : nettoyage doux")
 end
 
 function ServiceBruit.demarrer(ctx: Contexte): ServiceBruit
@@ -135,6 +138,7 @@ function ServiceBruit.demarrer(ctx: Contexte): ServiceBruit
 			vitesse = Vector3.new(v.X, 0, v.Z).Magnitude,
 			auSol = auSol,
 			nettoie = outil ~= nil and outil:GetAttribute(ctx.attributEnUtilisation) == true,
+			doux = outil ~= nil and outil:GetAttribute(ctx.attributDoux) == true,
 			cle = joueur:GetAttribute("Cle") == true,
 			actionJusqua = fiche.actionJusqua,
 		}, racine
@@ -142,8 +146,8 @@ function ServiceBruit.demarrer(ctx: Contexte): ServiceBruit
 
 	-- Bruits de corps (stades 1 à 3) : envoyés au monstre avec le stade brut.
 	-- Un stade plus fort que le dernier envoyé part tout de suite (ex. il se met à courir).
-	local function emettre(joueur: Player, fiche: Fiche, brut: number, racine: BasePart, maintenant: number)
-		if brut <= 0 or brut >= R.STADE_NETTOYAGE then
+	local function emettre(joueur: Player, fiche: Fiche, brut: number, racine: BasePart, nettoie: boolean, maintenant: number)
+		if nettoie or brut <= 0 or brut >= R.STADE_NETTOYAGE then -- un nettoyage, même doux, est déjà signalé par l'outil
 			return
 		end
 		if brut > fiche.dernierStadeEmis or maintenant - fiche.derniereEmission >= R.PERIODE_EMISSION then
@@ -161,7 +165,7 @@ function ServiceBruit.demarrer(ctx: Contexte): ServiceBruit
 				local brut = 0
 				if mesure and racine then
 					brut = CalculNiveau.stadeBrut(mesure, R, maintenant)
-					emettre(joueur, fiche, brut, racine, maintenant)
+					emettre(joueur, fiche, brut, racine, mesure.nettoie, maintenant)
 				end
 				if brut == 0 then
 					fiche.dernierStadeEmis = 0

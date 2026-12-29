@@ -87,6 +87,18 @@ return table.freeze({
 		MUR_REFLECTANCE = 0.12,
 	}),
 
+	-- Nettoyage « Doucement » : au choix du joueur, plus long mais moins bruyant
+	DOUX = table.freeze({
+		ATTRIBUT = "Doux",        -- posé par le serveur sur l'outil et sur la tache pendant un nettoyage doux
+		DUREE = 1.7,              -- multiplie la durée
+		BRUIT = 0.4,              -- multiplie la portée du bruit
+		CLAVIER = Enum.KeyCode.X, -- libre, et au même endroit sur AZERTY et QWERTY
+		MANETTE = Enum.KeyCode.ButtonL2, -- gâchette gauche, en face de « Nettoyer » (R2)
+		DELAI_BASCULE = 0.4,      -- s entre deux bascules (sous le limiteur de débit du serveur)
+		LENTEUR = 0.65,           -- vitesse des animations et du frottement
+		VOLUME = 0.5,             -- multiplie le volume du frottement
+	}),
+
 	TYPES = table.freeze(TYPES),
 	obtenirType = obtenirType,
 	multiplicateurDe = multiplicateurDe,

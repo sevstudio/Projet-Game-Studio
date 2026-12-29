@@ -6,7 +6,9 @@
 	            croix gauche) ; elle disparaît une fois l'aspirateur possédé ;
 	          - le monstre, « Devenir le monstre » dessous (touche T, croix droite).
 	          En mode Chasse, elle réserve le monstre de la prochaine manche.
-	          Cachée aussi pendant une poursuite ou un nettoyage : elle ne gêne ni la fuite ni le travail.
+	          Cachée aussi pendant une poursuite, un nettoyage, une cinématique, quand le monstre est près, sur
+	          les écrans de prise et de fin et un moment après une prise ; elle revient en fondu.
+	          En Ménage, « Devenir le monstre » n'est pas proposé à un joueur seul.
 	          Cachée pour celui qui est devenu le monstre : il l'est jusqu'à la fin de la partie.
 	          Cliquables et touchables. Les images 3D sont des copies des vrais modèles (rien à importer). Prix lu
 	          chez Roblox. Ne décide rien : le serveur vérifie tout (ServiceRamassage, MonstreJoueur).
@@ -43,6 +45,12 @@ ecran.ResetOnSpawn = false
 ecran.DisplayOrder = 5 -- comme le HUD, sous les messages (10)
 ecran.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
 ecran.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+
+local groupe = Instance.new("CanvasGroup") -- un seul fondu pour les deux cartes
+groupe.Name = "Groupe"
+groupe.Size = UDim2.fromScale(1, 1)
+groupe.BackgroundTransparency = 1
+groupe.Parent = ecran
 
 type Carte = { bouton: TextButton, echelle: UIScale, icone: ViewportFrame, nom: TextLabel, detail: TextLabel }
 
@@ -105,7 +113,7 @@ local function creerCarte(nom: string, demander: () -> ()): Carte
 			{ Position = UDim2.fromScale(0.5, 0.28), Rotation = 4 }):Play()
 	end
 
-	bouton.Parent = ecran
+	bouton.Parent = groupe
 	local detail = texte(bouton, "Detail", 0.8, 0.15, 13, 22)
 	detail.Font = E.POLICE_TEXTE
 	detail.TextColor3 = E.OR_CLAIR
@@ -130,6 +138,9 @@ end
 local OUTIL_DE_DEPART = Definitions.Reglages.OUTIL_DE_DEPART -- « Balai » : le monstre dort tant qu'on ne l'a pas pris
 -- « Devenir le monstre » n'est proposé qu'une fois le balai pris (le serveur refuse de toute façon avant)
 local function monstreProposable(): boolean
+	if workspace:GetAttribute("TypePartie") ~= "Chasse" and #Players:GetPlayers() < Reglages.MONSTRE_JOUEURS_MIN then
+		return false -- seul : personne à chasser
+	end
 	return joueur:GetAttribute("MonstreReserve") == nil -- Chasse : déjà réservé pour une prochaine manche
 		and joueur:GetAttribute("Possede" .. OUTIL_DE_DEPART) == true
 end
@@ -365,12 +376,24 @@ local function lier(nom: string, demander: () -> (), clavier: Enum.KeyCode, mane
 	end, false, clavier, manette)
 end
 
+local reposJusqua = 0
+;(ReplicatedStorage.Evenements:WaitForChild("JoueurAttrape") :: RemoteEvent).OnClientEvent:Connect(function()
+	reposJusqua = os.clock() + Reglages.BOUTIQUE_REPOS_APRES_PRISE
+end)
+
 -- Le joueur est poursuivi, a attiré le monstre, ou nettoie : pas de publicité maintenant
 local function occupe(): boolean
 	local monstre = workspace:FindFirstChild("MonstreRodin")
 	local perso = joueur.Character
 	local outil = perso and perso:FindFirstChildWhichIsA("Tool")
+	local force = joueur:GetAttribute("Vacillement")
+	local etat = monstre and monstre:GetAttribute("Etat")
 	return joueur:GetAttribute("Cache") ~= nil -- dans une armoire : rien que la vue
+		or workspace.CurrentCamera.CameraType == Enum.CameraType.Scriptable -- cinématique
+		or (type(force) == "number" and force > 0)
+		or etat == "alerte" or etat == "poursuite" or etat == "attaque"
+		or joueur:GetAttribute("Invulnerable") == true -- écrans de prise et de fin
+		or os.clock() < reposJusqua
 		or (monstre ~= nil and monstre:GetAttribute("CibleId") == joueur.UserId)
 		or joueur:GetAttribute("MonstreAttire") == true
 		or (outil ~= nil and outil:GetAttribute(Definitions.Reglages.ATTRIBUT_EN_UTILISATION) == true)
@@ -385,6 +408,8 @@ local function majVisibilite()
 	dejaVisible = visible
 	ecran.Enabled = visible
 	if visible then
+		groupe.GroupTransparency = if GuiService.ReducedMotionEnabled then 0 else 1
+		TweenService:Create(groupe, TweenInfo.new(0.5), { GroupTransparency = 0 }):Play()
 		lier("AcheterAspirateur", demanderAspirateur, Reglages.ACHAT_ASPIRATEUR_CLAVIER, Reglages.ACHAT_ASPIRATEUR_MANETTE)
 		lier("DevenirMonstre", demanderMonstre, Reglages.ACHAT_MONSTRE_CLAVIER, Reglages.ACHAT_MONSTRE_MANETTE)
 	else
@@ -398,6 +423,7 @@ majVisibilite()
 task.spawn(function() -- l'outil en main et le personnage changent : un relevé suffit, sans suivre chaque signal
 	while true do
 		task.wait(0.25)
+		maj() -- un joueur arrive ou part : le monstre devient proposable, ou plus
 		majVisibilite()
 	end
 end)
