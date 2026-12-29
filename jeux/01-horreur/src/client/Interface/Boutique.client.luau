@@ -5,6 +5,7 @@
 	          - l'aspirateur, avec un « x2 » qui surgit et bat par-dessus, et « Nettoie x2 ! » dessous (touche B,
 	            croix gauche) ; elle disparaît une fois l'aspirateur possédé ;
 	          - le monstre, « Devenir le monstre » dessous (touche T, croix droite).
+	          Cachée aussi pendant une poursuite ou un nettoyage : elle ne gêne ni la fuite ni le travail.
 	          Cachée pour celui qui est devenu le monstre : il l'est jusqu'à la fin de la partie.
 	          Cliquables et touchables. Les images 3D sont des copies des vrais modèles (rien à importer). Prix lu
 	          chez Roblox. Ne décide rien : le serveur vérifie tout (ServiceRamassage, MonstreJoueur).
@@ -97,7 +98,7 @@ local function creerCarte(nom: string, demander: () -> ()): Carte
 	return {
 		bouton = bouton, echelle = echelle, icone = icone,
 		nom = texte(bouton, "Nom", 0.73, 0.15, 14, 28),
-		detail = texte(bouton, "Detail", 0.88, 0.12, 12, 20),
+		detail = texte(bouton, "Detail", 0.88, 0.12, 14, 20),
 	}
 end
 
@@ -317,8 +318,23 @@ local function lier(nom: string, demander: () -> (), clavier: Enum.KeyCode, mane
 	end, false, clavier, manette)
 end
 
+-- Le joueur est poursuivi, a attiré le monstre, ou nettoie : pas de publicité maintenant
+local function occupe(): boolean
+	local monstre = workspace:FindFirstChild("MonstreRodin")
+	local perso = joueur.Character
+	local outil = perso and perso:FindFirstChildWhichIsA("Tool")
+	return (monstre ~= nil and monstre:GetAttribute("CibleId") == joueur.UserId)
+		or joueur:GetAttribute("MonstreAttire") == true
+		or (outil ~= nil and outil:GetAttribute(Definitions.Reglages.ATTRIBUT_EN_UTILISATION) == true)
+end
+
+local dejaVisible: boolean? = nil
 local function majVisibilite()
-	local visible = joueur:GetAttribute("EnJeu") == true and joueur:GetAttribute("EstMonstre") ~= true
+	local visible = joueur:GetAttribute("EnJeu") == true and joueur:GetAttribute("EstMonstre") ~= true and not occupe()
+	if visible == dejaVisible then
+		return
+	end
+	dejaVisible = visible
 	ecran.Enabled = visible
 	if visible then
 		lier("AcheterAspirateur", demanderAspirateur, Reglages.ACHAT_ASPIRATEUR_CLAVIER, Reglages.ACHAT_ASPIRATEUR_MANETTE)
@@ -331,3 +347,9 @@ end
 joueur:GetAttributeChangedSignal("EnJeu"):Connect(majVisibilite)
 joueur:GetAttributeChangedSignal("EstMonstre"):Connect(majVisibilite)
 majVisibilite()
+task.spawn(function() -- l'outil en main et le personnage changent : un relevé suffit, sans suivre chaque signal
+	while true do
+		task.wait(0.25)
+		majVisibilite()
+	end
+end)

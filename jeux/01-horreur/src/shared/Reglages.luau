@@ -28,7 +28,8 @@ return table.freeze({
 	DISTANCE_PORTE = 7,              -- studs devant la porte d'entrée pour être « sorti »
 	DUREE_OUVERTURE_PORTE = 1.4,     -- s : la porte tourne sur sa charnière avant l'écran de victoire
 	ANGLE_PORTE = 80,                -- degrés d'ouverture
-	DELAI_AIDE_TACHE = 90,           -- s avec une seule tache restante avant la flèche d'aide (Normal, Difficile)
+	SEUIL_AIDE_TACHES = 3,           -- la flèche d'aide peut venir quand il reste au plus ce nombre de taches...
+	DELAI_AIDE_TACHE = 45,           -- ... et que l'équipe n'en a fini aucune depuis ce temps (s) ; 90 s et 1 tache avant le 29/12
 	DELAI_RETOUR_LOBBY = 20,         -- s d'écran de félicitations sans clic avant le retour au lobby automatique
 
 	-- Cour d'attente (zones devant le manoir)
@@ -112,6 +113,8 @@ return table.freeze({
 		"La maison garde ce qu'elle attrape.",
 		"Tu n'aurais pas dû faire de bruit.",
 	}),
+	MESSAGE_CLE_PERDUE = "Tu as perdu la clé.",                  -- écran noir du porteur attrapé
+	MESSAGE_CLE_RETOMBEE = "La clé est retombée : suis la flèche.", -- à toute l'équipe
 	MESSAGE_GAME_OVER = "Le manoir t'a gardé.",
 	-- fin de partie vue par le joueur devenu le monstre
 	MESSAGE_MONSTRE_GAGNE = "Il ne reste plus personne.",

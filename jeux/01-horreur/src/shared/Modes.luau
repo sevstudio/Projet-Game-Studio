@@ -7,7 +7,7 @@
 	          Pour tester sans la cour : poser workspace « Mode » = "Normal" ou "Difficile".
 Origine : ÉCRIT PAR CLAUDE
 Auteur  : Romain Lesur
-Date    : 2026-12-10
+Date    : 2026-12-10 (modifié : 2026-12-29, Normal moins précis, aide en Facile)
 ]]
 
 export type Mode = {
@@ -17,7 +17,13 @@ export type Mode = {
 	vitesseAppel: number,     -- studs/s pour s'y rendre (marche du joueur : 16)
 	vitesse: number,          -- multiplie TOUTES les vitesses du monstre (sprint du joueur : 32)
 	rayonRode: number,        -- studs : ses points de patrouille sont pris autour d'un joueur (0 = tout le manoir)
-	aideDerniereTache: boolean, -- flèche vers la dernière tache après Reglages.DELAI_AIDE_TACHE (Taches/AideDerniereTache)
+	aideDerniereTache: boolean, -- flèche vers une tache restante (Reglages.SEUIL_AIDE_TACHES et DELAI_AIDE_TACHE, Taches/AideDerniereTache)
+	-- « Appel » = bruit de nettoyage hors de sa portée normale. Valeurs neutres : 0, 0, 0, 1, 1
+	imprecisionAppelMin: number, -- studs : pour un appel, il va fouiller à cette distance de la tache au moins...
+	imprecisionAppelMax: number, -- ... et à celle-ci au plus (0 = même précision qu'un bruit proche)
+	delaiAppels: number,      -- secondes minimum entre deux appels
+	vue: number,              -- multiplie sa portée de vue et sa sensation de proximité (Monstre/Perception)
+	recherche: number,        -- multiplie la durée max de ses fouilles (DUREE_RECHERCHE_MAX)
 }
 
 local MODES: { [string]: Mode } = {
@@ -28,16 +34,28 @@ local MODES: { [string]: Mode } = {
 		vitesseAppel = 0,
 		vitesse = 1,
 		rayonRode = 0,
-		aideDerniereTache = false, -- Facile inchangé (à décider par Romain)
+		aideDerniereTache = true,
+		imprecisionAppelMin = 0,
+		imprecisionAppelMax = 0,
+		delaiAppels = 0,
+		vue = 1,
+		recherche = 1,
 	}),
+	-- Mesuré le 2026-12-29 dans Studio (vrai monstre, joueur simulé et immobile devant chaque tache) :
+	-- 25 nettoyages, 200 s : 2 joueurs repérés, 4 passages à moins de 45 studs (un toutes les 50 s environ).
 	Normal = table.freeze({
 		nom = "Normal",
-		rayonEcouteTache = math.huge, -- quelle que soit la distance
+		rayonEcouteTache = 90,        -- le manoir fait environ 300 studs de large : loin de lui, on est tranquille
 		tempsReaction = 6,            -- 6 s + trajet à 9 studs/s depuis au moins 40 studs : on a le temps de finir
 		vitesseAppel = 9,
 		vitesse = 1,
 		rayonRode = 0,
 		aideDerniereTache = true,
+		imprecisionAppelMin = 15,     -- il va dans la zone, pas sur le joueur : il passe près de lui, puis fouille
+		imprecisionAppelMax = 25,
+		delaiAppels = 22,
+		vue = 0.85,                   -- 50 -> 42 studs, poursuite 65 -> 55, proximité 10 -> 8,5
+		recherche = 0.6,              -- 20 -> 12 s
 	}),
 	Difficile = table.freeze({
 		nom = "Difficile",
@@ -47,6 +65,11 @@ local MODES: { [string]: Mode } = {
 		vitesse = 1.15,               -- poursuite 24 -> 27,6 : le sprint (32) le sème encore
 		rayonRode = 100,              -- le manoir fait environ 300 studs de large
 		aideDerniereTache = true,
+		imprecisionAppelMin = 0,
+		imprecisionAppelMax = 0,
+		delaiAppels = 0,
+		vue = 1,
+		recherche = 1,
 	}),
 }
 

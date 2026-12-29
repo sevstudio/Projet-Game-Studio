@@ -10,7 +10,7 @@
 	          une entrée dans TYPES. Partagé entre le serveur et le client.
 	Origine : ÉCRIT PAR CLAUDE
 	Auteur  : Romain Lesur
-	Date    : 2026-11-25
+	Date    : 2026-11-25 (modifié : 2026-12-29, part de taches actives, taches du sol plus visibles)
 ]]
 
 export type TypeTache = {
@@ -57,6 +57,10 @@ return table.freeze({
 	ATTRIBUT_TOTAL = "Total",
 	ATTRIBUT_RESTANTES = "Restantes",
 
+	-- Part des taches tirées au hasard pour une partie ; les autres commencent propres (Taches/Taches.server).
+	-- 10 taches posées dans la place -> 7 à nettoyer. 1 = toutes.
+	PART_ACTIVES = 0.65,
+
 	-- Avertissement du joueur : MonstreIA pose cet attribut booléen sur le Player tant que le monstre
 	-- vient voir le bruit que CE joueur fait en nettoyant ; le client (Taches/AvertissementBruit) l'affiche.
 	ATTRIBUT_AVERTISSEMENT = "MonstreAttire",
@@ -65,15 +69,17 @@ return table.freeze({
 
 	-- Visibilité dans le manoir sombre (client/Taches/VisibiliteTaches) : halo et contour par type de tache
 	VISIBILITE = table.freeze({
-		Sol = table.freeze({ couleur = Color3.fromRGB(255, 120, 70), lumiere = 2.5, portee = 9, contour = 0.15 }),
+		Sol = table.freeze({ couleur = Color3.fromRGB(255, 120, 70), lumiere = 3.5, portee = 18, contour = 0 }),
 		Mur = table.freeze({ couleur = Color3.fromRGB(110, 255, 80), lumiere = 1.6, portee = 11, contour = 0.5 }),
 	}), -- lumiere = Brightness, portee = studs, contour = transparence du contour (1 = invisible)
+	PULSATION_PERIODE = 2.6,  -- secondes par battement du halo : lent, moins d'un par seconde (accessibilité)
+	PULSATION_FORCE = 0.35,   -- part de lumière perdue au creux ; pas de battement si « réduire les animations »
 
 	-- Aspect plus doux (client/Taches/AspectTaches, visuel seulement). Sol : anneaux du centre vers le bord,
 	-- chacun plus transparent et un peu plus bas que le précédent (les morceaux d'un même anneau ont le même
 	-- aspect : pas de scintillement là où ils se chevauchent). Mur : slime translucide et brillant.
 	ASPECT = table.freeze({
-		SOL_TRANSPARENCES = table.freeze({ 0, 0.2, 0.36, 0.52 }), -- du centre au bord ; centre opaque : le contour (Highlight) ignore les parties transparentes
+		SOL_TRANSPARENCES = table.freeze({ 0, 0, 0.15, 0.3 }), -- du centre au bord ; centre opaque : le contour (Highlight) ignore les parties transparentes
 		SOL_MARCHE = 0.006,       -- studs entre deux anneaux (le centre au-dessus)
 		SOL_REFLECTANCE = 0.06,   -- un peu mouillé
 		MUR_TRANSPARENCE = 0.12,  -- corps du slime

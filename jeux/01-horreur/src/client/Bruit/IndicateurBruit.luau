@@ -15,7 +15,7 @@
 	          parent : PlayerGui en jeu (ou StarterGui pour un aperçu en Edit).
 Origine : ÉCRIT PAR CLAUDE
 Auteur  : Romain Lesur
-Date    : 2026-11-25
+Date    : 2026-11-25 (modifié : 2026-12-29, ne recouvre plus le compteur de taches)
 ]]
 
 local GuiService = game:GetService("GuiService")
@@ -155,12 +155,15 @@ function IndicateurBruit.nouveau(R: any, parent: Instance): Indicateur
 
 	-- Placement : au dessus des boutons tactiles (Courir, saut) sur mobile, plus bas ailleurs
 	local function placer()
-		local bas = if estTactile() then R.DECALAGE_BAS_TACTILE else R.DECALAGE_BAS
+		local bas = R.DECALAGE_BAS
+		if estTactile() then
+			bas = math.min(R.DECALAGE_BAS_TACTILE, ecran.AbsoluteSize.Y - R.HAUT_LIBRE_TACTILE - hauteur)
+		end
 		panneau.Position = UDim2.new(1, -R.MARGE_BORD, 1, -bas)
 	end
 	placer()
 
-	local connexions: { RBXScriptConnection } = {}
+	local connexions: { RBXScriptConnection } = { ecran:GetPropertyChangedSignal("AbsoluteSize"):Connect(placer) }
 	local okSignal, signal = pcall(function()
 		return UserInputService:GetPropertyChangedSignal("PreferredInput" :: any)
 	end)
@@ -169,6 +172,7 @@ function IndicateurBruit.nouveau(R: any, parent: Instance): Indicateur
 	end
 
 	ecran.Parent = parent
+	placer() -- la taille de l'écran n'est connue qu'ici
 
 	-- caché au lobby et pendant l'intro, comme le HUD (pas de joueur en aperçu Edit)
 	local joueurLocal = game:GetService("Players").LocalPlayer

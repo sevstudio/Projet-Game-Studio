@@ -46,8 +46,19 @@ type Fiche = {
 
 local ServiceBruit = {}
 
+-- Auto-vérification de la règle de la clé, avec les vrais réglages
+local function verifier(R: any)
+	local function stade(vitesse: number, cle: boolean, nettoie: boolean): number
+		return CalculNiveau.stadeBrut({ vitesse = vitesse, auSol = true, nettoie = nettoie, cle = cle, actionJusqua = 0 }, R, 1)
+	end
+	assert(stade(0, false, false) == 0 and stade(16, false, false) == R.STADE_MARCHE, "CalculNiveau : sans clé, rien ne change")
+	assert(stade(0, true, false) == R.STADE_CLE_IMMOBILE and stade(16, true, false) == R.STADE_CLE_MARCHE, "CalculNiveau : minimum de la clé")
+	assert(stade(0, true, true) == R.STADE_NETTOYAGE, "CalculNiveau : la clé ne baisse jamais un bruit plus fort")
+end
+
 function ServiceBruit.demarrer(ctx: Contexte): ServiceBruit
 	local R = ctx.reglages
+	verifier(R)
 	local horloge = ctx.horloge or os.clock
 	local fiches: { [Player]: Fiche } = {}
 	local connexions: { RBXScriptConnection } = {}
@@ -124,6 +135,7 @@ function ServiceBruit.demarrer(ctx: Contexte): ServiceBruit
 			vitesse = Vector3.new(v.X, 0, v.Z).Magnitude,
 			auSol = auSol,
 			nettoie = outil ~= nil and outil:GetAttribute(ctx.attributEnUtilisation) == true,
+			cle = joueur:GetAttribute("Cle") == true,
 			actionJusqua = fiche.actionJusqua,
 		}, racine
 	end

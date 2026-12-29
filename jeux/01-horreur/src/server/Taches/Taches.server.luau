@@ -15,7 +15,7 @@
 	          (Outils/Utilisations/Nettoyage), le bruit est entendu par MonstreIA.
 	Origine : ÉCRIT PAR CLAUDE
 	Auteur  : Romain Lesur
-	Date    : 2026-11-25 (modifié : 2026-11-28, remise à zéro des taches)
+	Date    : 2026-11-25 (modifié : 2026-11-28, remise à zéro des taches ; 2026-12-29, tirage d'une part des taches par partie)
 ]]
 
 local CollectionService = game:GetService("CollectionService")
@@ -35,6 +35,7 @@ if not dossier then
 	return
 end
 
+local choisies: { [Instance]: boolean } = {} -- taches de la partie en cours (tirées au hasard, ReglagesTaches.PART_ACTIVES)
 local actives: { [Instance]: string } = {} -- taches pas encore nettoyées, avec leur type
 local toutes: { [Instance]: string } = {}  -- toutes les taches préparées (nettoyées ou non), avec leur type
 
@@ -125,6 +126,7 @@ local function preparer(objet: Instance)
 
 	actives[objet] = tostring(nomType)
 	toutes[objet] = tostring(nomType)
+	choisies[objet] = true
 	total += 1
 	restantes += 1
 	publierCompteurs()
@@ -134,6 +136,49 @@ for _, descendant in dossier:GetDescendants() do
 	preparer(descendant)
 end
 
+-- Tire les taches de la prochaine partie
+local function tirer()
+	local liste: { Instance } = {}
+	for tache in toutes do
+		table.insert(liste, tache)
+	end
+	Random.new():Shuffle(liste)
+	table.clear(choisies)
+	for i = 1, math.max(1, math.round(#liste * ReglagesTaches.PART_ACTIVES)) do
+		if liste[i] then
+			choisies[liste[i]] = true
+		end
+	end
+end
+
+-- Tache pas tirée : propre dès le départ, sans fondu
+local function ranger(tache: Instance)
+	actives[tache] = nil
+	CollectionService:RemoveTag(tache, Outils.TAG_NETTOYABLE)
+	tache:SetAttribute(Outils.ATTRIBUT_NETTOYE, true)
+	for _, sauvegarde in origines[tache] or {} do
+		local element = sauvegarde.instance :: any
+		if element:IsA("Light") then
+			element.Enabled = false
+		else
+			element.Transparency = 1
+			if element:IsA("BasePart") then
+				element.CanQuery = false
+			end
+		end
+	end
+end
+
+tirer()
+for tache in toutes do
+	if not choisies[tache] then
+		ranger(tache)
+		total -= 1
+		restantes -= 1
+	end
+end
+publierCompteurs()
+
 -- Une tache ajoutée après le démarrage est préparée aussi (on attend la fin de sa création : task.defer)
 dossier.DescendantAdded:Connect(function(descendant: Instance)
 	task.defer(preparer, descendant)
@@ -142,6 +187,7 @@ end)
 -- Une tache détruite avant d'être nettoyée ne compte plus
 dossier.DescendantRemoving:Connect(function(descendant: Instance)
 	toutes[descendant] = nil
+	choisies[descendant] = nil
 	origines[descendant] = nil
 	nettoyeA[descendant] = nil
 	if actives[descendant] ~= nil then
@@ -176,8 +222,8 @@ end)
 -- Remet une tache nettoyée comme au départ. L'ordre compte pour les clients (EffetsNettoyage,
 -- GouttesSlime) : apparence et attributs d'abord, le tag en dernier (ils relisent tout quand il revient).
 local function remettre(tache: Instance)
-	if toutes[tache] == nil or actives[tache] ~= nil then
-		return -- détruite entre-temps, ou déjà remise
+	if toutes[tache] == nil or actives[tache] ~= nil or not choisies[tache] then
+		return -- détruite entre-temps, déjà remise, ou écartée par un nouveau tirage
 	end
 	for _, sauvegarde in origines[tache] or {} do
 		if sauvegarde.instance:IsDescendantOf(tache) or sauvegarde.instance == tache then
@@ -204,8 +250,12 @@ if not (reinitialiser and reinitialiser:IsA("BindableEvent")) then
 end
 (reinitialiser :: BindableEvent).Event:Connect(function()
 	local maintenant = os.clock()
+	tirer()
 	total = 0
 	for tache in toutes do
+		if not choisies[tache] then
+			continue -- rangée plus bas
+		end
 		total += 1
 		if actives[tache] ~= nil then
 			-- pas encore nettoyée : on efface seulement le travail commencé
@@ -219,6 +269,13 @@ end
 			else
 				remettre(tache)
 			end
+		end
+	end
+	-- après les remises : le compteur ne passe pas par 0 (la clé apparaîtrait)
+	for tache in toutes do
+		if not choisies[tache] and actives[tache] ~= nil then
+			ranger(tache)
+			restantes -= 1
 		end
 	end
 	publierCompteurs()

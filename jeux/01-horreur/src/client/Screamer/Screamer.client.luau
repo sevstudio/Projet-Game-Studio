@@ -249,7 +249,7 @@ local function surRespawn()
 	EcranFin.masquer(Reglages.DUREE_FONDU_SORTIE)
 end
 
-joueurAttrape.OnClientEvent:Connect(function(viesRecues: unknown)
+joueurAttrape.OnClientEvent:Connect(function(viesRecues: unknown, clePerdue: unknown)
 	if screamerAffiche then
 		return -- déjà en plein screamer : pas de seconde séquence par-dessus
 	end
@@ -270,7 +270,7 @@ joueurAttrape.OnClientEvent:Connect(function(viesRecues: unknown)
 		end
 		couperScreamer()
 		if vies > 0 then
-			EcranNoir.afficher(Reglages.MESSAGES_MORT[1], vies)
+			EcranNoir.afficher(if clePerdue == true then Reglages.MESSAGE_CLE_PERDUE else Reglages.MESSAGES_MORT[1], vies)
 		end -- sinon le serveur envoie PartieTerminee maintenant
 	end)
 

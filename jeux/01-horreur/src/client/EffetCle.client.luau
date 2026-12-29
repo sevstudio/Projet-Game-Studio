@@ -9,12 +9,14 @@
 	            colonne de lumière, carillon 3D répété, lent flottement.
 	          - Clé ramassée (attribut Cle du Player, écrit par le serveur) : gerbe d'or autour du joueur,
 	            carillon plus fort et plus long, voile doré, nouvel objectif, flèche vers la porte d'entrée.
+	          - Clé portée : elle tinte toutes les CLE_PERIODE_TINTEMENT s, en 3D sur son porteur, chez tous les joueurs.
+	          - Clé retombée (workspace.PositionCle, écrit par Cle.server) : message et flèche vers elle.
 	          - Porte d'entrée : message de refus envoyé par le serveur (PorteRefusee), serrure à l'ouverture.
 	          Rien n'est décidé ici : apparition, ramassage, victoire et monstre figé restent côté serveur.
 	          Sons : « electronicpingshort » fourni avec Roblox (carillon) ; APPARITION_CLE (Shared/Sons, à fournir).
 	Origine : ÉCRIT PAR CLAUDE
 	Auteur  : Romain Lesur
-	Date    : 2026-12-10 (modifié : 2026-12-14, cinématique d'apparition, flèche vers la porte)
+	Date    : 2026-12-10 (modifié : 2026-12-14, cinématique d'apparition, flèche vers la porte ; 2026-12-29, tintement, clé retombée)
 ]]
 
 local CollectionService = game:GetService("CollectionService")
@@ -27,6 +29,7 @@ local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 
 local Reglages = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Reglages"))
+local ReglagesBruit = require(ReplicatedStorage.Shared:WaitForChild("Bruit"):WaitForChild("ReglagesBruit"))
 local Lecteur = require(script.Parent:WaitForChild("Audio"):WaitForChild("Lecteur") :: ModuleScript) :: any
 local Notification = require(script.Parent:WaitForChild("Outils"):WaitForChild("Notification") :: ModuleScript) :: any
 local Cinematique = require(script.Parent:WaitForChild("Interface"):WaitForChild("Cinematique") :: ModuleScript) :: any
@@ -43,6 +46,7 @@ local ETINCELLE = "rbxasset://textures/particles/sparkles_main.dds"
 local SON_CARILLON = "rbxasset://sounds/electronicpingshort.wav"
 local ARPEGE = { 1, 1.26, 1.5, 2 }          -- accord majeur (vitesses de lecture)
 local ARPEGE_PRISE = { 1, 1.26, 1.5, 2, 2.52, 3 }
+local TINTEMENT = { 2.52, 3 }               -- la clé portée : deux notes aiguës et courtes
 local PERIODE_CARILLON = 2.5
 local DISTANCE_VUE = 10   -- studs entre la caméra et la clé pendant la cinématique
 local HAUTEUR_VUE = 3.5
@@ -384,6 +388,11 @@ end
 
 local function celebrer()
 	Notification.afficher("Tu as la clé ! Prends-la en main et ouvre la porte d'entrée.", 5)
+	task.delay(5, function()
+		if joueur:GetAttribute("Cle") == true then
+			Notification.afficher(ReglagesBruit.MESSAGE_CLE, 4)
+		end
+	end)
 	carillon(SoundService, ARPEGE_PRISE, 0.7)
 	voiler(OR, 0.55, 1.6)
 
@@ -402,15 +411,48 @@ local function celebrer()
 	end
 end
 
-local function surCle()
+-- Clé perdue par son porteur et retombée : l'équipe la voit (pas celui qui dirige le monstre)
+local function positionCle(): Vector3?
+	local p = workspace:GetAttribute("PositionCle")
+	return if typeof(p) == "Vector3" and joueur:GetAttribute("EnJeu") == true and joueur:GetAttribute("EstMonstre") ~= true then p else nil
+end
+
+local function majFleche()
 	if joueur:GetAttribute("Cle") == true then
-		celebrer()
 		FlecheGuide.viser(positionPorte, "Porte d'entrée")
+	elseif positionCle() then
+		FlecheGuide.viser(positionCle, "Clé")
+		Notification.afficher(Reglages.MESSAGE_CLE_RETOMBEE, 4)
 	else
 		FlecheGuide.viser(nil)
 	end
 end
-joueur:GetAttributeChangedSignal("Cle"):Connect(surCle)
+joueur:GetAttributeChangedSignal("Cle"):Connect(function()
+	if joueur:GetAttribute("Cle") == true then
+		celebrer()
+	end
+	majFleche()
+end)
+workspace:GetAttributeChangedSignal("PositionCle"):Connect(majFleche)
+-- celui qui vient de la perdre était sous l'écran noir : le message revient quand il reprend la main
+;(Evenements:WaitForChild("Respawn") :: RemoteEvent).OnClientEvent:Connect(function()
+	if positionCle() then
+		majFleche()
+	end
+end)
+
+-- ===== La clé portée tinte : on entend où est le porteur (et le monstre aussi, voir server/Bruit) =====
+task.spawn(function()
+	while true do
+		task.wait(ReglagesBruit.CLE_PERIODE_TINTEMENT)
+		for _, porteur in Players:GetPlayers() do
+			local racine = porteur.Character and porteur.Character:FindFirstChild("HumanoidRootPart")
+			if racine and porteur:GetAttribute("Cle") == true then
+				carillon(racine, TINTEMENT, ReglagesBruit.CLE_VOLUME_TINTEMENT)
+			end
+		end
+	end
+end)
 
 -- ===== La porte : refus expliqué par le serveur (Vies.server), serrure quand elle s'ouvre =====
 local refus = Evenements:WaitForChild("PorteRefusee") :: RemoteEvent

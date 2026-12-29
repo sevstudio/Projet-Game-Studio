@@ -8,17 +8,21 @@
 	            FormesAnimation, sur l'Animator du personnage local.
 	          Les animations jouées par le propriétaire du personnage sont répliquées par Roblox :
 	          les autres joueurs voient donc aussi le mouvement, sans code supplémentaire.
-	          Pourquoi pas C0 / Transform : sur les rigs modernes l'épaule est un
-	          AnimationConstraint dont C0 est en lecture seule, et l'Animator reprend la main
-	          sur Transform. Une vraie animation est la seule voie qui fonctionne (testé).
+	          Filet de sécurité : RegisterKeyframeSequence donne un ID temporaire, prévu par Roblox pour
+	          l'aperçu ; il peut ne pas se charger hors de Studio, ou l'Animator arriver en retard. On
+	          réessaie ESSAIS fois ; tant que la piste n'est pas chargée, les mêmes poses sont écrites
+	          directement sur les articulations (Transform, dans PreSimulation : après l'Animator, avant
+	          la physique). Ce repli n'est vu que par le joueur lui-même.
 	Origine : ÉCRIT PAR CLAUDE
 	Auteur  : Romain Lesur
-	Date    : 2026-11-24 (corps entier, sol / mur : 2026-11-25)
+	Date    : 2026-11-24 (corps entier, sol / mur : 2026-11-25 ; nouveaux essais et repli : 2026-12-29)
 ]]
 
 local KeyframeSequenceProvider = game:GetService("KeyframeSequenceProvider")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 
 local Partage = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Outils")
 local Definitions = require(Partage:WaitForChild("DefinitionsOutils") :: ModuleScript)
@@ -28,6 +32,8 @@ local Reglages = Definitions.Reglages
 
 local FONDU_ENTREE = 0.15
 local FONDU_SORTIE = 0.2
+local ESSAIS = 4          -- chargements tentés à chaque nettoyage...
+local DELAI_ESSAI = 0.5   -- ... et secondes entre deux
 
 type Forme = Formes.Forme
 
@@ -112,7 +118,76 @@ local function deconnecter(liste: { RBXScriptConnection })
 	table.clear(liste)
 end
 
+-- ===== Repli : les poses de FormesAnimation écrites sur les articulations =====
+
+local ARTICULATIONS = { -- clé de la pose -> { partie, articulation }
+	epauleD = { "RightUpperArm", "RightShoulder" },
+	coudeD = { "RightLowerArm", "RightElbow" },
+	epauleG = { "LeftUpperArm", "LeftShoulder" },
+	coudeG = { "LeftLowerArm", "LeftElbow" },
+	taille = { "UpperTorso", "Waist" },
+	cou = { "Head", "Neck" },
+}
+
+-- Les deux clés autour de l'instant t du cycle, et l'avancement (0..1) entre elles
+local function clesAutour(forme: Forme, t: number): (Formes.Cle, Formes.Cle, number)
+	local instant = t % forme.duree
+	for i = 1, #forme.cles - 1 do
+		local a, b = forme.cles[i], forme.cles[i + 1]
+		if instant <= b.temps then
+			return a, b, (instant - a.temps) / (b.temps - a.temps)
+		end
+	end
+	local derniere = forme.cles[#forme.cles]
+	return derniere, derniere, 0
+end
+do -- auto-vérification
+	local f = Formes.Balayage
+	local a, b, p = clesAutour(f, f.duree * 1.125)
+	assert(a == f.cles[1] and b == f.cles[2] and math.abs(p - 0.5) < 1e-3, "AnimationOutils.clesAutour")
+end
+
+local repli: RBXScriptConnection? = nil
+local formeDemandee: string? = nil -- forme en cours ; change ou nil : les essais de chargement s'arrêtent
+
+local function arreterRepli()
+	if repli then
+		repli:Disconnect()
+		repli = nil
+	end
+end
+
+local function lancerRepli(nomForme: string)
+	arreterRepli()
+	local forme = Formes[nomForme]
+	local personnage = personnageCourant
+	if not (forme and personnage) then
+		return
+	end
+	local articulations: { [string]: any } = {}
+	for nom, chemin in ARTICULATIONS do
+		local partie = personnage:FindFirstChild(chemin[1])
+		local articulation = partie and partie:FindFirstChild(chemin[2])
+		if articulation and (articulation:IsA("AnimationConstraint") or articulation:IsA("Motor6D")) then
+			articulations[nom] = articulation
+		end
+	end
+	local debut = os.clock()
+	repli = RunService.PreSimulation:Connect(function()
+		local t = os.clock() - debut
+		local a, b, p = clesAutour(forme, t)
+		local avance = TweenService:GetValue(p, Enum.EasingStyle.Cubic, Enum.EasingDirection.InOut)
+		local poids = math.min(1, t / FONDU_ENTREE)
+		for nom, articulation in articulations do
+			local pose = (a :: any)[nom]:Lerp((b :: any)[nom], avance)
+			articulation.Transform = articulation.Transform:Lerp(pose, poids)
+		end
+	end)
+end
+
 local function arreterPiste()
+	formeDemandee = nil
+	arreterRepli()
 	if pisteActive then
 		pisteActive:Stop(FONDU_SORTIE)
 		pisteActive = nil
@@ -150,6 +225,36 @@ local function obtenirPiste(nomForme: string): AnimationTrack?
 	return piste
 end
 
+-- Joue la piste dès qu'elle est vraiment chargée (Length > 0) ; en attendant, ou si elle ne charge jamais : le repli
+local function jouer(nomForme: string)
+	formeDemandee = nomForme
+	local function essayer(): boolean
+		local piste = obtenirPiste(nomForme)
+		if not piste or piste.Length <= 0 then
+			return false
+		end
+		arreterRepli()
+		piste:Play(FONDU_ENTREE)
+		pisteActive = piste
+		return true
+	end
+	if essayer() then
+		return
+	end
+	lancerRepli(nomForme)
+	local personnage = personnageCourant
+	task.spawn(function()
+		for _ = 1, ESSAIS do
+			task.wait(DELAI_ESSAI)
+			if formeDemandee ~= nomForme or personnageCourant ~= personnage or essayer() then
+				return
+			end
+		end
+		pistes[nomForme] = nil -- prochain nettoyage : nouvel enregistrement, nouveau chargement
+		idsEnregistres[nomForme] = nil
+	end)
+end
+
 -- Joue ou arrête selon l'attribut posé par le serveur
 local function mettreAJour()
 	local tool = outilSuivi
@@ -168,14 +273,9 @@ local function mettreAJour()
 	if tool:GetAttribute(Reglages.ATTRIBUT_TYPE_CIBLE) == "Mur" and Formes[nomForme .. "Mur"] then
 		nomForme ..= "Mur"
 	end
-	local piste = obtenirPiste(nomForme)
-	if not piste then
-		return
-	end
-	if pisteActive ~= piste then
+	if formeDemandee ~= nomForme then
 		arreterPiste()
-		piste:Play(FONDU_ENTREE)
-		pisteActive = piste
+		jouer(nomForme)
 	end
 end
 

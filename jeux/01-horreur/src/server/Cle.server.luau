@@ -5,6 +5,9 @@
 	          attribut « Cle » du Player, écrit seulement ici, lu par Vies.server (victoire) et le HUD.
 	          Dès qu'une tache redevient sale (fin de partie), la clé et l'attribut sont retirés.
 	          Modèle : ServerStorage.CleModele (dans la place).
+	          Porteur attrapé (Vies.server retire l'attribut), parti ou devenu le monstre : la clé retombe tout de
+	          suite sur un autre point, sans cinématique ni monstre figé ; workspace.PositionCle (Vector3) la
+	          montre à l'équipe (message et flèche : client/EffetCle) tant que personne ne l'a reprise.
 	          À l'apparition : CleApparue (position) aux joueurs en jeu et workspace.CinematiqueFin
 	          (fin de la cinématique, GetServerTimeNow) qui fige le monstre.
 	          Ramassée, la clé devient aussi un outil « CleManoir » (sac à dos) : la porte ne s'ouvre que si le
@@ -12,7 +15,7 @@
 	          manque (personnage recréé) ; il est retiré quand l'attribut disparaît.
 Origine : ÉCRIT PAR CLAUDE
 Auteur  : Romain Lesur
-Date    : 2026-12-08 (modifié : 2026-12-14, cinématique d'apparition ; clé à tenir en main)
+Date    : 2026-12-08 (modifié : 2026-12-14, cinématique d'apparition ; clé à tenir en main ; 2026-12-29, clé perdue à la capture)
 ]]
 
 local CollectionService = game:GetService("CollectionService")
@@ -27,6 +30,7 @@ local taches = workspace:WaitForChild("Taches")
 local points = workspace:WaitForChild("PointsPatrouille") -- points au sol, déjà vérifiés comme accessibles
 
 local cle: Model? = nil
+local dernierPoint: string? = nil -- où elle est apparue en dernier ; nil = pas encore apparue pour ce ménage
 local NOM_OUTIL = "CleManoir"
 
 -- L'outil : copie de CleModele, pièces soudées à la poignée (Handle), sans collision
@@ -87,8 +91,25 @@ local function donnerOutil(joueur: Player)
 	end
 end
 
-local function creer()
-	local point = points:FindFirstChild(Reglages.POINTS_CLE[math.random(#Reglages.POINTS_CLE)])
+-- La clé posée disparaît (prise, ou ménage à refaire)
+local function enlever()
+	if cle then
+		cle:Destroy()
+		cle = nil
+	end
+	workspace:SetAttribute("PositionCle", nil)
+end
+
+-- apresPerte : elle a déjà été prise puis perdue, donc version courte (ni cinématique, ni monstre figé)
+local function creer(apresPerte: boolean)
+	local noms = {}
+	for _, nom in Reglages.POINTS_CLE do
+		if nom ~= dernierPoint or #Reglages.POINTS_CLE == 1 then
+			table.insert(noms, nom) -- de préférence pas là où on l'avait trouvée
+		end
+	end
+	local nomPoint = noms[math.random(#noms)]
+	local point = points:FindFirstChild(nomPoint)
 	local modele = ServerStorage:FindFirstChild("CleModele")
 	if not (point and point:IsA("BasePart") and modele and modele:IsA("Model") and modele.PrimaryPart) then
 		warn("Cle : point d'apparition ou ServerStorage.CleModele (avec PrimaryPart) introuvable")
@@ -114,8 +135,7 @@ local function creer()
 		end
 		joueur:SetAttribute("Cle", true)
 		donnerOutil(joueur)
-		cle = nil
-		copie:Destroy()
+		enlever()
 	end)
 
 	copie.Name = "CleDuManoir"
@@ -124,10 +144,17 @@ local function creer()
 	-- Cinématique (client/EffetCle) : le monstre est figé jusqu'à CinematiqueFin (lu par MonstreIA),
 	-- donc personne ne peut être attrapé pendant que la caméra est sur la clé. Posé AVANT la clé :
 	-- le client qui la reçoit sait qu'elle doit rester cachée jusqu'au flash.
-	workspace:SetAttribute("CinematiqueFin", workspace:GetServerTimeNow() + Reglages.DUREE_CINEMATIQUE_CLE)
+	if not apresPerte then
+		workspace:SetAttribute("CinematiqueFin", workspace:GetServerTimeNow() + Reglages.DUREE_CINEMATIQUE_CLE)
+	end
 	copie.Parent = workspace
 	cle = copie
-	print("[Cle] apparue : " .. point.Name)
+	dernierPoint = nomPoint
+	print("[Cle] apparue : " .. nomPoint .. (if apresPerte then " (perdue par son porteur)" else ""))
+	if apresPerte then
+		workspace:SetAttribute("PositionCle", copie:GetPivot().Position)
+		return
+	end
 	for _, joueur in Players:GetPlayers() do
 		if joueur:GetAttribute("EnJeu") == true then
 			Evenements.CleApparue:FireClient(joueur, copie:GetPivot().Position)
@@ -141,8 +168,8 @@ while true do
 	local fini = type(total) == "number" and total > 0 and taches:GetAttribute("Restantes") == 0
 	local porteur = false
 	for _, joueur in Players:GetPlayers() do
-		if not fini then
-			joueur:SetAttribute("Cle", nil)
+		if not fini or joueur:GetAttribute("EstMonstre") == true then
+			joueur:SetAttribute("Cle", nil) -- le monstre ne garde pas la clé de l'équipe
 		elseif joueur:GetAttribute("Cle") == true then
 			porteur = true
 			donnerOutil(joueur) -- personnage recréé : sac à dos vide
@@ -151,10 +178,12 @@ while true do
 			retirerOutil(joueur)
 		end
 	end
+	if not fini then
+		dernierPoint = nil
+	end
 	if cle and (not fini or not cle.Parent) then
-		cle:Destroy()
-		cle = nil
-	elseif fini and not porteur and not cle then
-		creer() -- aussi quand le porteur quitte la partie
+		enlever()
+	elseif fini and not porteur and not cle and workspace:GetAttribute("PorteOuverte") ~= true then
+		creer(dernierPoint ~= nil) -- aussi quand le porteur est attrapé ou quitte la partie
 	end
 end

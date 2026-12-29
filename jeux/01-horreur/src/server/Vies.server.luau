@@ -8,6 +8,7 @@
 	          Prise (t = envoi de JoueurAttrape) : -1 vie, joueur figé (racine ancrée, pas de mort du Humanoid :
 	          il garde ses outils). S'il reste des vies : t + DUREE_SCREAMER + DELAI_TELEPORTATION, téléporté au
 	          SpawnLocation ; t + DUREE_SCREAMER + DUREE_ECRAN_NOIR, il reprend la main (Respawn).
+	          Le porteur de la clé la perd (attribut Cle retiré) : Cle.server reprend l'outil et la fait retomber ailleurs.
 	          À 0 vie : PartieTerminee à t + DUREE_SCREAMER, puis à la fin de DUREE_GAME_OVER : retour au lobby.
 	          Victoire : écran de félicitations, puis retour au lobby au clic (ChoixFin « Lobby ») ou après
 	          DELAI_RETOUR_LOBBY. Retour au lobby : téléportation vers un serveur public (le lobby) depuis le
@@ -271,7 +272,13 @@ local function surContact(joueur: unknown)
 	end
 	prises[j] = prise
 
-	Evenements.JoueurAttrape:FireClient(j, restantes)
+	-- La clé tombe, sauf si la porte est déjà en train de s'ouvrir (l'équipe a gagné)
+	local clePerdue = j:GetAttribute("Cle") == true and workspace:GetAttribute("PorteOuverte") ~= true
+	if clePerdue then
+		j:SetAttribute("Cle", nil)
+	end
+
+	Evenements.JoueurAttrape:FireClient(j, restantes, clePerdue)
 	for _, autre in Players:GetPlayers() do
 		if autre ~= j then
 			Evenements.CriLointain:FireClient(autre, "CRI_ATTRAPAGE")

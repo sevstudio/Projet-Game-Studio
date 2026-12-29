@@ -212,6 +212,7 @@ evenementOutil.Event:Connect(function(joueur, idOutil)
 	end
 end)
 
+local dernierAppel = -math.huge -- dernier bruit de nettoyage entendu de loin (Modes : delaiAppels)
 evenementBruit.Event:Connect(function(position, portee, source, stade)
 	if etat == "attente" or etat == "joueur" then
 		return
@@ -221,8 +222,12 @@ evenementBruit.Event:Connect(function(position, portee, source, stade)
 	if not bruit or (bruit.source and bruit.source:GetAttribute("EnJeu") ~= true) then
 		return -- invalide, ou fait par un joueur encore dans la cour ou le tutoriel
 	end
-	local rayonAppel = if bruit.nettoyage then Modes.courant().rayonEcouteTache else 0
-	local entendu = perception.entendre(bruit.position, bruit.portee, bruit.source, bruit.stade, rayonAppel)
+	local mode = Modes.courant()
+	local appelPermis = bruit.nettoyage and os.clock() - dernierAppel >= mode.delaiAppels
+	local entendu = perception.entendre(bruit.position, bruit.portee, bruit.source, bruit.stade, if appelPermis then mode.rayonEcouteTache else 0)
+	if entendu and memoire.bruit.appel then
+		dernierAppel = os.clock()
+	end
 	if R.DEBUG then
 		print(("[Monstre] %.2f  bruit stade %d (portée %.0f) : %s"):format(
 			os.clock(), bruit.stade, bruit.portee, entendu and "entendu" or "trop loin"))
@@ -565,8 +570,7 @@ end
 -- Laissé par un joueur dans un coin sans chemin : le point du même étage le plus proche, rejoint tout droit
 local ECHECS_AVANT_SECOURS = 3
 local echecsPatrouille = 0
-local function pointLePlusProche()
-	local ici = terrain.auSol(racine.Position)
+local function pointLePlusProche(ici)
 	local meilleur, distance = POINTS[1], math.huge
 	for _, p in POINTS do
 		local d = (p - ici).Magnitude + (if math.abs(p.Y - ici.Y) > 10 then 1000 else 0)
@@ -611,7 +615,7 @@ function MAJ.patrouille()
 			echecsPatrouille = 0
 		elseif echecsPatrouille >= ECHECS_AVANT_SECOURS then
 			echecsPatrouille = 0
-			butPatrouille = pointLePlusProche()
+			butPatrouille = pointLePlusProche(terrain.auSol(racine.Position))
 			deplacement.direct(butPatrouille)
 			cheminPret = true
 		else
@@ -658,8 +662,10 @@ function MAJ.enquete()
 	if not cheminPret then
 		if deplacement.calculer(enquete.estime) then
 			cheminPret = true
-		elseif not enquete.essaiBrut and deplacement.calculer(enquete.brut) then
-			-- la position estimée est dans un mur : il va vers le vrai endroit
+		elseif not enquete.essaiBrut and deplacement.calculer(
+			if enquete.appel and Modes.courant().imprecisionAppelMax > 0 then pointLePlusProche(enquete.estime) else enquete.brut) then
+			-- la position estimée est dans un mur : il va vers le vrai endroit (ou, pour un appel imprécis,
+			-- vers le point de patrouille voisin : le vrai endroit le mènerait droit sur le joueur)
 			enquete.essaiBrut = true
 			cheminPret = true
 		else
@@ -742,8 +748,12 @@ function MAJ.poursuite(maintenant, dansEtat)
 	end
 end
 
+local function dureeRecherche(): number
+	return R.DUREE_RECHERCHE_MAX * Modes.courant().recherche
+end
+
 function MAJ.recherche(maintenant, dansEtat)
-	if dansEtat > R.DUREE_RECHERCHE_MAX then
+	if dansEtat > dureeRecherche() then
 		changerEtat("patrouille")
 		return
 	end
@@ -904,7 +914,7 @@ local function decider(maintenant)
 						return
 					end
 				elseif etat == "recherche" and dernierBruitSuivi.brut
-					and maintenant - dernierBruitSuivi.instant < R.DUREE_RECHERCHE_MAX
+					and maintenant - dernierBruitSuivi.instant < dureeRecherche()
 					and (bruit.brut - dernierBruitSuivi.brut).Magnitude <= R.ECART_NOUVEAU_BRUIT
 					and (bruit.brut - terrain.auSol(racine.Position)).Magnitude <= R.DISTANCE_SUR_PLACE then
 					-- il fouille déjà cet endroit et il est encore tout près : le même bruit (le balai en refait

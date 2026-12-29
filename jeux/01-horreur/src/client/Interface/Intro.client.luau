@@ -17,13 +17,15 @@
 	          Souris, tactile (Activated), clavier (Entrée, flèches) et manette (sélection auto, A).
 	Origine : ÉCRIT PAR CLAUDE
 	Auteur  : Romain Lesur
-	Date    : 2026-12-10 (modifié : 2026-12-14, cinématique d'arrivée avec décor extérieur)
+	Date    : 2026-12-10 (modifié : 2026-12-14, cinématique d'arrivée avec décor extérieur ;
+	          2026-12-29, barre d'objets cachée, « Passer » plus grand)
 ]]
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local StarterGui = game:GetService("StarterGui")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
@@ -36,7 +38,7 @@ local joueur = Players.LocalPlayer
 -- ===== Textes et images =====
 local SURTITRE = "LE MANOIR · CHAPITRE I"
 local TITRE = "Nettoyer les tâches"
-local ACCROCHE = "Dix taches. Une clé. Une seule porte. Et quelque chose qui écoute."
+local ACCROCHE = "Des taches. Une clé. Une seule porte. Et quelque chose qui écoute."
 
 -- Une fiche par étape. image = capture du jeu (sources : assets/tuto).
 type Etape = { titre: string, texte: string, image: string }
@@ -308,6 +310,9 @@ passer.TextColor3 = E.PAPIER
 passer.TextStrokeTransparency = 0.4
 passer.TextScaled = true
 E.limiterTexte(passer, 14, 26)
+local zonePasser = Instance.new("UISizeConstraint")
+zonePasser.MinSize = Vector2.new(96, 44) -- au doigt
+zonePasser.Parent = passer
 passer.Parent = tuto
 
 -- ----- 1 bis. Cinématique d'arrivée : bandes noires, voile du fondu, « Passer » -----
@@ -351,6 +356,7 @@ local function masquerAutres()
 	end
 end
 masquerAutres()
+StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false) -- elle recouvrait « Commencer » sur téléphone
 -- les écrans créés juste après nous (scripts qui démarrent plus tard) sont masqués aussi
 local connexionNouveaux = joueur.PlayerGui.ChildAdded:Connect(function(g)
 	if g:IsA("ScreenGui") and g ~= ecran then
@@ -436,6 +442,7 @@ local function jouer()
 			g.Enabled = true
 		end
 	end
+	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, true)
 	local commencer = ReplicatedStorage:WaitForChild("CommencerPartie", 10)
 	if commencer and commencer:IsA("RemoteEvent") then
 		commencer:FireServer()

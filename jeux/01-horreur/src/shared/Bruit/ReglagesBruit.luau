@@ -12,6 +12,7 @@
 	            2  ramasser un objet, atterrir d'un saut      « Audible »
 	            3  course (sprint)                            « Bruyant »
 	            4  nettoyage (balai ou aspirateur en usage)   « BRUYANT » (indicateur complet)
+	          Porter la clé du manoir impose un minimum (elle tinte) : 2 immobile, 3 en mouvement, dans tous les modes.
 	          Le stade 2 regroupe les bruits ponctuels du corps : fiche Monstre du coffre
 	          (« Bruit : courir, aspirateur, ramasser/poser »). Ils sont plus forts qu'un pas de
 	          marche mais plus courts et moins portants qu'une course.
@@ -30,6 +31,8 @@ return table.freeze({
 	STADE_ACTION = 2,                    -- ramassage, atterrissage
 	STADE_COURSE = 3,
 	STADE_NETTOYAGE = 4,
+	STADE_CLE_IMMOBILE = 2,              -- porteur de la clé : jamais moins que ça, même sans bouger...
+	STADE_CLE_MARCHE = 3,                -- ... ni que ça dès qu'il se déplace (il s'entend comme une course)
 
 	-- Réseau : attribut nombre entier 0..STADE_MAX sur le Player, écrit par le serveur seulement
 	ATTRIBUT_NIVEAU = "NiveauBruit",
@@ -49,6 +52,11 @@ return table.freeze({
 	PERIODE_ANALYSE = 0.1,               -- secondes entre deux calculs du niveau de chaque joueur
 	PERIODE_EMISSION = 0.5,              -- un joueur qui fait du bruit (stades 1 à 3) prévient le monstre au plus toutes les 0,5 s
 	                                     -- (le nettoyage, stade 4, est déjà signalé par l'outil lui-même : Outils/Utilisations/Nettoyage)
+
+	-- Clé du manoir (client seulement : son 3D sur le porteur, entendu de toute l'équipe)
+	CLE_PERIODE_TINTEMENT = 3,           -- secondes entre deux tintements
+	CLE_VOLUME_TINTEMENT = 0.35,
+	MESSAGE_CLE = "La clé tinte : il t'entend.",
 
 	-- Indicateur (client seulement)
 	LIBELLES = table.freeze({            -- index = stade + 1
@@ -87,6 +95,7 @@ return table.freeze({
 	MARGE_BORD = 16,                     -- pixels depuis le bord droit (dans la zone sûre)
 	DECALAGE_BAS = 24,                   -- pixels depuis le bas sur ordinateur et manette
 	DECALAGE_BAS_TACTILE = 156,          -- sur mobile : au dessus du bouton Courir (posé vers UDim2.new(1,-170,1,-140))
+	HAUT_LIBRE_TACTILE = 84,             -- sur petit téléphone : il reste sous le compteur de taches (HUD : 78 px + marge)
 	DUREE_TRANSITION = 0.12,             -- secondes du fondu de couleur entre deux stades
 
 	-- Lueur au stade maximum (douce, jamais un clignotement : moins d'un battement par seconde)

@@ -3,13 +3,14 @@
 	Rôle    : règle pure du niveau de bruit d'un joueur, sans aucun service Roblox
 	          (testable sans Play : on lui donne des mesures et une horloge, elle rend un stade).
 	          - stadeBrut : le plus fort des bruits en cours (nettoyage > course > action > marche > rien) ;
+	                        porter la clé impose un minimum (STADE_CLE_*) ;
 	          - noterSol  : repère la fin d'un saut ou d'une chute assez longue (atterrissage bruyant) ;
 	          - lisser    : le niveau affiché monte tout de suite et redescend d'un stade à la fois,
 	                        après un court maintien (pas de saut 4 -> 0 à l'écran).
 	          Les chiffres viennent de Shared/Bruit/ReglagesBruit (passés en paramètre).
 Origine : ÉCRIT PAR CLAUDE
 Auteur  : Romain Lesur
-Date    : 2026-11-25
+Date    : 2026-11-25 (modifié : 2026-12-29, la clé fait du bruit)
 ]]
 
 -- Ce que le serveur a observé d'un joueur à un instant donné
@@ -17,6 +18,7 @@ export type Mesure = {
 	vitesse: number,      -- vitesse à plat de la racine (studs/s)
 	auSol: boolean,       -- false en l'air (saut, chute)
 	nettoie: boolean,     -- un outil en main est en train de nettoyer (attribut posé par le serveur)
+	cle: boolean,         -- il porte la clé du manoir (attribut Cle, écrit par Cle.server)
 	actionJusqua: number, -- instant jusqu'auquel une action bruyante dure encore (ramassage, atterrissage)
 }
 
@@ -49,6 +51,9 @@ function CalculNiveau.stadeBrut(m: Mesure, R: any, maintenant: number): number
 	end
 	if maintenant < m.actionJusqua then
 		stade = math.max(stade, R.STADE_ACTION)
+	end
+	if m.cle then
+		stade = math.max(stade, if m.vitesse > R.VITESSE_MIN_MARCHE then R.STADE_CLE_MARCHE else R.STADE_CLE_IMMOBILE)
 	end
 	return stade
 end

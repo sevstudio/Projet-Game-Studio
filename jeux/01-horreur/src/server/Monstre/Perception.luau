@@ -12,10 +12,14 @@
 	          Pas d'omniscience : il ne lit la position d'un joueur que quand il le voit.
 	Origine : ÉCRIT PAR CLAUDE (extrait et complété de MonstreIA.server.luau)
 	Auteur  : Romain Lesur
-	Date    : 2026-11-24 (modifié : 2026-11-25, bruits ramenés au sol, source du bruit ; stades de bruit)
+	Date    : 2026-11-24 (modifié : 2026-11-25, bruits ramenés au sol, source du bruit ; stades de bruit ;
+	          2026-12-29, vue et imprécision des appels selon le mode)
 ]]
 
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Modes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Modes"))
 
 local Perception = {}
 
@@ -132,6 +136,10 @@ function Perception.nouveau(ctx)
 		end
 		-- de loin, il situe mal le bruit
 		local erreur = math.min(R.IMPRECISION_MAX, distance * R.IMPRECISION_OUIE) * aleatoire:NextNumber()
+		local mode = Modes.courant()
+		if appel and mode.imprecisionAppelMax > 0 then
+			erreur = aleatoire:NextNumber(mode.imprecisionAppelMin, mode.imprecisionAppelMax)
+		end
 		local angle = aleatoire:NextNumber() * 2 * math.pi
 		memoire.bruit = {
 			brut = sol,
@@ -159,7 +167,10 @@ function Perception.nouveau(ctx)
 	function self.percevoir(dt: number, maintenant: number, enChasse: boolean)
 		local yeux = self.positionYeux()
 		local devant = racine.CFrame.LookVector
-		local portee = enChasse and R.PORTEE_VUE_POURSUITE or R.PORTEE_VUE
+		local vue = Modes.courant().vue
+		local porteeVue = R.PORTEE_VUE * vue
+		local porteeProximite = R.PORTEE_PROXIMITE * vue
+		local portee = enChasse and R.PORTEE_VUE_POURSUITE * vue or porteeVue
 		local demiAngle = math.rad(R.DEMI_ANGLE_VUE_DEG)
 
 		local meilleur, meilleurScore, infoMeilleur = nil, math.huge, nil
@@ -177,7 +188,7 @@ function Perception.nouveau(ctx)
 
 				-- du moins cher au plus cher : distance, puis cône, puis rayons
 				if distance < portee then
-					local dansChamp = distance < R.PORTEE_PROXIMITE
+					local dansChamp = distance < porteeProximite
 					if not dansChamp and distance > 0 then
 						local angle = math.acos(math.clamp(devant:Dot(vecteur / distance), -1, 1))
 						if angle <= demiAngle then
@@ -200,7 +211,7 @@ function Perception.nouveau(ctx)
 					if estLaCible then
 						v = 1 -- il sait qui il poursuit : pas de nouveau temps de réaction
 					else
-						local t = math.clamp((distance - R.PORTEE_PROXIMITE) / (R.PORTEE_VUE - R.PORTEE_PROXIMITE), 0, 1)
+						local t = math.clamp((distance - porteeProximite) / (porteeVue - porteeProximite), 0, 1)
 						local tempsReaction = R.TEMPS_REACTION_PRES + (R.TEMPS_REACTION_LOIN - R.TEMPS_REACTION_PRES) * t
 						v = math.min(1, v + dt / tempsReaction)
 					end

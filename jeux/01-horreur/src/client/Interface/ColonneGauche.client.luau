@@ -10,7 +10,7 @@
 	          joystick). Les achats sont à droite (Boutique). Caché au lobby et pendant l'intro (attribut EnJeu). Ne décide rien.
 	Origine : ÉCRIT PAR CLAUDE
 	Auteur  : Romain Lesur
-	Date    : 2026-12-21
+	Date    : 2026-12-21 (modifié : 2026-12-29, bouton « Réglages » plus grand au doigt)
 ]]
 
 local ContextActionService = game:GetService("ContextActionService")
@@ -31,6 +31,7 @@ local TOUCHES = {
 	Manette = { { "X", "Prendre" }, { "R2", "Nettoyer" }, { "L3", "Courir" } },
 }
 local HAUTEUR_LIGNE = 26
+local TAILLE_DOIGT = Vector2.new(88, 44) -- en tactile : zone à toucher d'au moins 44 px
 
 local function appareil(): string
 	local prefere = UserInputService.PreferredInput
@@ -125,6 +126,8 @@ end
 local boutonReglages = ligne(colonne, "TextButton", "P", "Réglages") :: TextButton
 boutonReglages.Name = "BoutonReglages"
 boutonReglages.LayoutOrder = 3
+local zoneDoigt = Instance.new("UISizeConstraint")
+zoneDoigt.Parent = boutonReglages
 
 local toucheReglages = boutonReglages:FindFirstChild("Touche") :: TextLabel
 local touchesAffichees = true
@@ -141,6 +144,7 @@ local function majTouches()
 	colonne.AnchorPoint = if tactile then Vector2.new(0, 0) else Vector2.new(0, 1)
 	colonne.Position = if tactile then UDim2.new(0, 16, 0.07, 40) else UDim2.new(0, 16, 1, -24)
 	toucheReglages.Visible = not tactile
+	zoneDoigt.MinSize = if tactile then TAILLE_DOIGT else Vector2.zero
 	toucheReglages.Text = if quoi == "Manette" then "Y" else "P"
 	zoneTouches.Visible = touchesAffichees and not tactile
 	for i, t in TOUCHES[quoi] or {} do
