@@ -2,7 +2,7 @@
 --[[
 	Rôle    : utilisation de l'outil équipé par le joueur local (clic maintenu).
 	          - détecte la cible visible (DetecteurVisibilite) et l'affiche avec sa progression
-	          - clic maintenu (Activated) -> demande « debut » au serveur ; relâché -> « arret »
+	          - clic maintenu (Activated) ou bouton tactile « Nettoyer » maintenu -> demande « debut » au serveur ; relâché -> « arret »
 	          Le client ne fait que DEMANDER : le serveur décide de la durée, de la validité
 	          et du résultat. L'animation est gérée ailleurs (AnimationOutils.client).
 	          La notification de fin n'est pas affichée ici (c'est Ramassage.client qui le fait).
@@ -11,8 +11,10 @@
 	Date    : 2026-11-24
 ]]
 
+local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
 
 local Partage = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Outils")
 local Definitions = require(Partage:WaitForChild("DefinitionsOutils") :: ModuleScript)
@@ -40,6 +42,48 @@ local generationPerso = 0
 local connexionsPerso: { RBXScriptConnection } = {}
 local persoCourant: Model? = nil
 
+-- Mobile : bouton « Nettoyer » à maintenir, présent seulement quand un outil de nettoyage est en main
+-- (le toucher de l'écran ne suffit pas : il sert à la caméra et au joystick).
+local NOM_ACTION_NETTOYER = "NettoyerTache"
+
+local function lierBoutonNettoyer()
+	ContextActionService:BindAction(NOM_ACTION_NETTOYER, function(_nom: string, etat: Enum.UserInputState)
+		if etat == Enum.UserInputState.Begin then
+			appuye = true
+		elseif etat == Enum.UserInputState.End or etat == Enum.UserInputState.Cancel then
+			appuye = false
+		end
+		return Enum.ContextActionResult.Sink
+	end, true, Enum.KeyCode.ButtonR2)
+	ContextActionService:SetTitle(NOM_ACTION_NETTOYER, "Nettoyer")
+	-- Au dessus de « Courir », sans gêner le saut ni le joystick (même méthode que EntreeCourse :
+	-- il faut attendre que Roblox ait créé le bouton, sinon la position est ignorée).
+	task.spawn(function()
+		local fin = os.clock() + 15
+		while not ContextActionService:GetButton(NOM_ACTION_NETTOYER) do
+			if os.clock() > fin then
+				return -- pas d'écran tactile (ou outil déjà reposé)
+			end
+			task.wait(0.2)
+		end
+		task.wait(0.2)
+		local ecran = workspace.CurrentCamera.ViewportSize
+		local petit = math.min(ecran.X, ecran.Y) <= 500
+		ContextActionService:SetPosition(NOM_ACTION_NETTOYER,
+			if petit then UDim2.new(1, -160, 1, -150) else UDim2.new(1, -235, 1, -232))
+		-- le bouton de 45 px coupait le mot (« Nett ») et restait petit pour le doigt
+		local bouton = ContextActionService:GetButton(NOM_ACTION_NETTOYER)
+		local titre = bouton and bouton:FindFirstChildWhichIsA("TextLabel", true)
+		if bouton then
+			bouton.Size = UDim2.fromOffset(64, 64)
+		end
+		if titre then
+			titre.TextWrapped = false
+			titre.TextScaled = true
+		end
+	end)
+end
+
 local function deconnecter(liste: { RBXScriptConnection })
 	for _, c in liste do
 		c:Disconnect()
@@ -50,6 +94,7 @@ end
 -- Déséquipement, mort ou changement de personnage : on prévient le serveur et on nettoie
 local function arreterOutil()
 	generationOutil += 1 -- la boucle en cours s'arrête à son prochain tour
+	ContextActionService:UnbindAction(NOM_ACTION_NETTOYER)
 	deconnecter(connexionsOutil)
 	if derniereCibleDemandee then
 		remotes.DemanderUtilisation:FireServer("arret")
@@ -84,6 +129,7 @@ local function equiper(tool: Tool)
 	local maGeneration = generationOutil
 	local def: DefinitionOutil = definition
 
+	lierBoutonNettoyer()
 	table.insert(connexionsOutil, tool.Activated:Connect(function()
 		appuye = true
 	end))
@@ -113,8 +159,10 @@ local function equiper(tool: Tool)
 			end
 
 			if cible then
-				affichage.afficher(cible, "Maintenir le clic : nettoyer la tache"
-					.. " (" .. pourcentage(cible) .. " %)")
+				local consigne = if UserInputService.PreferredInput == Enum.PreferredInput.Touch
+					then "Maintenir « Nettoyer » : nettoyer la tache"
+					else "Maintenir le clic : nettoyer la tache"
+				affichage.afficher(cible, consigne .. " (" .. pourcentage(cible) .. " %)")
 			else
 				affichage.masquer()
 			end

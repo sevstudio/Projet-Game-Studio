@@ -9,11 +9,12 @@
 	          Souris, tactile (Activated) et manette (bouton Select pour naviguer dans l'interface).
 Origine : ÉCRIT PAR CLAUDE
 Auteur  : Romain Lesur
-Date    : 2026-12-10
+Date    : 2026-12-10 (modifié : 2026-12-23, ouverture immédiate dans le cercle)
 ]]
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Partage = ReplicatedStorage:WaitForChild("Shared")
 local Reglages = require(Partage:WaitForChild("Reglages"))
@@ -40,7 +41,7 @@ echelle.Parent = panneau
 
 local function ajuster()
 	local vue = workspace.CurrentCamera.ViewportSize
-	echelle.Scale = math.min(1, vue.X / (LARGEUR + 40), vue.Y / (HAUTEUR * 1.7))
+	echelle.Scale = math.min(1, vue.X / (LARGEUR + 40), vue.Y / (HAUTEUR * 1.3)) -- 1,3 (et non 1,7) : boutons plus grands au pouce sur téléphone (23/12)
 end
 workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(ajuster)
 ajuster()
@@ -143,5 +144,44 @@ end
 for _, attribut in { "ChoixJoueurs", "ChoixMode" } do
 	joueur:GetAttributeChangedSignal(attribut):Connect(afficher)
 end
+
+-- Affichage immédiat : le serveur ne confirme qu'après un aller-retour réseau (long sur téléphone).
+-- Dès que notre personnage est dans un cercle, le panneau s'ouvre ; les boutons s'allument quand le
+-- serveur répond. Le serveur reste seul juge : si le cercle est refusé, le panneau se referme.
+local dossierZones = workspace:WaitForChild("Lobby"):WaitForChild("Zones")
+local dedans = false
+local function dansUnCercle(): boolean
+	local racine = joueur.Character and joueur.Character:FindFirstChild("HumanoidRootPart")
+	if not (racine and racine:IsA("BasePart")) or joueur:GetAttribute("Depart") == true then
+		return false
+	end
+	for _, zone in dossierZones:GetChildren() do
+		local anneau = zone:FindFirstChild("Anneau")
+		if anneau and anneau:IsA("BasePart") then
+			local ecart = racine.Position - anneau.Position
+			if Vector2.new(ecart.X, ecart.Z).Magnitude <= anneau.Size.Y / 2 and ecart.Y > 0 and ecart.Y < 14 then
+				return true
+			end
+		end
+	end
+	return false
+end
+local dernier = 0
+RunService.Heartbeat:Connect(function()
+	local t = os.clock()
+	if t - dernier < 0.1 then
+		return
+	end
+	dernier = t
+	local maintenant = dansUnCercle()
+	if maintenant ~= dedans then
+		dedans = maintenant
+		if dedans then
+			ecran.Enabled = true -- le serveur confirmera ou fermera le panneau
+		else
+			afficher() -- sorti du cercle : le serveur décide (attribut nil = fermé)
+		end
+	end
+end)
 ecran.Parent = joueur:WaitForChild("PlayerGui")
 afficher()

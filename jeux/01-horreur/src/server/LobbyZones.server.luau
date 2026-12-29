@@ -342,5 +342,5 @@ while not serveurDePartie do
 		joueur:SetAttribute("ChoixJoueurs", if zone then zone.taille else nil)
 		joueur:SetAttribute("ChoixMode", if zone then zone.mode else nil)
 	end
-	task.wait(0.25)
+	task.wait(0.1) -- lecture rapide : la cour doit réagir tout de suite, surtout sur téléphone
 end

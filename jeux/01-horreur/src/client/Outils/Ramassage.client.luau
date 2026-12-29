@@ -108,7 +108,22 @@ local function lierAction()
 	end
 	actionLiee = true
 	ContextActionService:BindAction(NOM_ACTION, gererAction, true, Enum.KeyCode.E, Enum.KeyCode.ButtonX)
-	ContextActionService:SetTitle(NOM_ACTION, "E")
+	ContextActionService:SetTitle(NOM_ACTION, "Prendre")
+	-- Mobile : à gauche de « Nettoyer », hors du joystick et du saut (la position n'est prise
+	-- en compte qu'une fois le bouton créé)
+	task.spawn(function()
+		local fin = os.clock() + 5
+		while not ContextActionService:GetButton(NOM_ACTION) do
+			if os.clock() > fin or not actionLiee then
+				return
+			end
+			task.wait(0.1)
+		end
+		local ecran = workspace.CurrentCamera.ViewportSize
+		local petit = math.min(ecran.X, ecran.Y) <= 500
+		ContextActionService:SetPosition(NOM_ACTION,
+			if petit then UDim2.new(1, -235, 1, -150) else UDim2.new(1, -360, 1, -232))
+	end)
 end
 
 local function delierAction()

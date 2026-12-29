@@ -13,6 +13,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 
 local ReglagesSprint = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Sprint"):WaitForChild("ReglagesSprint"))
 
@@ -21,6 +22,8 @@ local DUREE_FONDU = 0.25
 local BAS = ReglagesSprint.JAUGE_DECALAGE_BAS + 18 + 10 -- hauteur de la jauge (JaugeEndurance) + un peu d'air
 local MARGE_TEXTE = 12 -- entre le bord du parchemin et le texte
 local INFO_FONDU = TweenInfo.new(DUREE_FONDU, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+
+local DUREE_MAX_TACTILE = 3 -- mobile : un message ne reste pas plus longtemps à l'écran
 
 local Notification = {}
 
@@ -78,6 +81,33 @@ local function creerInterface(): (ScreenGui, TextLabel)
 	return gui, texte
 end
 
+-- Mobile : le parchemin au milieu de l'écran masque le jeu. On ne garde que le texte, plus petit,
+-- avec un contour, en haut au centre. Sur PC, mise en page d'origine.
+local function mettreEnPage(texte: TextLabel)
+	local fond = texte.Parent and texte.Parent:FindFirstChild("Fond") :: ImageLabel?
+	local tactile = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+	if tactile then
+		texte.AnchorPoint = Vector2.new(0.5, 0)
+		texte.Position = UDim2.new(0.5, 0, 0, 6)
+		texte.Size = UDim2.fromScale(0.5, 0.075)
+		texte.TextColor3 = Color3.fromRGB(245, 232, 205)
+		texte.TextStrokeColor3 = Color3.new(0, 0, 0)
+		texte.TextStrokeTransparency = 0.2
+		if fond then
+			fond.Visible = false
+		end
+	else
+		texte.AnchorPoint = Vector2.new(0.5, 1)
+		texte.Position = UDim2.new(0.5, 0, 1, -BAS - MARGE_TEXTE)
+		texte.Size = UDim2.fromScale(0.4, 0.07)
+		texte.TextColor3 = Color3.fromRGB(48, 30, 22)
+		texte.TextStrokeTransparency = 1
+		if fond then
+			fond.Visible = true
+		end
+	end
+end
+
 -- Fondu vers une transparence donnée (annule le fondu précédent)
 local function fondu(texte: TextLabel, texteDest: number)
 	if tweenEnCours then
@@ -105,10 +135,15 @@ function Notification.afficher(message: string, duree: number?)
 	generation += 1
 	local maGeneration = generation
 
+	mettreEnPage(texte)
 	texte.Text = message
 	fondu(texte, 0)
 
-	task.delay(duree or DUREE_DEFAUT, function()
+	local delai = duree or DUREE_DEFAUT
+	if UserInputService.PreferredInput == Enum.PreferredInput.Touch then
+		delai = math.min(delai, DUREE_MAX_TACTILE)
+	end
+	task.delay(delai, function()
 		-- un message plus récent est arrivé : on ne touche à rien
 		if maGeneration ~= generation then
 			return

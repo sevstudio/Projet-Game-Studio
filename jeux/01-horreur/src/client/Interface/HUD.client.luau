@@ -18,6 +18,7 @@ local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 
 local Reglages = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Reglages"))
 local E = require(script.Parent:WaitForChild("ElementsInterface"))
@@ -77,6 +78,16 @@ E.limiterTexte(compteur, 14, 32)
 compteur.Parent = panneau
 local sursaut = Instance.new("UIScale")
 sursaut.Parent = compteur
+
+-- Mobile : les bougies et le compteur montent tout en haut (zone sûre de l'appareil seulement,
+-- sans la marge de la barre Roblox), pour laisser de la place aux cartes d'achat dessous.
+local function placerSelonAppareil()
+	local tactile = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+	ecran.ScreenInsets = if tactile then Enum.ScreenInsets.DeviceSafeInsets else Enum.ScreenInsets.CoreUISafeInsets
+	panneau.Position = if tactile then UDim2.new(0.985, 0, 0, 2) else UDim2.fromScale(0.985, 0.02)
+end
+UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(placerSelonAppareil)
+placerSelonAppareil()
 
 ecran.Parent = joueur:WaitForChild("PlayerGui")
 

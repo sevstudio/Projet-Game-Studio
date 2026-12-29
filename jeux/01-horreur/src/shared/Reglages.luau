@@ -122,7 +122,7 @@ return table.freeze({
 	MESSAGE_DEBUT_PARTIE = "Trouve le balai. Et surtout, ne fais pas de bruit.",
 
 	-- Devenir le monstre, jusqu'à la fin de la partie (server/MonstreJoueur, server/Monstre/Pilotage). À équilibrer en jouant à plusieurs.
-	PRODUIT_MONSTRE = 0,             -- À REMPLIR par Romain : ID du developer product (Creator Hub) ; 0 = « bientôt »
+	PRODUIT_MONSTRE = 3750578264,    -- developer product « Devenir le monstre », 25 Robux (0 = « bientôt »)
 	MONSTRE_JOUEURS_MIN = 2,         -- joueurs dans le manoir pour pouvoir le devenir
 	MONSTRE_VITESSE_MARCHE = 14,     -- moins que la marche des joueurs (16)...
 	MONSTRE_VITESSE_COURSE = 26,     -- ... et que leur sprint (32), mais il court plus longtemps

@@ -109,11 +109,22 @@ local function demanderAspirateur()
 	end
 	Remotes.obtenir().AcheterOutil:FireServer(aspirateur.id)
 end
+local OUTIL_DE_DEPART = Definitions.Reglages.OUTIL_DE_DEPART -- « Balai » : le monstre dort tant qu'on ne l'a pas pris
+-- « Devenir le monstre » n'est proposé qu'une fois le balai pris (le serveur refuse de toute façon avant)
+local function monstreProposable(): boolean
+	return joueur:GetAttribute("Possede" .. OUTIL_DE_DEPART) == true
+end
 local function demanderMonstre()
+	if not monstreProposable() then
+		return
+	end
 	devenirMonstre:FireServer()
 end
 local carteAspirateur = creerCarte("AcheterAspirateur", demanderAspirateur)
 local carteMonstre = creerCarte("DevenirMonstre", demanderMonstre)
+-- aucune carte au départ : afficher() montre celle qui est proposable (balai pris pour le monstre)
+carteAspirateur.bouton.Visible = false
+carteMonstre.bouton.Visible = false
 
 -- Le « x2 », par-dessus l'aspirateur
 local fois2 = texte(carteAspirateur.bouton, "Fois2", 0.02, 0.34, 22, 64)
@@ -190,10 +201,10 @@ local function touche(clavier: Enum.KeyCode, manette: string): string
 end
 
 local function placer()
-	-- tactile : à gauche des vies et du bruit, et plus haut que les messages (Notification) sur un petit écran
+	-- tactile : sous les vies (en haut à droite), à gauche du bruit, et plus haut que les messages (Notification) sur un petit écran
 	local tactile = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 	for _, carte in { carteAspirateur, carteMonstre } do
-		carte.bouton.Position = if tactile then UDim2.new(1, -140, 0.27, 0) else UDim2.new(1, -36, 0.47, 0)
+		carte.bouton.Position = if tactile then UDim2.new(1, -180, 0.36, 0) else UDim2.new(1, -36, 0.47, 0)
 	end
 end
 
@@ -226,7 +237,7 @@ task.spawn(lirePrix, "monstre", Reglages.PRODUIT_MONSTRE, Enum.InfoType.Product)
 -- ============ L'une après l'autre ============
 local affichee: Carte? = nil
 
-local function afficher(carte: Carte)
+local function afficher(carte: Carte?)
 	local avant = affichee
 	if avant == carte then
 		return
@@ -234,6 +245,9 @@ local function afficher(carte: Carte)
 	affichee = carte
 	if avant then
 		avant.bouton.Visible = false
+	end
+	if not carte then
+		return -- rien à proposer pour l'instant
 	end
 	carte.bouton.Visible = true
 	if not GuiService.ReducedMotionEnabled then
@@ -249,13 +263,26 @@ end
 local function aspirateurProposable(): boolean
 	return carteAspirateur.icone.CurrentCamera ~= nil and joueur:GetAttribute("Possede" .. aspirateur.id) ~= true
 end
+-- Carte à montrer maintenant (nil = aucune) ; si les deux sont proposables, on alterne
+local function prochaineCarte(): Carte?
+	local monstreOk, aspirateurOk = monstreProposable(), aspirateurProposable()
+	if monstreOk and aspirateurOk then
+		return if affichee == carteMonstre then carteAspirateur else carteMonstre
+	elseif monstreOk then
+		return carteMonstre
+	elseif aspirateurOk then
+		return carteAspirateur
+	end
+	return nil
+end
 local function maj()
 	majTextes()
-	if affichee == nil or not aspirateurProposable() then
-		afficher(carteMonstre)
+	if affichee == nil or (affichee == carteMonstre and not monstreProposable())
+		or (affichee == carteAspirateur and not aspirateurProposable()) then
+		afficher(prochaineCarte())
 	end
 end
-for _, nom in { "Possede" .. aspirateur.id, "ToursMonstre" } do
+for _, nom in { "Possede" .. aspirateur.id, "Possede" .. OUTIL_DE_DEPART, "ToursMonstre" } do
 	joueur:GetAttributeChangedSignal(nom):Connect(maj)
 end
 UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(function()
@@ -267,7 +294,7 @@ maj()
 task.spawn(function()
 	while true do
 		task.wait(Reglages.BOUTIQUE_PERIODE)
-		afficher(if affichee == carteMonstre and aspirateurProposable() then carteAspirateur else carteMonstre)
+		afficher(prochaineCarte())
 	end
 end)
 

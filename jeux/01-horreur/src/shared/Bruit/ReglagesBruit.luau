@@ -94,7 +94,7 @@ return table.freeze({
 	TAILLE_TEXTE = 16,
 	MARGE_BORD = 16,                     -- pixels depuis le bord droit (dans la zone sûre)
 	DECALAGE_BAS = 24,                   -- pixels depuis le bas sur ordinateur et manette
-	DECALAGE_BAS_TACTILE = 156,          -- sur mobile : au dessus du bouton Courir (posé vers UDim2.new(1,-170,1,-140))
+	DECALAGE_BAS_TACTILE = 220,          -- sur mobile : au dessus du saut et de Courir/Nettoyer (montée de 156 à 190 puis 220 le 23/12)
 	HAUT_LIBRE_TACTILE = 84,             -- sur petit téléphone : il reste sous le compteur de taches (HUD : 78 px + marge)
 	DUREE_TRANSITION = 0.12,             -- secondes du fondu de couleur entre deux stades
 
