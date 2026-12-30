@@ -1,0 +1,5426 @@
+{
+ "_conventions": "Studs, repère Roblox/GLB (Y en haut, avant = -Z), origine de chaque modèle au sol. Haltère : barre le long de X, `barre` = son centre, `prise` = largeur libre pour les mains. Canon : `bouche` et `fond` = centres des deux bouts de l'âme, les mêmes pour les 100 ; pivot des meshes _tube et _lueur = `essieu`. `centre` et `taille` = boîte englobante ; `pack` = position de la racine dans son fichier GLB.",
+ "canon_commun": {
+  "bouche": [
+   0.0,
+   7.464,
+   -3.83
+  ],
+  "fond": [
+   0.0,
+   2.643,
+   1.915
+  ],
+  "essieu": [
+   0,
+   4.25,
+   0
+  ],
+  "inclinaison": 40,
+  "direction": [
+   0,
+   0.6428,
+   -0.766
+  ],
+  "diametre": 4.5,
+  "profondeur": 7.5
+ },
+ "haltere_1": {
+  "nom": "Rondin",
+  "barre": [
+   0,
+   1.2,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   5.7,
+   2.4,
+   2.4
+  ],
+  "centre": [
+   0.0,
+   1.2,
+   0.0
+  ],
+  "triangles": 1636,
+  "meshes": [
+   "haltere_1_corps"
+  ],
+  "pack": [
+   "halteres_pack1.glb",
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "haltere_2": {
+  "nom": "Caisse",
+  "barre": [
+   0,
+   1.05,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   5.7,
+   2.1,
+   2.1
+  ],
+  "centre": [
+   0.0,
+   1.05,
+   0.0
+  ],
+  "triangles": 1196,
+  "meshes": [
+   "haltere_2_corps"
+  ],
+  "pack": [
+   "halteres_pack1.glb",
+   16.0,
+   0.0,
+   0.0
+  ]
+ },
+ "haltere_3": {
+  "nom": "Tonneau",
+  "barre": [
+   0,
+   1.35,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   6.0,
+   2.7,
+   2.7
+  ],
+  "centre": [
+   0.0,
+   1.35,
+   0.0
+  ],
+  "triangles": 1778,
+  "meshes": [
+   "haltere_3_corps"
+  ],
+  "pack": [
+   "halteres_pack1.glb",
+   32.0,
+   0.0,
+   0.0
+  ]
+ },
+ "haltere_4": {
+  "nom": "Botte de foin",
+  "barre": [
+   0,
+   1.35,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   5.7,
+   2.7,
+   2.7
+  ],
+  "centre": [
+   0.0,
+   1.35,
+   0.0
+  ],
+  "triangles": 1978,
+  "meshes": [
+   "haltere_4_corps"
+  ],
+  "pack": [
+   "halteres_pack1.glb",
+   48.0,
+   0.0,
+   0.0
+  ]
+ },
+ "haltere_5": {
+  "nom": "Roue de chariot",
+  "barre": [
+   0,
+   1.35,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   6.0,
+   2.7,
+   2.7
+  ],
+  "centre": [
+   0.0,
+   1.35,
+   0.0
+  ],
+  "triangles": 2496,
+  "meshes": [
+   "haltere_5_corps"
+  ],
+  "pack": [
+   "halteres_pack1.glb",
+   64.0,
+   0.0,
+   0.0
+  ]
+ },
+ "haltere_6": {
+  "nom": "Marguerite",
+  "barre": [
+   0,
+   1.5,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   6.3,
+   3.0,
+   2.7
+  ],
+  "centre": [
+   0.0,
+   1.5,
+   0.0
+  ],
+  "triangles": 1394,
+  "meshes": [
+   "haltere_6_corps"
+  ],
+  "pack": [
+   "halteres_pack1.glb",
+   80.0,
+   0.0,
+   0.0
+  ]
+ },
+ "haltere_7": {
+  "nom": "Tournesol",
+  "barre": [
+   0,
+   1.2,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   6.3,
+   2.4,
+   2.4
+  ],
+  "centre": [
+   0.0,
+   1.2,
+   0.0
+  ],
+  "triangles": 2692,
+  "meshes": [
+   "haltere_7_corps"
+  ],
+  "pack": [
+   "halteres_pack1.glb",
+   96.0,
+   0.0,
+   0.0
+  ]
+ },
+ "haltere_8": {
+  "nom": "Amanite",
+  "barre": [
+   0,
+   1.2,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   6.3,
+   2.4,
+   2.7
+  ],
+  "centre": [
+   0.0,
+   1.2,
+   0.0
+  ],
+  "triangles": 1610,
+  "meshes": [
+   "haltere_8_corps"
+  ],
+  "pack": [
+   "halteres_pack1.glb",
+   112.0,
+   0.0,
+   0.0
+  ]
+ },
+ "haltere_9": {
+  "nom": "Coccinelle",
+  "barre": [
+   0,
+   1.35,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   6.3,
+   2.7,
+   2.7
+  ],
+  "centre": [
+   0.0,
+   1.35,
+   0.0
+  ],
+  "triangles": 1532,
+  "meshes": [
+   "haltere_9_corps"
+  ],
+  "pack": [
+   "halteres_pack1.glb",
+   128.0,
+   0.0,
+   0.0
+  ]
+ },
+ "haltere_10": {
+  "nom": "Ruche",
+  "barre": [
+   0,
+   1.35,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   6.3,
+   2.7,
+   2.7
+  ],
+  "centre": [
+   0.0,
+   1.35,
+   0.0
+  ],
+  "triangles": 2368,
+  "meshes": [
+   "haltere_10_corps",
+   "haltere_10_lueur"
+  ],
+  "pack": [
+   "halteres_pack1.glb",
+   144.0,
+   0.0,
+   0.0
+  ]
+ },
+ "haltere_11": {
+  "nom": "Pomme",
+  "barre": [
+   0,
+   1.2,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   6.3,
+   2.7,
+   2.7
+  ],
+  "centre": [
+   0.0,
+   1.35,
+   0.0
+  ],
+  "triangles": 2364,
+  "meshes": [
+   "haltere_11_corps"
+  ],
+  "pack": [
+   "halteres_pack1.glb",
+   0.0,
+   0.0,
+   16.0
+  ]
+ },
+ "haltere_12": {
+  "nom": "Pastèque",
+  "barre": [
+   0,
+   1.35,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   6.3,
+   2.7,
+   2.7
+  ],
+  "centre": [
+   0.0,
+   1.35,
+   0.0
+  ],
+  "triangles": 2286,
+  "meshes": [
+   "haltere_12_corps"
+  ],
+  "pack": [
+   "halteres_pack1.glb",
+   16.0,
+   0.0,
+   16.0
+  ]
+ },
+ "haltere_13": {
+  "nom": "Citron",
+  "barre": [
+   0,
+   1.35,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   6.3,
+   2.7,
+   2.7
+  ],
+  "centre": [
+   0.0,
+   1.35,
+   0.0
+  ],
+  "triangles": 3046,
+  "meshes": [
+   "haltere_13_corps"
+  ],
+  "pack": [
+   "halteres_pack1.glb",
+   32.0,
+   0.0,
+   16.0
+  ]
+ },
+ "haltere_14": {
+  "nom": "Kiwi",
+  "barre": [
+   0,
+   1.35,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   6.3,
+   2.7,
+   2.7
+  ],
+  "centre": [
+   0.0,
+   1.35,
+   0.0
+  ],
+  "triangles": 2872,
+  "meshes": [
+   "haltere_14_corps"
+  ],
+  "pack": [
+   "halteres_pack1.glb",
+   48.0,
+   0.0,
+   16.0
+  ]
+ },
+ "haltere_15": {
+  "nom": "Citrouille",
+  "barre": [
+   0,
+   1.35,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   6.3,
+   2.85,
+   2.7
+  ],
+  "centre": [
+   0.0,
+   1.425,
+   0.0
+  ],
+  "triangles": 2300,
+  "meshes": [
+   "haltere_15_corps"
+  ],
+  "pack": [
+   "halteres_pack1.glb",
+   64.0,
+   0.0,
+   16.0
+  ]
+ },
+ "haltere_16": {
+  "nom": "Noix de coco",
+  "barre": [
+   0,
+   1.35,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   6.6,
+   2.7,
+   2.7
+  ],
+  "centre": [
+   0.0,
+   1.35,
+   0.0
+  ],
+  "triangles": 3130,
+  "meshes": [
+   "haltere_16_corps"
+  ],
+  "pack": [
+   "halteres_pack1.glb",
+   80.0,
+   0.0,
+   16.0
+  ]
+ },
+ "haltere_17": {
+  "nom": "Ballon de plage",
+  "barre": [
+   0,
+   1.35,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   6.6,
+   2.7,
+   2.7
+  ],
+  "centre": [
+   0.0,
+   1.35,
+   0.0
+  ],
+  "triangles": 2528,
+  "meshes": [
+   "haltere_17_corps"
+  ],
+  "pack": [
+   "halteres_pack1.glb",
+   96.0,
+   0.0,
+   16.0
+  ]
+ },
+ "haltere_18": {
+  "nom": "Bouée",
+  "barre": [
+   0,
+   1.5,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   6.6,
+   3.0,
+   3.0
+  ],
+  "centre": [
+   0.0,
+   1.5,
+   0.0
+  ],
+  "triangles": 2528,
+  "meshes": [
+   "haltere_18_corps"
+  ],
+  "pack": [
+   "halteres_pack1.glb",
+   112.0,
+   0.0,
+   16.0
+  ]
+ },
+ "haltere_19": {
+  "nom": "Coquillage",
+  "barre": [
+   0,
+   1.35,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   6.3,
+   2.55,
+   3.3
+  ],
+  "centre": [
+   0.0,
+   1.275,
+   0.0
+  ],
+  "triangles": 2126,
+  "meshes": [
+   "haltere_19_corps"
+  ],
+  "pack": [
+   "halteres_pack1.glb",
+   128.0,
+   0.0,
+   16.0
+  ]
+ },
+ "haltere_20": {
+  "nom": "Étoile de mer",
+  "barre": [
+   0,
+   1.2,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   6.6,
+   2.55,
+   2.7
+  ],
+  "centre": [
+   0.0,
+   1.275,
+   0.0
+  ],
+  "triangles": 1796,
+  "meshes": [
+   "haltere_20_corps"
+  ],
+  "pack": [
+   "halteres_pack1.glb",
+   144.0,
+   0.0,
+   16.0
+  ]
+ },
+ "haltere_21": {
+  "nom": "Poisson-clown",
+  "barre": [
+   0,
+   1.05,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   6.6,
+   2.4,
+   2.85
+  ],
+  "centre": [
+   0.0,
+   1.2,
+   -0.075
+  ],
+  "triangles": 2938,
+  "meshes": [
+   "haltere_21_corps"
+  ],
+  "pack": [
+   "halteres_pack1.glb",
+   0.0,
+   0.0,
+   32.0
+  ]
+ },
+ "haltere_22": {
+  "nom": "Ancre",
+  "barre": [
+   0,
+   1.35,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   6.6,
+   2.7,
+   2.7
+  ],
+  "centre": [
+   0.0,
+   1.35,
+   0.0
+  ],
+  "triangles": 2266,
+  "meshes": [
+   "haltere_22_corps"
+  ],
+  "pack": [
+   "halteres_pack1.glb",
+   16.0,
+   0.0,
+   32.0
+  ]
+ },
+ "haltere_23": {
+  "nom": "Crabe",
+  "barre": [
+   0,
+   1.5,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   6.6,
+   2.85,
+   2.4
+  ],
+  "centre": [
+   0.0,
+   1.425,
+   0.0
+  ],
+  "triangles": 2422,
+  "meshes": [
+   "haltere_23_corps"
+  ],
+  "pack": [
+   "halteres_pack1.glb",
+   32.0,
+   0.0,
+   32.0
+  ]
+ },
+ "haltere_24": {
+  "nom": "Requin",
+  "barre": [
+   0,
+   1.2,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   6.6,
+   2.85,
+   2.7
+  ],
+  "centre": [
+   0.0,
+   1.425,
+   0.0
+  ],
+  "triangles": 2440,
+  "meshes": [
+   "haltere_24_corps"
+  ],
+  "pack": [
+   "halteres_pack1.glb",
+   48.0,
+   0.0,
+   32.0
+  ]
+ },
+ "haltere_25": {
+  "nom": "Pirate",
+  "barre": [
+   0,
+   1.35,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   6.6,
+   2.7,
+   3.0
+  ],
+  "centre": [
+   0.0,
+   1.35,
+   0.0
+  ],
+  "triangles": 1946,
+  "meshes": [
+   "haltere_25_corps"
+  ],
+  "pack": [
+   "halteres_pack1.glb",
+   64.0,
+   0.0,
+   32.0
+  ]
+ },
+ "haltere_26": {
+  "nom": "Cactus",
+  "barre": [
+   0,
+   1.65,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   6.9,
+   3.3,
+   2.7
+  ],
+  "centre": [
+   0.0,
+   1.65,
+   0.0
+  ],
+  "triangles": 2914,
+  "meshes": [
+   "haltere_26_corps"
+  ],
+  "pack": [
+   "halteres_pack2.glb",
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "haltere_27": {
+  "nom": "Scarabée",
+  "barre": [
+   0,
+   1.5,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   6.9,
+   3.15,
+   2.4
+  ],
+  "centre": [
+   0.0,
+   1.575,
+   0.0
+  ],
+  "triangles": 2864,
+  "meshes": [
+   "haltere_27_corps"
+  ],
+  "pack": [
+   "halteres_pack2.glb",
+   16.0,
+   0.0,
+   0.0
+  ]
+ },
+ "haltere_28": {
+  "nom": "Pyramide",
+  "barre": [
+   0,
+   1.35,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   6.9,
+   2.85,
+   3.0
+  ],
+  "centre": [
+   0.0,
+   1.425,
+   0.0
+  ],
+  "triangles": 1652,
+  "meshes": [
+   "haltere_28_corps",
+   "haltere_28_lueur"
+  ],
+  "pack": [
+   "halteres_pack2.glb",
+   32.0,
+   0.0,
+   0.0
+  ]
+ },
+ "haltere_29": {
+  "nom": "Pharaon",
+  "barre": [
+   0,
+   1.35,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   6.9,
+   2.7,
+   3.0
+  ],
+  "centre": [
+   0.0,
+   1.35,
+   0.0
+  ],
+  "triangles": 2322,
+  "meshes": [
+   "haltere_29_corps"
+  ],
+  "pack": [
+   "halteres_pack2.glb",
+   48.0,
+   0.0,
+   0.0
+  ]
+ },
+ "haltere_30": {
+  "nom": "Totem tiki",
+  "barre": [
+   0,
+   1.5,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   6.3,
+   3.15,
+   2.1
+  ],
+  "centre": [
+   0.0,
+   1.575,
+   0.0
+  ],
+  "triangles": 2024,
+  "meshes": [
+   "haltere_30_corps"
+  ],
+  "pack": [
+   "halteres_pack2.glb",
+   64.0,
+   0.0,
+   0.0
+  ]
+ },
+ "haltere_31": {
+  "nom": "Sucette",
+  "barre": [
+   0,
+   1.5,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   6.6,
+   3.0,
+   3.0
+  ],
+  "centre": [
+   0.0,
+   1.5,
+   0.0
+  ],
+  "triangles": 2076,
+  "meshes": [
+   "haltere_31_corps"
+  ],
+  "pack": [
+   "halteres_pack2.glb",
+   80.0,
+   0.0,
+   0.0
+  ]
+ },
+ "haltere_32": {
+  "nom": "Berlingot",
+  "barre": [
+   0,
+   1.05,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   6.9,
+   2.1,
+   3.6
+  ],
+  "centre": [
+   0.0,
+   1.05,
+   0.0
+  ],
+  "triangles": 1958,
+  "meshes": [
+   "haltere_32_corps"
+  ],
+  "pack": [
+   "halteres_pack2.glb",
+   96.0,
+   0.0,
+   0.0
+  ]
+ },
+ "haltere_33": {
+  "nom": "Nounours gélifié",
+  "barre": [
+   0,
+   1.65,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   6.6,
+   3.15,
+   2.4
+  ],
+  "centre": [
+   0.0,
+   1.575,
+   0.0
+  ],
+  "triangles": 2422,
+  "meshes": [
+   "haltere_33_corps"
+  ],
+  "pack": [
+   "halteres_pack2.glb",
+   112.0,
+   0.0,
+   0.0
+  ]
+ },
+ "haltere_34": {
+  "nom": "Menthe poivrée",
+  "barre": [
+   0,
+   1.5,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   6.6,
+   3.0,
+   3.0
+  ],
+  "centre": [
+   0.0,
+   1.5,
+   0.0
+  ],
+  "triangles": 2054,
+  "meshes": [
+   "haltere_34_corps"
+  ],
+  "pack": [
+   "halteres_pack2.glb",
+   128.0,
+   0.0,
+   0.0
+  ]
+ },
+ "haltere_35": {
+  "nom": "Cœur en sucre",
+  "barre": [
+   0,
+   1.5,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   6.9,
+   2.85,
+   3.0
+  ],
+  "centre": [
+   0.0,
+   1.425,
+   0.0
+  ],
+  "triangles": 2388,
+  "meshes": [
+   "haltere_35_corps"
+  ],
+  "pack": [
+   "halteres_pack2.glb",
+   144.0,
+   0.0,
+   0.0
+  ]
+ },
+ "haltere_36": {
+  "nom": "Donut",
+  "barre": [
+   0,
+   1.5,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   7.2,
+   3.0,
+   3.0
+  ],
+  "centre": [
+   0.0,
+   1.5,
+   0.0
+  ],
+  "triangles": 2836,
+  "meshes": [
+   "haltere_36_corps"
+  ],
+  "pack": [
+   "halteres_pack2.glb",
+   0.0,
+   0.0,
+   16.0
+  ]
+ },
+ "haltere_37": {
+  "nom": "Cookie",
+  "barre": [
+   0,
+   1.5,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   7.2,
+   3.0,
+   3.0
+  ],
+  "centre": [
+   0.0,
+   1.5,
+   0.0
+  ],
+  "triangles": 3056,
+  "meshes": [
+   "haltere_37_corps"
+  ],
+  "pack": [
+   "halteres_pack2.glb",
+   16.0,
+   0.0,
+   16.0
+  ]
+ },
+ "haltere_38": {
+  "nom": "Cupcake",
+  "barre": [
+   0,
+   1.5,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   7.2,
+   3.3,
+   3.0
+  ],
+  "centre": [
+   0.0,
+   1.65,
+   0.0
+  ],
+  "triangles": 2906,
+  "meshes": [
+   "haltere_38_corps"
+  ],
+  "pack": [
+   "halteres_pack2.glb",
+   32.0,
+   0.0,
+   16.0
+  ]
+ },
+ "haltere_39": {
+  "nom": "Pizza",
+  "barre": [
+   0,
+   1.5,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   7.2,
+   3.0,
+   3.0
+  ],
+  "centre": [
+   0.0,
+   1.5,
+   0.0
+  ],
+  "triangles": 2972,
+  "meshes": [
+   "haltere_39_corps"
+  ],
+  "pack": [
+   "halteres_pack2.glb",
+   48.0,
+   0.0,
+   16.0
+  ]
+ },
+ "haltere_40": {
+  "nom": "Burger",
+  "barre": [
+   0,
+   1.35,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   7.2,
+   2.85,
+   3.3
+  ],
+  "centre": [
+   0.0,
+   1.425,
+   0.0
+  ],
+  "triangles": 2892,
+  "meshes": [
+   "haltere_40_corps"
+  ],
+  "pack": [
+   "halteres_pack2.glb",
+   64.0,
+   0.0,
+   16.0
+  ]
+ },
+ "haltere_41": {
+  "nom": "Pneu",
+  "barre": [
+   0,
+   1.65,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   7.2,
+   3.3,
+   3.3
+  ],
+  "centre": [
+   0.0,
+   1.65,
+   0.0
+  ],
+  "triangles": 2884,
+  "meshes": [
+   "haltere_41_corps"
+  ],
+  "pack": [
+   "halteres_pack2.glb",
+   80.0,
+   0.0,
+   16.0
+  ]
+ },
+ "haltere_42": {
+  "nom": "Basket",
+  "barre": [
+   0,
+   1.5,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   7.2,
+   3.0,
+   3.0
+  ],
+  "centre": [
+   0.0,
+   1.5,
+   0.0
+  ],
+  "triangles": 3504,
+  "meshes": [
+   "haltere_42_corps"
+  ],
+  "pack": [
+   "halteres_pack2.glb",
+   96.0,
+   0.0,
+   16.0
+  ]
+ },
+ "haltere_43": {
+  "nom": "Football",
+  "barre": [
+   0,
+   1.5,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   7.2,
+   3.0,
+   3.0
+  ],
+  "centre": [
+   0.0,
+   1.5,
+   0.0
+  ],
+  "triangles": 3440,
+  "meshes": [
+   "haltere_43_corps"
+  ],
+  "pack": [
+   "halteres_pack2.glb",
+   112.0,
+   0.0,
+   16.0
+  ]
+ },
+ "haltere_44": {
+  "nom": "Feu tricolore",
+  "barre": [
+   0,
+   1.65,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   6.3,
+   3.3,
+   1.8
+  ],
+  "centre": [
+   0.0,
+   1.65,
+   0.0
+  ],
+  "triangles": 3194,
+  "meshes": [
+   "haltere_44_corps",
+   "haltere_44_lueur"
+  ],
+  "pack": [
+   "halteres_pack2.glb",
+   128.0,
+   0.0,
+   16.0
+  ]
+ },
+ "haltere_45": {
+  "nom": "Vinyle",
+  "barre": [
+   0,
+   1.5,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   7.2,
+   3.0,
+   3.0
+  ],
+  "centre": [
+   0.0,
+   1.5,
+   0.0
+  ],
+  "triangles": 2282,
+  "meshes": [
+   "haltere_45_corps"
+  ],
+  "pack": [
+   "halteres_pack2.glb",
+   144.0,
+   0.0,
+   16.0
+  ]
+ },
+ "haltere_46": {
+  "nom": "Fonte",
+  "barre": [
+   0,
+   1.65,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   7.5,
+   3.3,
+   3.3
+  ],
+  "centre": [
+   0.0,
+   1.65,
+   0.0
+  ],
+  "triangles": 3182,
+  "meshes": [
+   "haltere_46_corps"
+  ],
+  "pack": [
+   "halteres_pack2.glb",
+   0.0,
+   0.0,
+   32.0
+  ]
+ },
+ "haltere_47": {
+  "nom": "Engrenage",
+  "barre": [
+   0,
+   1.8,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   7.5,
+   3.6,
+   3.6
+  ],
+  "centre": [
+   0.0,
+   1.8,
+   0.0
+  ],
+  "triangles": 3312,
+  "meshes": [
+   "haltere_47_corps"
+  ],
+  "pack": [
+   "halteres_pack2.glb",
+   16.0,
+   0.0,
+   32.0
+  ]
+ },
+ "haltere_48": {
+  "nom": "Écrou",
+  "barre": [
+   0,
+   1.8,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   7.5,
+   3.6,
+   3.0
+  ],
+  "centre": [
+   0.0,
+   1.8,
+   0.0
+  ],
+  "triangles": 2930,
+  "meshes": [
+   "haltere_48_corps"
+  ],
+  "pack": [
+   "halteres_pack2.glb",
+   32.0,
+   0.0,
+   32.0
+  ]
+ },
+ "haltere_49": {
+  "nom": "Scie circulaire",
+  "barre": [
+   0,
+   1.8,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   7.5,
+   3.6,
+   3.6
+  ],
+  "centre": [
+   0.0,
+   1.8,
+   0.0
+  ],
+  "triangles": 2740,
+  "meshes": [
+   "haltere_49_corps"
+  ],
+  "pack": [
+   "halteres_pack2.glb",
+   48.0,
+   0.0,
+   32.0
+  ]
+ },
+ "haltere_50": {
+  "nom": "Robot",
+  "barre": [
+   0,
+   1.35,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   7.5,
+   3.3,
+   3.3
+  ],
+  "centre": [
+   0.0,
+   1.65,
+   0.0
+  ],
+  "triangles": 2854,
+  "meshes": [
+   "haltere_50_corps",
+   "haltere_50_lueur"
+  ],
+  "pack": [
+   "halteres_pack2.glb",
+   64.0,
+   0.0,
+   32.0
+  ]
+ },
+ "haltere_51": {
+  "nom": "Flocon",
+  "barre": [
+   0,
+   1.95,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   7.5,
+   3.9,
+   3.3
+  ],
+  "centre": [
+   0.0,
+   1.95,
+   0.0
+  ],
+  "triangles": 3418,
+  "meshes": [
+   "haltere_51_corps"
+  ],
+  "pack": [
+   "halteres_pack3.glb",
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "haltere_52": {
+  "nom": "Glaçon",
+  "barre": [
+   0,
+   1.35,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   7.2,
+   2.7,
+   2.7
+  ],
+  "centre": [
+   0.0,
+   1.35,
+   0.0
+  ],
+  "triangles": 1880,
+  "meshes": [
+   "haltere_52_corps"
+  ],
+  "pack": [
+   "halteres_pack3.glb",
+   16.0,
+   0.0,
+   0.0
+  ]
+ },
+ "haltere_53": {
+  "nom": "Bonhomme de neige",
+  "barre": [
+   0,
+   1.65,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   7.2,
+   3.6,
+   3.0
+  ],
+  "centre": [
+   0.0,
+   1.8,
+   0.0
+  ],
+  "triangles": 2906,
+  "meshes": [
+   "haltere_53_corps"
+  ],
+  "pack": [
+   "halteres_pack3.glb",
+   32.0,
+   0.0,
+   0.0
+  ]
+ },
+ "haltere_54": {
+  "nom": "Pingouin",
+  "barre": [
+   0,
+   1.65,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   7.5,
+   3.3,
+   3.3
+  ],
+  "centre": [
+   0.0,
+   1.65,
+   0.0
+  ],
+  "triangles": 2842,
+  "meshes": [
+   "haltere_54_corps"
+  ],
+  "pack": [
+   "halteres_pack3.glb",
+   48.0,
+   0.0,
+   0.0
+  ]
+ },
+ "haltere_55": {
+  "nom": "Couronne de givre",
+  "barre": [
+   0,
+   2.1,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   7.5,
+   4.2,
+   3.6
+  ],
+  "centre": [
+   0.0,
+   2.1,
+   0.0
+  ],
+  "triangles": 3842,
+  "meshes": [
+   "haltere_55_corps",
+   "haltere_55_lueur"
+  ],
+  "pack": [
+   "halteres_pack3.glb",
+   64.0,
+   0.0,
+   0.0
+  ]
+ },
+ "haltere_56": {
+  "nom": "Roche de lave",
+  "barre": [
+   0,
+   1.5,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   7.8,
+   4.2,
+   3.75
+  ],
+  "centre": [
+   0.0,
+   2.1,
+   -0.225
+  ],
+  "triangles": 7750,
+  "meshes": [
+   "haltere_56_corps",
+   "haltere_56_lueur"
+  ],
+  "pack": [
+   "halteres_pack3.glb",
+   80.0,
+   0.0,
+   0.0
+  ]
+ },
+ "haltere_57": {
+  "nom": "Flamme",
+  "barre": [
+   0,
+   1.65,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   7.2,
+   4.35,
+   3.45
+  ],
+  "centre": [
+   0.0,
+   2.175,
+   -0.375
+  ],
+  "triangles": 2376,
+  "meshes": [
+   "haltere_57_corps",
+   "haltere_57_lueur"
+  ],
+  "pack": [
+   "halteres_pack3.glb",
+   96.0,
+   0.0,
+   0.0
+  ]
+ },
+ "haltere_58": {
+  "nom": "Crâne ardent",
+  "barre": [
+   0,
+   1.65,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   7.2,
+   4.35,
+   3.45
+  ],
+  "centre": [
+   0.0,
+   2.175,
+   -0.375
+  ],
+  "triangles": 3412,
+  "meshes": [
+   "haltere_58_corps",
+   "haltere_58_lueur"
+  ],
+  "pack": [
+   "halteres_pack3.glb",
+   112.0,
+   0.0,
+   0.0
+  ]
+ },
+ "haltere_59": {
+  "nom": "Volcan",
+  "barre": [
+   0,
+   1.5,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   7.8,
+   4.2,
+   3.75
+  ],
+  "centre": [
+   0.0,
+   2.1,
+   -0.225
+  ],
+  "triangles": 3740,
+  "meshes": [
+   "haltere_59_corps",
+   "haltere_59_lueur"
+  ],
+  "pack": [
+   "halteres_pack3.glb",
+   128.0,
+   0.0,
+   0.0
+  ]
+ },
+ "haltere_60": {
+  "nom": "Dragon de feu",
+  "barre": [
+   0,
+   1.65,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   7.8,
+   4.35,
+   3.6
+  ],
+  "centre": [
+   0.0,
+   2.175,
+   -0.3
+  ],
+  "triangles": 5368,
+  "meshes": [
+   "haltere_60_corps",
+   "haltere_60_lueur"
+  ],
+  "pack": [
+   "halteres_pack3.glb",
+   144.0,
+   0.0,
+   0.0
+  ]
+ },
+ "haltere_61": {
+  "nom": "Chauve-souris",
+  "barre": [
+   0,
+   1.05,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   7.8,
+   3.75,
+   3.6
+  ],
+  "centre": [
+   0.0,
+   1.875,
+   -0.3
+  ],
+  "triangles": 3996,
+  "meshes": [
+   "haltere_61_corps",
+   "haltere_61_lueur"
+  ],
+  "pack": [
+   "halteres_pack3.glb",
+   0.0,
+   0.0,
+   16.0
+  ]
+ },
+ "haltere_62": {
+  "nom": "Toile d'araignée",
+  "barre": [
+   0,
+   1.8,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   7.8,
+   4.5,
+   3.9
+  ],
+  "centre": [
+   0.0,
+   2.25,
+   -0.15
+  ],
+  "triangles": 3652,
+  "meshes": [
+   "haltere_62_corps",
+   "haltere_62_lueur"
+  ],
+  "pack": [
+   "halteres_pack3.glb",
+   16.0,
+   0.0,
+   16.0
+  ]
+ },
+ "haltere_63": {
+  "nom": "Fantôme",
+  "barre": [
+   0,
+   1.65,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   7.2,
+   4.35,
+   3.45
+  ],
+  "centre": [
+   0.0,
+   2.175,
+   -0.375
+  ],
+  "triangles": 2538,
+  "meshes": [
+   "haltere_63_corps"
+  ],
+  "pack": [
+   "halteres_pack3.glb",
+   32.0,
+   0.0,
+   16.0
+  ]
+ },
+ "haltere_64": {
+  "nom": "Chaudron",
+  "barre": [
+   0,
+   1.95,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   7.8,
+   4.65,
+   3.9
+  ],
+  "centre": [
+   0.0,
+   2.325,
+   -0.15
+  ],
+  "triangles": 4654,
+  "meshes": [
+   "haltere_64_corps",
+   "haltere_64_lueur"
+  ],
+  "pack": [
+   "halteres_pack3.glb",
+   48.0,
+   0.0,
+   16.0
+  ]
+ },
+ "haltere_65": {
+  "nom": "Œil hanté",
+  "barre": [
+   0,
+   1.65,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   7.8,
+   4.35,
+   3.75
+  ],
+  "centre": [
+   0.0,
+   2.175,
+   -0.225
+  ],
+  "triangles": 5480,
+  "meshes": [
+   "haltere_65_corps",
+   "haltere_65_lueur"
+  ],
+  "pack": [
+   "halteres_pack3.glb",
+   64.0,
+   0.0,
+   16.0
+  ]
+ },
+ "haltere_66": {
+  "nom": "Pièce d'or",
+  "barre": [
+   0,
+   1.65,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   8.1,
+   4.35,
+   3.75
+  ],
+  "centre": [
+   0.0,
+   2.175,
+   -0.225
+  ],
+  "triangles": 3308,
+  "meshes": [
+   "haltere_66_corps"
+  ],
+  "pack": [
+   "halteres_pack3.glb",
+   80.0,
+   0.0,
+   16.0
+  ]
+ },
+ "haltere_67": {
+  "nom": "Lingot",
+  "barre": [
+   0,
+   1.5,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   8.1,
+   4.2,
+   3.9
+  ],
+  "centre": [
+   0.0,
+   2.1,
+   -0.15
+  ],
+  "triangles": 2432,
+  "meshes": [
+   "haltere_67_corps"
+  ],
+  "pack": [
+   "halteres_pack3.glb",
+   96.0,
+   0.0,
+   16.0
+  ]
+ },
+ "haltere_68": {
+  "nom": "Couronne",
+  "barre": [
+   0,
+   1.35,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   8.1,
+   4.05,
+   4.35
+  ],
+  "centre": [
+   0.0,
+   2.025,
+   -0.075
+  ],
+  "triangles": 5440,
+  "meshes": [
+   "haltere_68_corps",
+   "haltere_68_lueur"
+  ],
+  "pack": [
+   "halteres_pack3.glb",
+   112.0,
+   0.0,
+   16.0
+  ]
+ },
+ "haltere_69": {
+  "nom": "Trophée",
+  "barre": [
+   0,
+   1.8,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   8.1,
+   4.5,
+   4.2
+  ],
+  "centre": [
+   0.0,
+   2.25,
+   -0.15
+  ],
+  "triangles": 4034,
+  "meshes": [
+   "haltere_69_corps"
+  ],
+  "pack": [
+   "halteres_pack3.glb",
+   128.0,
+   0.0,
+   16.0
+  ]
+ },
+ "haltere_70": {
+  "nom": "Horloge royale",
+  "barre": [
+   0,
+   1.8,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   8.1,
+   4.5,
+   4.05
+  ],
+  "centre": [
+   0.0,
+   2.25,
+   -0.225
+  ],
+  "triangles": 3968,
+  "meshes": [
+   "haltere_70_corps"
+  ],
+  "pack": [
+   "halteres_pack3.glb",
+   144.0,
+   0.0,
+   16.0
+  ]
+ },
+ "haltere_71": {
+  "nom": "Émeraude",
+  "barre": [
+   0,
+   1.8,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   7.8,
+   4.65,
+   3.75
+  ],
+  "centre": [
+   0.0,
+   2.325,
+   -0.375
+  ],
+  "triangles": 2900,
+  "meshes": [
+   "haltere_71_corps",
+   "haltere_71_lueur"
+  ],
+  "pack": [
+   "halteres_pack3.glb",
+   0.0,
+   0.0,
+   32.0
+  ]
+ },
+ "haltere_72": {
+  "nom": "Rubis",
+  "barre": [
+   0,
+   1.8,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   8.1,
+   4.65,
+   4.05
+  ],
+  "centre": [
+   0.0,
+   2.325,
+   -0.225
+  ],
+  "triangles": 3280,
+  "meshes": [
+   "haltere_72_corps",
+   "haltere_72_lueur"
+  ],
+  "pack": [
+   "halteres_pack3.glb",
+   16.0,
+   0.0,
+   32.0
+  ]
+ },
+ "haltere_73": {
+  "nom": "Saphir",
+  "barre": [
+   0,
+   1.8,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   8.1,
+   4.65,
+   4.05
+  ],
+  "centre": [
+   0.0,
+   2.325,
+   -0.225
+  ],
+  "triangles": 4162,
+  "meshes": [
+   "haltere_73_corps",
+   "haltere_73_lueur"
+  ],
+  "pack": [
+   "halteres_pack3.glb",
+   32.0,
+   0.0,
+   32.0
+  ]
+ },
+ "haltere_74": {
+  "nom": "Diamant",
+  "barre": [
+   0,
+   1.8,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   8.1,
+   4.65,
+   4.2
+  ],
+  "centre": [
+   0.0,
+   2.325,
+   -0.15
+  ],
+  "triangles": 3996,
+  "meshes": [
+   "haltere_74_corps",
+   "haltere_74_lueur"
+  ],
+  "pack": [
+   "halteres_pack3.glb",
+   48.0,
+   0.0,
+   32.0
+  ]
+ },
+ "haltere_75": {
+  "nom": "Géode d'améthyste",
+  "barre": [
+   0,
+   1.8,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   8.1,
+   4.65,
+   4.05
+  ],
+  "centre": [
+   0.0,
+   2.325,
+   -0.225
+  ],
+  "triangles": 4952,
+  "meshes": [
+   "haltere_75_corps",
+   "haltere_75_lueur"
+  ],
+  "pack": [
+   "halteres_pack3.glb",
+   64.0,
+   0.0,
+   32.0
+  ]
+ },
+ "haltere_76": {
+  "nom": "Nuage",
+  "barre": [
+   0,
+   1.2,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   8.4,
+   4.05,
+   4.05
+  ],
+  "centre": [
+   0.0,
+   2.025,
+   -0.225
+  ],
+  "triangles": 1986,
+  "meshes": [
+   "haltere_76_corps"
+  ],
+  "pack": [
+   "halteres_pack4.glb",
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "haltere_77": {
+  "nom": "Éclair",
+  "barre": [
+   0,
+   1.95,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   8.4,
+   4.8,
+   3.9
+  ],
+  "centre": [
+   0.0,
+   2.4,
+   -0.3
+  ],
+  "triangles": 6582,
+  "meshes": [
+   "haltere_77_corps",
+   "haltere_77_lueur"
+  ],
+  "pack": [
+   "halteres_pack4.glb",
+   16.0,
+   0.0,
+   0.0
+  ]
+ },
+ "haltere_78": {
+  "nom": "Soleil",
+  "barre": [
+   0,
+   2.4,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   8.4,
+   5.25,
+   3.9
+  ],
+  "centre": [
+   0.0,
+   2.625,
+   -0.3
+  ],
+  "triangles": 4536,
+  "meshes": [
+   "haltere_78_corps",
+   "haltere_78_lueur"
+  ],
+  "pack": [
+   "halteres_pack4.glb",
+   32.0,
+   0.0,
+   0.0
+  ]
+ },
+ "haltere_79": {
+  "nom": "Lune",
+  "barre": [
+   0,
+   1.8,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   8.7,
+   4.65,
+   4.05
+  ],
+  "centre": [
+   0.0,
+   2.325,
+   -0.225
+  ],
+  "triangles": 4098,
+  "meshes": [
+   "haltere_79_corps",
+   "haltere_79_lueur"
+  ],
+  "pack": [
+   "halteres_pack4.glb",
+   48.0,
+   0.0,
+   0.0
+  ]
+ },
+ "haltere_80": {
+  "nom": "Arc-en-ciel",
+  "barre": [
+   0,
+   1.5,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   8.7,
+   4.35,
+   4.8
+  ],
+  "centre": [
+   0.0,
+   2.175,
+   0.0
+  ],
+  "triangles": 4332,
+  "meshes": [
+   "haltere_80_corps"
+  ],
+  "pack": [
+   "halteres_pack4.glb",
+   64.0,
+   0.0,
+   0.0
+  ]
+ },
+ "haltere_81": {
+  "nom": "Planète Terre",
+  "barre": [
+   0,
+   1.8,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   8.4,
+   4.65,
+   4.2
+  ],
+  "centre": [
+   0.0,
+   2.325,
+   -0.15
+  ],
+  "triangles": 5224,
+  "meshes": [
+   "haltere_81_corps",
+   "haltere_81_lueur"
+  ],
+  "pack": [
+   "halteres_pack4.glb",
+   80.0,
+   0.0,
+   0.0
+  ]
+ },
+ "haltere_82": {
+  "nom": "Planète rouge",
+  "barre": [
+   0,
+   1.8,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   8.4,
+   4.65,
+   4.2
+  ],
+  "centre": [
+   0.0,
+   2.325,
+   -0.15
+  ],
+  "triangles": 5420,
+  "meshes": [
+   "haltere_82_corps",
+   "haltere_82_lueur"
+  ],
+  "pack": [
+   "halteres_pack4.glb",
+   96.0,
+   0.0,
+   0.0
+  ]
+ },
+ "haltere_83": {
+  "nom": "Saturne",
+  "barre": [
+   0,
+   1.5,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   8.4,
+   4.35,
+   5.1
+  ],
+  "centre": [
+   0.0,
+   2.175,
+   0.0
+  ],
+  "triangles": 4180,
+  "meshes": [
+   "haltere_83_corps",
+   "haltere_83_lueur"
+  ],
+  "pack": [
+   "halteres_pack4.glb",
+   112.0,
+   0.0,
+   0.0
+  ]
+ },
+ "haltere_84": {
+  "nom": "Soucoupe",
+  "barre": [
+   0,
+   1.8,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   8.4,
+   4.65,
+   4.35
+  ],
+  "centre": [
+   0.0,
+   2.325,
+   -0.075
+  ],
+  "triangles": 4846,
+  "meshes": [
+   "haltere_84_corps",
+   "haltere_84_lueur"
+  ],
+  "pack": [
+   "halteres_pack4.glb",
+   128.0,
+   0.0,
+   0.0
+  ]
+ },
+ "haltere_85": {
+  "nom": "Comète",
+  "barre": [
+   0,
+   1.8,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   8.4,
+   4.8,
+   5.7
+  ],
+  "centre": [
+   0.0,
+   2.4,
+   0.0
+  ],
+  "triangles": 4810,
+  "meshes": [
+   "haltere_85_corps",
+   "haltere_85_lueur"
+  ],
+  "pack": [
+   "halteres_pack4.glb",
+   144.0,
+   0.0,
+   0.0
+  ]
+ },
+ "haltere_86": {
+  "nom": "Extraterrestre",
+  "barre": [
+   0,
+   1.8,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   8.4,
+   4.65,
+   5.1
+  ],
+  "centre": [
+   0.0,
+   2.325,
+   0.0
+  ],
+  "triangles": 4012,
+  "meshes": [
+   "haltere_86_corps",
+   "haltere_86_lueur"
+  ],
+  "pack": [
+   "halteres_pack4.glb",
+   0.0,
+   0.0,
+   16.0
+  ]
+ },
+ "haltere_87": {
+  "nom": "Envahisseur 8 bits",
+  "barre": [
+   0,
+   1.65,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   8.7,
+   4.5,
+   4.35
+  ],
+  "centre": [
+   0.0,
+   2.25,
+   -0.075
+  ],
+  "triangles": 1974,
+  "meshes": [
+   "haltere_87_corps",
+   "haltere_87_lueur"
+  ],
+  "pack": [
+   "halteres_pack4.glb",
+   16.0,
+   0.0,
+   16.0
+  ]
+ },
+ "haltere_88": {
+  "nom": "Réacteur",
+  "barre": [
+   0,
+   1.95,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   8.7,
+   4.8,
+   4.35
+  ],
+  "centre": [
+   0.0,
+   2.4,
+   -0.075
+  ],
+  "triangles": 7628,
+  "meshes": [
+   "haltere_88_corps",
+   "haltere_88_lueur"
+  ],
+  "pack": [
+   "halteres_pack4.glb",
+   32.0,
+   0.0,
+   16.0
+  ]
+ },
+ "haltere_89": {
+  "nom": "Hexagone néon",
+  "barre": [
+   0,
+   2.1,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   9.0,
+   4.95,
+   4.5
+  ],
+  "centre": [
+   0.0,
+   2.475,
+   0.0
+  ],
+  "triangles": 5496,
+  "meshes": [
+   "haltere_89_corps",
+   "haltere_89_lueur"
+  ],
+  "pack": [
+   "halteres_pack4.glb",
+   48.0,
+   0.0,
+   16.0
+  ]
+ },
+ "haltere_90": {
+  "nom": "Portail",
+  "barre": [
+   0,
+   2.1,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   9.0,
+   4.95,
+   4.65
+  ],
+  "centre": [
+   0.0,
+   2.475,
+   -0.075
+  ],
+  "triangles": 7448,
+  "meshes": [
+   "haltere_90_corps",
+   "haltere_90_lueur"
+  ],
+  "pack": [
+   "halteres_pack4.glb",
+   64.0,
+   0.0,
+   16.0
+  ]
+ },
+ "haltere_91": {
+  "nom": "Étoile filante",
+  "barre": [
+   0,
+   1.8,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   8.7,
+   4.65,
+   4.8
+  ],
+  "centre": [
+   0.0,
+   2.325,
+   0.0
+  ],
+  "triangles": 4938,
+  "meshes": [
+   "haltere_91_corps",
+   "haltere_91_lueur"
+  ],
+  "pack": [
+   "halteres_pack4.glb",
+   80.0,
+   0.0,
+   16.0
+  ]
+ },
+ "haltere_92": {
+  "nom": "Galaxie",
+  "barre": [
+   0,
+   2.25,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   9.0,
+   5.1,
+   4.8
+  ],
+  "centre": [
+   0.0,
+   2.55,
+   0.0
+  ],
+  "triangles": 7358,
+  "meshes": [
+   "haltere_92_corps",
+   "haltere_92_lueur"
+  ],
+  "pack": [
+   "halteres_pack4.glb",
+   96.0,
+   0.0,
+   16.0
+  ]
+ },
+ "haltere_93": {
+  "nom": "Supernova",
+  "barre": [
+   0,
+   2.4,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   8.7,
+   5.25,
+   5.1
+  ],
+  "centre": [
+   0.0,
+   2.625,
+   0.0
+  ],
+  "triangles": 4242,
+  "meshes": [
+   "haltere_93_corps",
+   "haltere_93_lueur"
+  ],
+  "pack": [
+   "halteres_pack4.glb",
+   112.0,
+   0.0,
+   16.0
+  ]
+ },
+ "haltere_94": {
+  "nom": "Nébuleuse",
+  "barre": [
+   0,
+   1.8,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   8.7,
+   4.65,
+   4.35
+  ],
+  "centre": [
+   0.0,
+   2.325,
+   -0.225
+  ],
+  "triangles": 11834,
+  "meshes": [
+   "haltere_94_corps",
+   "haltere_94_lueur"
+  ],
+  "pack": [
+   "halteres_pack4.glb",
+   128.0,
+   0.0,
+   16.0
+  ]
+ },
+ "haltere_95": {
+  "nom": "Trou noir",
+  "barre": [
+   0,
+   2.1,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   8.7,
+   4.95,
+   5.1
+  ],
+  "centre": [
+   0.0,
+   2.475,
+   0.0
+  ],
+  "triangles": 4818,
+  "meshes": [
+   "haltere_95_corps",
+   "haltere_95_lueur"
+  ],
+  "pack": [
+   "halteres_pack4.glb",
+   144.0,
+   0.0,
+   16.0
+  ]
+ },
+ "haltere_96": {
+  "nom": "Œil du néant",
+  "barre": [
+   0,
+   2.7,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   9.0,
+   5.7,
+   5.7
+  ],
+  "centre": [
+   0.0,
+   2.85,
+   0.0
+  ],
+  "triangles": 5480,
+  "meshes": [
+   "haltere_96_corps",
+   "haltere_96_lueur"
+  ],
+  "pack": [
+   "halteres_pack4.glb",
+   0.0,
+   0.0,
+   32.0
+  ]
+ },
+ "haltere_97": {
+  "nom": "Séraphin",
+  "barre": [
+   0,
+   1.5,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   9.0,
+   4.5,
+   5.1
+  ],
+  "centre": [
+   0.0,
+   2.25,
+   0.0
+  ],
+  "triangles": 5774,
+  "meshes": [
+   "haltere_97_corps",
+   "haltere_97_lueur"
+  ],
+  "pack": [
+   "halteres_pack4.glb",
+   16.0,
+   0.0,
+   32.0
+  ]
+ },
+ "haltere_98": {
+  "nom": "Dragon cosmique",
+  "barre": [
+   0,
+   1.8,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   9.0,
+   4.8,
+   5.1
+  ],
+  "centre": [
+   0.0,
+   2.4,
+   0.0
+  ],
+  "triangles": 8008,
+  "meshes": [
+   "haltere_98_corps",
+   "haltere_98_lueur"
+  ],
+  "pack": [
+   "halteres_pack4.glb",
+   32.0,
+   0.0,
+   32.0
+  ]
+ },
+ "haltere_99": {
+  "nom": "Prisme arc-en-ciel",
+  "barre": [
+   0,
+   2.4,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   9.3,
+   5.4,
+   5.1
+  ],
+  "centre": [
+   0.0,
+   2.7,
+   0.0
+  ],
+  "triangles": 5540,
+  "meshes": [
+   "haltere_99_corps",
+   "haltere_99_lueur"
+  ],
+  "pack": [
+   "halteres_pack4.glb",
+   48.0,
+   0.0,
+   32.0
+  ]
+ },
+ "haltere_100": {
+  "nom": "Infini",
+  "barre": [
+   0,
+   2.55,
+   0
+  ],
+  "prise": 2.4,
+  "taille": [
+   9.3,
+   5.55,
+   5.1
+  ],
+  "centre": [
+   0.0,
+   2.775,
+   0.0
+  ],
+  "triangles": 8048,
+  "meshes": [
+   "haltere_100_corps",
+   "haltere_100_lueur"
+  ],
+  "pack": [
+   "halteres_pack4.glb",
+   64.0,
+   0.0,
+   32.0
+  ]
+ },
+ "canon_1": {
+  "nom": "Rondin",
+  "taille": [
+   9.5,
+   9.98,
+   12.23
+  ],
+  "centre": [
+   0.0,
+   4.992,
+   0.195
+  ],
+  "triangles": 4588,
+  "meshes": [
+   "canon_1_affut",
+   "canon_1_tube",
+   "canon_1_lueur"
+  ],
+  "pack": [
+   "canons_pack1.glb",
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "canon_2": {
+  "nom": "Caisse",
+  "taille": [
+   9.5,
+   10.5,
+   12.74
+  ],
+  "centre": [
+   0.0,
+   5.249,
+   -0.062
+  ],
+  "triangles": 4770,
+  "meshes": [
+   "canon_2_affut",
+   "canon_2_tube",
+   "canon_2_lueur"
+  ],
+  "pack": [
+   "canons_pack1.glb",
+   16.0,
+   0.0,
+   0.0
+  ]
+ },
+ "canon_3": {
+  "nom": "Tonneau",
+  "taille": [
+   9.5,
+   9.98,
+   12.23
+  ],
+  "centre": [
+   0.0,
+   4.992,
+   0.195
+  ],
+  "triangles": 5770,
+  "meshes": [
+   "canon_3_affut",
+   "canon_3_tube",
+   "canon_3_lueur"
+  ],
+  "pack": [
+   "canons_pack1.glb",
+   32.0,
+   0.0,
+   0.0
+  ]
+ },
+ "canon_4": {
+  "nom": "Botte de foin",
+  "taille": [
+   9.5,
+   10.69,
+   12.9
+  ],
+  "centre": [
+   0.0,
+   5.344,
+   -0.142
+  ],
+  "triangles": 5172,
+  "meshes": [
+   "canon_4_affut",
+   "canon_4_tube",
+   "canon_4_lueur"
+  ],
+  "pack": [
+   "canons_pack1.glb",
+   48.0,
+   0.0,
+   0.0
+  ]
+ },
+ "canon_5": {
+  "nom": "Roue de chariot",
+  "taille": [
+   10.0,
+   9.98,
+   12.23
+  ],
+  "centre": [
+   0.0,
+   4.992,
+   0.195
+  ],
+  "triangles": 6220,
+  "meshes": [
+   "canon_5_affut",
+   "canon_5_tube",
+   "canon_5_lueur"
+  ],
+  "pack": [
+   "canons_pack1.glb",
+   64.0,
+   0.0,
+   0.0
+  ]
+ },
+ "canon_6": {
+  "nom": "Marguerite",
+  "taille": [
+   10.0,
+   11.23,
+   12.52
+  ],
+  "centre": [
+   0.0,
+   5.616,
+   -0.846
+  ],
+  "triangles": 6518,
+  "meshes": [
+   "canon_6_affut",
+   "canon_6_tube"
+  ],
+  "pack": [
+   "canons_pack1.glb",
+   80.0,
+   0.0,
+   0.0
+  ]
+ },
+ "canon_7": {
+  "nom": "Tournesol",
+  "taille": [
+   10.0,
+   11.23,
+   12.52
+  ],
+  "centre": [
+   0.0,
+   5.616,
+   -0.846
+  ],
+  "triangles": 7558,
+  "meshes": [
+   "canon_7_affut",
+   "canon_7_tube"
+  ],
+  "pack": [
+   "canons_pack1.glb",
+   96.0,
+   0.0,
+   0.0
+  ]
+ },
+ "canon_8": {
+  "nom": "Amanite",
+  "taille": [
+   9.5,
+   10.69,
+   11.84
+  ],
+  "centre": [
+   0.0,
+   5.344,
+   -0.671
+  ],
+  "triangles": 5046,
+  "meshes": [
+   "canon_8_affut",
+   "canon_8_tube"
+  ],
+  "pack": [
+   "canons_pack1.glb",
+   112.0,
+   0.0,
+   0.0
+  ]
+ },
+ "canon_9": {
+  "nom": "Coccinelle",
+  "taille": [
+   10.0,
+   11.23,
+   11.17
+  ],
+  "centre": [
+   0.0,
+   5.613,
+   -0.335
+  ],
+  "triangles": 4814,
+  "meshes": [
+   "canon_9_affut",
+   "canon_9_tube"
+  ],
+  "pack": [
+   "canons_pack1.glb",
+   128.0,
+   0.0,
+   0.0
+  ]
+ },
+ "canon_10": {
+  "nom": "Ruche",
+  "taille": [
+   12.25,
+   10.27,
+   11.17
+  ],
+  "centre": [
+   -0.125,
+   5.134,
+   -0.335
+  ],
+  "triangles": 6828,
+  "meshes": [
+   "canon_10_affut",
+   "canon_10_tube",
+   "canon_10_lueur"
+  ],
+  "pack": [
+   "canons_pack1.glb",
+   144.0,
+   0.0,
+   0.0
+  ]
+ },
+ "canon_11": {
+  "nom": "Pomme",
+  "taille": [
+   9.5,
+   9.98,
+   11.33
+  ],
+  "centre": [
+   0.0,
+   4.992,
+   -0.253
+  ],
+  "triangles": 6058,
+  "meshes": [
+   "canon_11_affut",
+   "canon_11_tube"
+  ],
+  "pack": [
+   "canons_pack1.glb",
+   0.0,
+   0.0,
+   16.0
+  ]
+ },
+ "canon_12": {
+  "nom": "Pastèque",
+  "taille": [
+   9.5,
+   10.69,
+   11.84
+  ],
+  "centre": [
+   0.0,
+   5.344,
+   -0.671
+  ],
+  "triangles": 6610,
+  "meshes": [
+   "canon_12_affut",
+   "canon_12_tube"
+  ],
+  "pack": [
+   "canons_pack1.glb",
+   16.0,
+   0.0,
+   16.0
+  ]
+ },
+ "canon_13": {
+  "nom": "Citron",
+  "taille": [
+   9.5,
+   10.69,
+   12.01
+  ],
+  "centre": [
+   0.0,
+   5.344,
+   -0.59
+  ],
+  "triangles": 6360,
+  "meshes": [
+   "canon_13_affut",
+   "canon_13_tube"
+  ],
+  "pack": [
+   "canons_pack1.glb",
+   32.0,
+   0.0,
+   16.0
+  ]
+ },
+ "canon_14": {
+  "nom": "Kiwi",
+  "taille": [
+   10.0,
+   9.98,
+   11.33
+  ],
+  "centre": [
+   0.0,
+   4.992,
+   -0.253
+  ],
+  "triangles": 5224,
+  "meshes": [
+   "canon_14_affut",
+   "canon_14_tube"
+  ],
+  "pack": [
+   "canons_pack1.glb",
+   48.0,
+   0.0,
+   16.0
+  ]
+ },
+ "canon_15": {
+  "nom": "Citrouille",
+  "taille": [
+   9.5,
+   10.4,
+   11.97
+  ],
+  "centre": [
+   0.0,
+   5.202,
+   -0.571
+  ],
+  "triangles": 6952,
+  "meshes": [
+   "canon_15_affut",
+   "canon_15_tube"
+  ],
+  "pack": [
+   "canons_pack1.glb",
+   64.0,
+   0.0,
+   16.0
+  ]
+ },
+ "canon_16": {
+  "nom": "Noix de coco",
+  "taille": [
+   9.5,
+   9.98,
+   11.33
+  ],
+  "centre": [
+   0.0,
+   4.992,
+   -0.253
+  ],
+  "triangles": 6304,
+  "meshes": [
+   "canon_16_affut",
+   "canon_16_tube"
+  ],
+  "pack": [
+   "canons_pack1.glb",
+   80.0,
+   0.0,
+   16.0
+  ]
+ },
+ "canon_17": {
+  "nom": "Ballon de plage",
+  "taille": [
+   9.5,
+   9.98,
+   11.17
+  ],
+  "centre": [
+   0.0,
+   4.992,
+   -0.335
+  ],
+  "triangles": 4316,
+  "meshes": [
+   "canon_17_affut",
+   "canon_17_tube"
+  ],
+  "pack": [
+   "canons_pack1.glb",
+   96.0,
+   0.0,
+   16.0
+  ]
+ },
+ "canon_18": {
+  "nom": "Bouée",
+  "taille": [
+   10.0,
+   10.53,
+   11.71
+  ],
+  "centre": [
+   0.0,
+   5.264,
+   -0.607
+  ],
+  "triangles": 6244,
+  "meshes": [
+   "canon_18_affut",
+   "canon_18_tube"
+  ],
+  "pack": [
+   "canons_pack1.glb",
+   112.0,
+   0.0,
+   16.0
+  ]
+ },
+ "canon_19": {
+  "nom": "Coquillage",
+  "taille": [
+   9.5,
+   11.23,
+   12.36
+  ],
+  "centre": [
+   0.0,
+   5.616,
+   -0.928
+  ],
+  "triangles": 6466,
+  "meshes": [
+   "canon_19_affut",
+   "canon_19_tube"
+  ],
+  "pack": [
+   "canons_pack1.glb",
+   128.0,
+   0.0,
+   16.0
+  ]
+ },
+ "canon_20": {
+  "nom": "Étoile de mer",
+  "taille": [
+   10.0,
+   10.94,
+   11.94
+  ],
+  "centre": [
+   0.0,
+   5.471,
+   -0.721
+  ],
+  "triangles": 5980,
+  "meshes": [
+   "canon_20_affut",
+   "canon_20_tube"
+  ],
+  "pack": [
+   "canons_pack1.glb",
+   144.0,
+   0.0,
+   16.0
+  ]
+ },
+ "canon_21": {
+  "nom": "Poisson-clown",
+  "taille": [
+   9.5,
+   9.98,
+   11.17
+  ],
+  "centre": [
+   0.0,
+   4.992,
+   -0.335
+  ],
+  "triangles": 4430,
+  "meshes": [
+   "canon_21_affut",
+   "canon_21_tube"
+  ],
+  "pack": [
+   "canons_pack2.glb",
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "canon_22": {
+  "nom": "Ancre",
+  "taille": [
+   10.0,
+   9.98,
+   11.17
+  ],
+  "centre": [
+   0.0,
+   4.992,
+   -0.335
+  ],
+  "triangles": 5276,
+  "meshes": [
+   "canon_22_affut",
+   "canon_22_tube"
+  ],
+  "pack": [
+   "canons_pack2.glb",
+   16.0,
+   0.0,
+   0.0
+  ]
+ },
+ "canon_23": {
+  "nom": "Crabe",
+  "taille": [
+   11.5,
+   10.4,
+   11.81
+  ],
+  "centre": [
+   0.0,
+   5.202,
+   -0.653
+  ],
+  "triangles": 7484,
+  "meshes": [
+   "canon_23_affut",
+   "canon_23_tube"
+  ],
+  "pack": [
+   "canons_pack2.glb",
+   32.0,
+   0.0,
+   0.0
+  ]
+ },
+ "canon_24": {
+  "nom": "Requin",
+  "taille": [
+   10.0,
+   10.4,
+   11.81
+  ],
+  "centre": [
+   0.0,
+   5.202,
+   -0.653
+  ],
+  "triangles": 5250,
+  "meshes": [
+   "canon_24_affut",
+   "canon_24_tube"
+  ],
+  "pack": [
+   "canons_pack2.glb",
+   48.0,
+   0.0,
+   0.0
+  ]
+ },
+ "canon_25": {
+  "nom": "Pirate",
+  "taille": [
+   9.5,
+   10.27,
+   12.23
+  ],
+  "centre": [
+   0.0,
+   5.134,
+   0.195
+  ],
+  "triangles": 4862,
+  "meshes": [
+   "canon_25_affut",
+   "canon_25_tube",
+   "canon_25_lueur"
+  ],
+  "pack": [
+   "canons_pack2.glb",
+   64.0,
+   0.0,
+   0.0
+  ]
+ },
+ "canon_26": {
+  "nom": "Cactus",
+  "taille": [
+   9.5,
+   11.23,
+   12.36
+  ],
+  "centre": [
+   0.0,
+   5.616,
+   -0.928
+  ],
+  "triangles": 6272,
+  "meshes": [
+   "canon_26_affut",
+   "canon_26_tube"
+  ],
+  "pack": [
+   "canons_pack2.glb",
+   80.0,
+   0.0,
+   0.0
+  ]
+ },
+ "canon_27": {
+  "nom": "Scarabée",
+  "taille": [
+   11.5,
+   10.57,
+   11.97
+  ],
+  "centre": [
+   0.0,
+   5.283,
+   -0.733
+  ],
+  "triangles": 7234,
+  "meshes": [
+   "canon_27_affut",
+   "canon_27_tube"
+  ],
+  "pack": [
+   "canons_pack2.glb",
+   96.0,
+   0.0,
+   0.0
+  ]
+ },
+ "canon_28": {
+  "nom": "Pyramide",
+  "taille": [
+   9.5,
+   10.69,
+   11.84
+  ],
+  "centre": [
+   0.0,
+   5.344,
+   -0.671
+  ],
+  "triangles": 5896,
+  "meshes": [
+   "canon_28_affut",
+   "canon_28_tube",
+   "canon_28_lueur"
+  ],
+  "pack": [
+   "canons_pack2.glb",
+   112.0,
+   0.0,
+   0.0
+  ]
+ },
+ "canon_29": {
+  "nom": "Pharaon",
+  "taille": [
+   10.0,
+   10.57,
+   11.97
+  ],
+  "centre": [
+   0.0,
+   5.283,
+   -0.733
+  ],
+  "triangles": 6520,
+  "meshes": [
+   "canon_29_affut",
+   "canon_29_tube"
+  ],
+  "pack": [
+   "canons_pack2.glb",
+   128.0,
+   0.0,
+   0.0
+  ]
+ },
+ "canon_30": {
+  "nom": "Totem tiki",
+  "taille": [
+   9.5,
+   10.57,
+   12.67
+  ],
+  "centre": [
+   0.0,
+   5.283,
+   -0.923
+  ],
+  "triangles": 6636,
+  "meshes": [
+   "canon_30_affut",
+   "canon_30_tube"
+  ],
+  "pack": [
+   "canons_pack2.glb",
+   144.0,
+   0.0,
+   0.0
+  ]
+ },
+ "canon_31": {
+  "nom": "Sucette",
+  "taille": [
+   9.5,
+   10.53,
+   11.71
+  ],
+  "centre": [
+   0.0,
+   5.264,
+   -0.607
+  ],
+  "triangles": 4926,
+  "meshes": [
+   "canon_31_affut",
+   "canon_31_tube"
+  ],
+  "pack": [
+   "canons_pack2.glb",
+   0.0,
+   0.0,
+   16.0
+  ]
+ },
+ "canon_32": {
+  "nom": "Berlingot",
+  "taille": [
+   10.0,
+   10.69,
+   11.84
+  ],
+  "centre": [
+   0.0,
+   5.344,
+   -0.671
+  ],
+  "triangles": 5668,
+  "meshes": [
+   "canon_32_affut",
+   "canon_32_tube"
+  ],
+  "pack": [
+   "canons_pack2.glb",
+   16.0,
+   0.0,
+   16.0
+  ]
+ },
+ "canon_33": {
+  "nom": "Nounours gélifié",
+  "taille": [
+   9.5,
+   10.27,
+   11.17
+  ],
+  "centre": [
+   0.0,
+   5.134,
+   -0.335
+  ],
+  "triangles": 5056,
+  "meshes": [
+   "canon_33_affut",
+   "canon_33_tube"
+  ],
+  "pack": [
+   "canons_pack2.glb",
+   32.0,
+   0.0,
+   16.0
+  ]
+ },
+ "canon_34": {
+  "nom": "Menthe poivrée",
+  "taille": [
+   9.5,
+   11.23,
+   12.36
+  ],
+  "centre": [
+   0.0,
+   5.616,
+   -0.928
+  ],
+  "triangles": 5658,
+  "meshes": [
+   "canon_34_affut",
+   "canon_34_tube",
+   "canon_34_lueur"
+  ],
+  "pack": [
+   "canons_pack2.glb",
+   48.0,
+   0.0,
+   16.0
+  ]
+ },
+ "canon_35": {
+  "nom": "Cœur en sucre",
+  "taille": [
+   12.25,
+   11.23,
+   12.36
+  ],
+  "centre": [
+   -0.125,
+   5.616,
+   -0.928
+  ],
+  "triangles": 6742,
+  "meshes": [
+   "canon_35_affut",
+   "canon_35_tube"
+  ],
+  "pack": [
+   "canons_pack2.glb",
+   64.0,
+   0.0,
+   16.0
+  ]
+ },
+ "canon_36": {
+  "nom": "Donut",
+  "taille": [
+   10.0,
+   10.53,
+   11.71
+  ],
+  "centre": [
+   0.0,
+   5.264,
+   -0.607
+  ],
+  "triangles": 6432,
+  "meshes": [
+   "canon_36_affut",
+   "canon_36_tube"
+  ],
+  "pack": [
+   "canons_pack2.glb",
+   80.0,
+   0.0,
+   16.0
+  ]
+ },
+ "canon_37": {
+  "nom": "Cookie",
+  "taille": [
+   10.0,
+   10.53,
+   11.71
+  ],
+  "centre": [
+   0.0,
+   5.264,
+   -0.607
+  ],
+  "triangles": 6258,
+  "meshes": [
+   "canon_37_affut",
+   "canon_37_tube"
+  ],
+  "pack": [
+   "canons_pack2.glb",
+   96.0,
+   0.0,
+   16.0
+  ]
+ },
+ "canon_38": {
+  "nom": "Cupcake",
+  "taille": [
+   9.5,
+   10.69,
+   11.87
+  ],
+  "centre": [
+   0.0,
+   5.344,
+   -0.687
+  ],
+  "triangles": 6608,
+  "meshes": [
+   "canon_38_affut",
+   "canon_38_tube",
+   "canon_38_lueur"
+  ],
+  "pack": [
+   "canons_pack2.glb",
+   112.0,
+   0.0,
+   16.0
+  ]
+ },
+ "canon_39": {
+  "nom": "Pizza",
+  "taille": [
+   10.0,
+   10.53,
+   11.88
+  ],
+  "centre": [
+   0.0,
+   5.264,
+   -0.525
+  ],
+  "triangles": 5928,
+  "meshes": [
+   "canon_39_affut",
+   "canon_39_tube"
+  ],
+  "pack": [
+   "canons_pack2.glb",
+   128.0,
+   0.0,
+   16.0
+  ]
+ },
+ "canon_40": {
+  "nom": "Burger",
+  "taille": [
+   9.5,
+   10.53,
+   11.71
+  ],
+  "centre": [
+   0.0,
+   5.264,
+   -0.607
+  ],
+  "triangles": 5434,
+  "meshes": [
+   "canon_40_affut",
+   "canon_40_tube",
+   "canon_40_lueur"
+  ],
+  "pack": [
+   "canons_pack2.glb",
+   144.0,
+   0.0,
+   16.0
+  ]
+ },
+ "canon_41": {
+  "nom": "Pneu",
+  "taille": [
+   10.0,
+   10.53,
+   11.71
+  ],
+  "centre": [
+   0.0,
+   5.264,
+   -0.607
+  ],
+  "triangles": 5684,
+  "meshes": [
+   "canon_41_affut",
+   "canon_41_tube"
+  ],
+  "pack": [
+   "canons_pack3.glb",
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "canon_42": {
+  "nom": "Basket",
+  "taille": [
+   9.5,
+   9.98,
+   11.17
+  ],
+  "centre": [
+   0.0,
+   4.992,
+   -0.335
+  ],
+  "triangles": 4236,
+  "meshes": [
+   "canon_42_affut",
+   "canon_42_tube"
+  ],
+  "pack": [
+   "canons_pack3.glb",
+   16.0,
+   0.0,
+   0.0
+  ]
+ },
+ "canon_43": {
+  "nom": "Football",
+  "taille": [
+   9.5,
+   9.98,
+   11.17
+  ],
+  "centre": [
+   0.0,
+   4.992,
+   -0.335
+  ],
+  "triangles": 4164,
+  "meshes": [
+   "canon_43_affut",
+   "canon_43_tube"
+  ],
+  "pack": [
+   "canons_pack3.glb",
+   32.0,
+   0.0,
+   0.0
+  ]
+ },
+ "canon_44": {
+  "nom": "Feu tricolore",
+  "taille": [
+   9.5,
+   11.23,
+   11.17
+  ],
+  "centre": [
+   0.0,
+   5.613,
+   -0.335
+  ],
+  "triangles": 5522,
+  "meshes": [
+   "canon_44_affut",
+   "canon_44_tube",
+   "canon_44_lueur"
+  ],
+  "pack": [
+   "canons_pack3.glb",
+   48.0,
+   0.0,
+   0.0
+  ]
+ },
+ "canon_45": {
+  "nom": "Vinyle",
+  "taille": [
+   10.0,
+   11.23,
+   11.84
+  ],
+  "centre": [
+   0.0,
+   5.613,
+   -0.671
+  ],
+  "triangles": 5514,
+  "meshes": [
+   "canon_45_affut",
+   "canon_45_tube",
+   "canon_45_lueur"
+  ],
+  "pack": [
+   "canons_pack3.glb",
+   64.0,
+   0.0,
+   0.0
+  ]
+ },
+ "canon_46": {
+  "nom": "Fonte",
+  "taille": [
+   10.0,
+   9.98,
+   12.23
+  ],
+  "centre": [
+   0.0,
+   4.992,
+   0.195
+  ],
+  "triangles": 5128,
+  "meshes": [
+   "canon_46_affut",
+   "canon_46_tube",
+   "canon_46_lueur"
+  ],
+  "pack": [
+   "canons_pack3.glb",
+   80.0,
+   0.0,
+   0.0
+  ]
+ },
+ "canon_47": {
+  "nom": "Engrenage",
+  "taille": [
+   10.0,
+   10.57,
+   11.97
+  ],
+  "centre": [
+   0.0,
+   5.283,
+   -0.733
+  ],
+  "triangles": 7252,
+  "meshes": [
+   "canon_47_affut",
+   "canon_47_tube"
+  ],
+  "pack": [
+   "canons_pack3.glb",
+   96.0,
+   0.0,
+   0.0
+  ]
+ },
+ "canon_48": {
+  "nom": "Écrou",
+  "taille": [
+   10.0,
+   10.5,
+   11.68
+  ],
+  "centre": [
+   0.0,
+   5.249,
+   -0.591
+  ],
+  "triangles": 6396,
+  "meshes": [
+   "canon_48_affut",
+   "canon_48_tube"
+  ],
+  "pack": [
+   "canons_pack3.glb",
+   112.0,
+   0.0,
+   0.0
+  ]
+ },
+ "canon_49": {
+  "nom": "Scie circulaire",
+  "taille": [
+   10.0,
+   10.4,
+   11.81
+  ],
+  "centre": [
+   0.0,
+   5.202,
+   -0.653
+  ],
+  "triangles": 5406,
+  "meshes": [
+   "canon_49_affut",
+   "canon_49_tube"
+  ],
+  "pack": [
+   "canons_pack3.glb",
+   128.0,
+   0.0,
+   0.0
+  ]
+ },
+ "canon_50": {
+  "nom": "Robot",
+  "taille": [
+   9.5,
+   11.23,
+   11.68
+  ],
+  "centre": [
+   0.0,
+   5.613,
+   -0.591
+  ],
+  "triangles": 5318,
+  "meshes": [
+   "canon_50_affut",
+   "canon_50_tube",
+   "canon_50_lueur"
+  ],
+  "pack": [
+   "canons_pack3.glb",
+   144.0,
+   0.0,
+   0.0
+  ]
+ },
+ "canon_51": {
+  "nom": "Flocon",
+  "taille": [
+   9.5,
+   11.52,
+   12.4
+  ],
+  "centre": [
+   0.0,
+   5.762,
+   -1.1
+  ],
+  "triangles": 7242,
+  "meshes": [
+   "canon_51_affut",
+   "canon_51_tube"
+  ],
+  "pack": [
+   "canons_pack3.glb",
+   0.0,
+   0.0,
+   16.0
+  ]
+ },
+ "canon_52": {
+  "nom": "Glaçon",
+  "taille": [
+   9.0,
+   10.5,
+   11.53
+  ],
+  "centre": [
+   0.0,
+   5.249,
+   -0.667
+  ],
+  "triangles": 3858,
+  "meshes": [
+   "canon_52_affut",
+   "canon_52_tube"
+  ],
+  "pack": [
+   "canons_pack3.glb",
+   16.0,
+   0.0,
+   16.0
+  ]
+ },
+ "canon_53": {
+  "nom": "Bonhomme de neige",
+  "taille": [
+   9.0,
+   10.69,
+   11.62
+  ],
+  "centre": [
+   0.0,
+   5.344,
+   -0.812
+  ],
+  "triangles": 6972,
+  "meshes": [
+   "canon_53_affut",
+   "canon_53_tube"
+  ],
+  "pack": [
+   "canons_pack3.glb",
+   32.0,
+   0.0,
+   16.0
+  ]
+ },
+ "canon_54": {
+  "nom": "Pingouin",
+  "taille": [
+   12.25,
+   10.27,
+   10.92
+  ],
+  "centre": [
+   -0.125,
+   5.134,
+   -0.46
+  ],
+  "triangles": 5148,
+  "meshes": [
+   "canon_54_affut",
+   "canon_54_tube"
+  ],
+  "pack": [
+   "canons_pack3.glb",
+   48.0,
+   0.0,
+   16.0
+  ]
+ },
+ "canon_55": {
+  "nom": "Couronne de givre",
+  "taille": [
+   9.5,
+   11.52,
+   12.4
+  ],
+  "centre": [
+   0.0,
+   5.762,
+   -1.1
+  ],
+  "triangles": 12502,
+  "meshes": [
+   "canon_55_affut",
+   "canon_55_tube",
+   "canon_55_lueur"
+  ],
+  "pack": [
+   "canons_pack3.glb",
+   64.0,
+   0.0,
+   16.0
+  ]
+ },
+ "canon_56": {
+  "nom": "Roche de lave",
+  "taille": [
+   9.5,
+   10.27,
+   11.17
+  ],
+  "centre": [
+   0.0,
+   5.134,
+   -0.335
+  ],
+  "triangles": 12534,
+  "meshes": [
+   "canon_56_affut",
+   "canon_56_tube",
+   "canon_56_lueur"
+  ],
+  "pack": [
+   "canons_pack3.glb",
+   80.0,
+   0.0,
+   16.0
+  ]
+ },
+ "canon_57": {
+  "nom": "Flamme",
+  "taille": [
+   9.5,
+   10.57,
+   13.57
+  ],
+  "centre": [
+   0.0,
+   5.283,
+   -0.475
+  ],
+  "triangles": 6110,
+  "meshes": [
+   "canon_57_affut",
+   "canon_57_tube",
+   "canon_57_lueur"
+  ],
+  "pack": [
+   "canons_pack3.glb",
+   96.0,
+   0.0,
+   16.0
+  ]
+ },
+ "canon_58": {
+  "nom": "Crâne ardent",
+  "taille": [
+   9.5,
+   10.57,
+   12.51
+  ],
+  "centre": [
+   0.0,
+   5.283,
+   -1.005
+  ],
+  "triangles": 6938,
+  "meshes": [
+   "canon_58_affut",
+   "canon_58_tube",
+   "canon_58_lueur"
+  ],
+  "pack": [
+   "canons_pack3.glb",
+   112.0,
+   0.0,
+   16.0
+  ]
+ },
+ "canon_59": {
+  "nom": "Volcan",
+  "taille": [
+   9.5,
+   10.57,
+   12.51
+  ],
+  "centre": [
+   0.0,
+   5.283,
+   -1.005
+  ],
+  "triangles": 7380,
+  "meshes": [
+   "canon_59_affut",
+   "canon_59_tube",
+   "canon_59_lueur"
+  ],
+  "pack": [
+   "canons_pack3.glb",
+   128.0,
+   0.0,
+   16.0
+  ]
+ },
+ "canon_60": {
+  "nom": "Dragon de feu",
+  "taille": [
+   12.25,
+   10.4,
+   11.81
+  ],
+  "centre": [
+   -0.125,
+   5.202,
+   -0.653
+  ],
+  "triangles": 8512,
+  "meshes": [
+   "canon_60_affut",
+   "canon_60_tube",
+   "canon_60_lueur"
+  ],
+  "pack": [
+   "canons_pack3.glb",
+   144.0,
+   0.0,
+   16.0
+  ]
+ },
+ "canon_61": {
+  "nom": "Chauve-souris",
+  "taille": [
+   12.25,
+   10.46,
+   11.81
+  ],
+  "centre": [
+   -0.125,
+   5.23,
+   -0.653
+  ],
+  "triangles": 6966,
+  "meshes": [
+   "canon_61_affut",
+   "canon_61_tube",
+   "canon_61_lueur"
+  ],
+  "pack": [
+   "canons_pack4.glb",
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "canon_62": {
+  "nom": "Toile d'araignée",
+  "taille": [
+   10.0,
+   11.68,
+   11.94
+  ],
+  "centre": [
+   0.0,
+   5.842,
+   -0.721
+  ],
+  "triangles": 9240,
+  "meshes": [
+   "canon_62_affut",
+   "canon_62_tube",
+   "canon_62_lueur"
+  ],
+  "pack": [
+   "canons_pack4.glb",
+   16.0,
+   0.0,
+   0.0
+  ]
+ },
+ "canon_63": {
+  "nom": "Fantôme",
+  "taille": [
+   10.5,
+   10.69,
+   11.62
+  ],
+  "centre": [
+   0.0,
+   5.344,
+   -0.812
+  ],
+  "triangles": 10026,
+  "meshes": [
+   "canon_63_affut",
+   "canon_63_tube",
+   "canon_63_lueur"
+  ],
+  "pack": [
+   "canons_pack4.glb",
+   32.0,
+   0.0,
+   0.0
+  ]
+ },
+ "canon_64": {
+  "nom": "Chaudron",
+  "taille": [
+   9.5,
+   10.69,
+   12.93
+  ],
+  "centre": [
+   0.0,
+   5.344,
+   -0.157
+  ],
+  "triangles": 9702,
+  "meshes": [
+   "canon_64_affut",
+   "canon_64_tube",
+   "canon_64_lueur"
+  ],
+  "pack": [
+   "canons_pack4.glb",
+   48.0,
+   0.0,
+   0.0
+  ]
+ },
+ "canon_65": {
+  "nom": "Œil hanté",
+  "taille": [
+   10.0,
+   11.68,
+   11.81
+  ],
+  "centre": [
+   0.0,
+   5.842,
+   -0.653
+  ],
+  "triangles": 11758,
+  "meshes": [
+   "canon_65_affut",
+   "canon_65_tube",
+   "canon_65_lueur"
+  ],
+  "pack": [
+   "canons_pack4.glb",
+   64.0,
+   0.0,
+   0.0
+  ]
+ },
+ "canon_66": {
+  "nom": "Pièce d'or",
+  "taille": [
+   10.0,
+   10.46,
+   11.17
+  ],
+  "centre": [
+   0.0,
+   5.23,
+   -0.335
+  ],
+  "triangles": 5652,
+  "meshes": [
+   "canon_66_affut",
+   "canon_66_tube"
+  ],
+  "pack": [
+   "canons_pack4.glb",
+   80.0,
+   0.0,
+   0.0
+  ]
+ },
+ "canon_67": {
+  "nom": "Lingot",
+  "taille": [
+   9.5,
+   10.5,
+   11.68
+  ],
+  "centre": [
+   0.0,
+   5.249,
+   -0.591
+  ],
+  "triangles": 5830,
+  "meshes": [
+   "canon_67_affut",
+   "canon_67_tube"
+  ],
+  "pack": [
+   "canons_pack4.glb",
+   96.0,
+   0.0,
+   0.0
+  ]
+ },
+ "canon_68": {
+  "nom": "Couronne",
+  "taille": [
+   9.5,
+   10.57,
+   11.97
+  ],
+  "centre": [
+   0.0,
+   5.283,
+   -0.733
+  ],
+  "triangles": 6684,
+  "meshes": [
+   "canon_68_affut",
+   "canon_68_tube",
+   "canon_68_lueur"
+  ],
+  "pack": [
+   "canons_pack4.glb",
+   112.0,
+   0.0,
+   0.0
+  ]
+ },
+ "canon_69": {
+  "nom": "Trophée",
+  "taille": [
+   12.25,
+   10.69,
+   11.63
+  ],
+  "centre": [
+   -0.125,
+   5.344,
+   -0.778
+  ],
+  "triangles": 6790,
+  "meshes": [
+   "canon_69_affut",
+   "canon_69_tube"
+  ],
+  "pack": [
+   "canons_pack4.glb",
+   128.0,
+   0.0,
+   0.0
+  ]
+ },
+ "canon_70": {
+  "nom": "Horloge royale",
+  "taille": [
+   10.0,
+   11.23,
+   11.72
+  ],
+  "centre": [
+   0.0,
+   5.613,
+   -0.858
+  ],
+  "triangles": 7878,
+  "meshes": [
+   "canon_70_affut",
+   "canon_70_tube"
+  ],
+  "pack": [
+   "canons_pack4.glb",
+   144.0,
+   0.0,
+   0.0
+  ]
+ },
+ "canon_71": {
+  "nom": "Émeraude",
+  "taille": [
+   10.0,
+   10.88,
+   11.81
+  ],
+  "centre": [
+   0.0,
+   5.44,
+   -0.809
+  ],
+  "triangles": 6872,
+  "meshes": [
+   "canon_71_affut",
+   "canon_71_tube",
+   "canon_71_lueur"
+  ],
+  "pack": [
+   "canons_pack4.glb",
+   0.0,
+   0.0,
+   16.0
+  ]
+ },
+ "canon_72": {
+  "nom": "Rubis",
+  "taille": [
+   10.0,
+   10.94,
+   11.79
+  ],
+  "centre": [
+   0.0,
+   5.471,
+   -0.797
+  ],
+  "triangles": 8140,
+  "meshes": [
+   "canon_72_affut",
+   "canon_72_tube",
+   "canon_72_lueur"
+  ],
+  "pack": [
+   "canons_pack4.glb",
+   16.0,
+   0.0,
+   16.0
+  ]
+ },
+ "canon_73": {
+  "nom": "Saphir",
+  "taille": [
+   10.0,
+   11.52,
+   12.4
+  ],
+  "centre": [
+   0.0,
+   5.762,
+   -1.1
+  ],
+  "triangles": 9236,
+  "meshes": [
+   "canon_73_affut",
+   "canon_73_tube",
+   "canon_73_lueur"
+  ],
+  "pack": [
+   "canons_pack4.glb",
+   32.0,
+   0.0,
+   16.0
+  ]
+ },
+ "canon_74": {
+  "nom": "Diamant",
+  "taille": [
+   10.0,
+   11.52,
+   12.4
+  ],
+  "centre": [
+   0.0,
+   5.762,
+   -1.1
+  ],
+  "triangles": 7462,
+  "meshes": [
+   "canon_74_affut",
+   "canon_74_tube",
+   "canon_74_lueur"
+  ],
+  "pack": [
+   "canons_pack4.glb",
+   48.0,
+   0.0,
+   16.0
+  ]
+ },
+ "canon_75": {
+  "nom": "Géode d'améthyste",
+  "taille": [
+   10.0,
+   11.52,
+   12.4
+  ],
+  "centre": [
+   0.0,
+   5.762,
+   -1.1
+  ],
+  "triangles": 13862,
+  "meshes": [
+   "canon_75_affut",
+   "canon_75_tube",
+   "canon_75_lueur"
+  ],
+  "pack": [
+   "canons_pack4.glb",
+   64.0,
+   0.0,
+   16.0
+  ]
+ },
+ "canon_76": {
+  "nom": "Nuage",
+  "taille": [
+   12.25,
+   10.88,
+   11.62
+  ],
+  "centre": [
+   -0.125,
+   5.44,
+   -0.812
+  ],
+  "triangles": 9288,
+  "meshes": [
+   "canon_76_affut",
+   "canon_76_tube"
+  ],
+  "pack": [
+   "canons_pack4.glb",
+   80.0,
+   0.0,
+   16.0
+  ]
+ },
+ "canon_77": {
+  "nom": "Éclair",
+  "taille": [
+   10.5,
+   11.23,
+   11.75
+  ],
+  "centre": [
+   0.0,
+   5.613,
+   -0.819
+  ],
+  "triangles": 11342,
+  "meshes": [
+   "canon_77_affut",
+   "canon_77_tube",
+   "canon_77_lueur"
+  ],
+  "pack": [
+   "canons_pack4.glb",
+   96.0,
+   0.0,
+   16.0
+  ]
+ },
+ "canon_78": {
+  "nom": "Soleil",
+  "taille": [
+   10.5,
+   10.94,
+   11.69
+  ],
+  "centre": [
+   0.0,
+   5.471,
+   -0.846
+  ],
+  "triangles": 11214,
+  "meshes": [
+   "canon_78_affut",
+   "canon_78_tube",
+   "canon_78_lueur"
+  ],
+  "pack": [
+   "canons_pack4.glb",
+   112.0,
+   0.0,
+   16.0
+  ]
+ },
+ "canon_79": {
+  "nom": "Lune",
+  "taille": [
+   10.5,
+   10.88,
+   11.46
+  ],
+  "centre": [
+   0.0,
+   5.44,
+   -0.732
+  ],
+  "triangles": 9874,
+  "meshes": [
+   "canon_79_affut",
+   "canon_79_tube",
+   "canon_79_lueur"
+  ],
+  "pack": [
+   "canons_pack4.glb",
+   128.0,
+   0.0,
+   16.0
+  ]
+ },
+ "canon_80": {
+  "nom": "Arc-en-ciel",
+  "taille": [
+   12.25,
+   10.88,
+   11.62
+  ],
+  "centre": [
+   -0.125,
+   5.44,
+   -0.812
+  ],
+  "triangles": 10862,
+  "meshes": [
+   "canon_80_affut",
+   "canon_80_tube"
+  ],
+  "pack": [
+   "canons_pack4.glb",
+   144.0,
+   0.0,
+   16.0
+  ]
+ },
+ "canon_81": {
+  "nom": "Planète Terre",
+  "taille": [
+   10.0,
+   11.26,
+   11.16
+  ],
+  "centre": [
+   0.0,
+   5.632,
+   -0.337
+  ],
+  "triangles": 7494,
+  "meshes": [
+   "canon_81_affut",
+   "canon_81_tube",
+   "canon_81_lueur"
+  ],
+  "pack": [
+   "canons_pack5.glb",
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "canon_82": {
+  "nom": "Planète rouge",
+  "taille": [
+   10.0,
+   11.26,
+   11.84
+  ],
+  "centre": [
+   0.0,
+   5.632,
+   -0.674
+  ],
+  "triangles": 7782,
+  "meshes": [
+   "canon_82_affut",
+   "canon_82_tube",
+   "canon_82_lueur"
+  ],
+  "pack": [
+   "canons_pack5.glb",
+   16.0,
+   0.0,
+   0.0
+  ]
+ },
+ "canon_83": {
+  "nom": "Saturne",
+  "taille": [
+   10.0,
+   11.26,
+   10.92
+  ],
+  "centre": [
+   0.0,
+   5.632,
+   -0.46
+  ],
+  "triangles": 7066,
+  "meshes": [
+   "canon_83_affut",
+   "canon_83_tube",
+   "canon_83_lueur"
+  ],
+  "pack": [
+   "canons_pack5.glb",
+   32.0,
+   0.0,
+   0.0
+  ]
+ },
+ "canon_84": {
+  "nom": "Soucoupe",
+  "taille": [
+   10.0,
+   11.26,
+   11.59
+  ],
+  "centre": [
+   0.0,
+   5.632,
+   -0.796
+  ],
+  "triangles": 7828,
+  "meshes": [
+   "canon_84_affut",
+   "canon_84_tube",
+   "canon_84_lueur"
+  ],
+  "pack": [
+   "canons_pack5.glb",
+   48.0,
+   0.0,
+   0.0
+  ]
+ },
+ "canon_85": {
+  "nom": "Comète",
+  "taille": [
+   10.0,
+   11.26,
+   12.51
+  ],
+  "centre": [
+   0.0,
+   5.632,
+   -1.007
+  ],
+  "triangles": 8986,
+  "meshes": [
+   "canon_85_affut",
+   "canon_85_tube",
+   "canon_85_lueur"
+  ],
+  "pack": [
+   "canons_pack5.glb",
+   64.0,
+   0.0,
+   0.0
+  ]
+ },
+ "canon_86": {
+  "nom": "Extraterrestre",
+  "taille": [
+   10.0,
+   11.68,
+   11.59
+  ],
+  "centre": [
+   0.0,
+   5.842,
+   -0.796
+  ],
+  "triangles": 7960,
+  "meshes": [
+   "canon_86_affut",
+   "canon_86_tube",
+   "canon_86_lueur"
+  ],
+  "pack": [
+   "canons_pack5.glb",
+   80.0,
+   0.0,
+   0.0
+  ]
+ },
+ "canon_87": {
+  "nom": "Envahisseur 8 bits",
+  "taille": [
+   10.0,
+   11.26,
+   11.43
+  ],
+  "centre": [
+   0.0,
+   5.632,
+   -0.716
+  ],
+  "triangles": 7784,
+  "meshes": [
+   "canon_87_affut",
+   "canon_87_tube",
+   "canon_87_lueur"
+  ],
+  "pack": [
+   "canons_pack5.glb",
+   96.0,
+   0.0,
+   0.0
+  ]
+ },
+ "canon_88": {
+  "nom": "Réacteur",
+  "taille": [
+   10.0,
+   11.26,
+   10.92
+  ],
+  "centre": [
+   0.0,
+   5.632,
+   -0.46
+  ],
+  "triangles": 8994,
+  "meshes": [
+   "canon_88_affut",
+   "canon_88_tube",
+   "canon_88_lueur"
+  ],
+  "pack": [
+   "canons_pack5.glb",
+   112.0,
+   0.0,
+   0.0
+  ]
+ },
+ "canon_89": {
+  "nom": "Hexagone néon",
+  "taille": [
+   10.0,
+   11.26,
+   11.72
+  ],
+  "centre": [
+   0.0,
+   5.632,
+   -0.858
+  ],
+  "triangles": 11812,
+  "meshes": [
+   "canon_89_affut",
+   "canon_89_tube",
+   "canon_89_lueur"
+  ],
+  "pack": [
+   "canons_pack5.glb",
+   128.0,
+   0.0,
+   0.0
+  ]
+ },
+ "canon_90": {
+  "nom": "Portail",
+  "taille": [
+   10.0,
+   11.68,
+   11.46
+  ],
+  "centre": [
+   0.0,
+   5.842,
+   -0.732
+  ],
+  "triangles": 11642,
+  "meshes": [
+   "canon_90_affut",
+   "canon_90_tube",
+   "canon_90_lueur"
+  ],
+  "pack": [
+   "canons_pack5.glb",
+   144.0,
+   0.0,
+   0.0
+  ]
+ },
+ "canon_91": {
+  "nom": "Étoile filante",
+  "taille": [
+   12.25,
+   11.07,
+   11.94
+  ],
+  "centre": [
+   -0.125,
+   5.536,
+   -0.723
+  ],
+  "triangles": 10172,
+  "meshes": [
+   "canon_91_affut",
+   "canon_91_tube",
+   "canon_91_lueur"
+  ],
+  "pack": [
+   "canons_pack5.glb",
+   0.0,
+   0.0,
+   16.0
+  ]
+ },
+ "canon_92": {
+  "nom": "Galaxie",
+  "taille": [
+   10.0,
+   11.07,
+   11.72
+  ],
+  "centre": [
+   0.0,
+   5.536,
+   -0.763
+  ],
+  "triangles": 11132,
+  "meshes": [
+   "canon_92_affut",
+   "canon_92_tube",
+   "canon_92_lueur"
+  ],
+  "pack": [
+   "canons_pack5.glb",
+   16.0,
+   0.0,
+   16.0
+  ]
+ },
+ "canon_93": {
+  "nom": "Supernova",
+  "taille": [
+   10.0,
+   11.07,
+   11.69
+  ],
+  "centre": [
+   0.0,
+   5.536,
+   -0.846
+  ],
+  "triangles": 8114,
+  "meshes": [
+   "canon_93_affut",
+   "canon_93_tube",
+   "canon_93_lueur"
+  ],
+  "pack": [
+   "canons_pack5.glb",
+   32.0,
+   0.0,
+   16.0
+  ]
+ },
+ "canon_94": {
+  "nom": "Nébuleuse",
+  "taille": [
+   12.25,
+   11.23,
+   11.62
+  ],
+  "centre": [
+   -0.125,
+   5.613,
+   -0.812
+  ],
+  "triangles": 13404,
+  "meshes": [
+   "canon_94_affut",
+   "canon_94_tube",
+   "canon_94_lueur"
+  ],
+  "pack": [
+   "canons_pack5.glb",
+   48.0,
+   0.0,
+   16.0
+  ]
+ },
+ "canon_95": {
+  "nom": "Trou noir",
+  "taille": [
+   10.0,
+   11.68,
+   11.46
+  ],
+  "centre": [
+   0.0,
+   5.842,
+   -0.732
+  ],
+  "triangles": 8540,
+  "meshes": [
+   "canon_95_affut",
+   "canon_95_tube",
+   "canon_95_lueur"
+  ],
+  "pack": [
+   "canons_pack5.glb",
+   64.0,
+   0.0,
+   16.0
+  ]
+ },
+ "canon_96": {
+  "nom": "Œil du néant",
+  "taille": [
+   10.0,
+   11.68,
+   11.56
+  ],
+  "centre": [
+   0.0,
+   5.842,
+   -0.778
+  ],
+  "triangles": 15076,
+  "meshes": [
+   "canon_96_affut",
+   "canon_96_tube",
+   "canon_96_lueur"
+  ],
+  "pack": [
+   "canons_pack5.glb",
+   80.0,
+   0.0,
+   16.0
+  ]
+ },
+ "canon_97": {
+  "nom": "Séraphin",
+  "taille": [
+   12.25,
+   11.07,
+   11.72
+  ],
+  "centre": [
+   -0.125,
+   5.536,
+   -0.858
+  ],
+  "triangles": 10060,
+  "meshes": [
+   "canon_97_affut",
+   "canon_97_tube",
+   "canon_97_lueur"
+  ],
+  "pack": [
+   "canons_pack5.glb",
+   96.0,
+   0.0,
+   16.0
+  ]
+ },
+ "canon_98": {
+  "nom": "Dragon cosmique",
+  "taille": [
+   12.25,
+   11.07,
+   11.56
+  ],
+  "centre": [
+   -0.125,
+   5.536,
+   -0.778
+  ],
+  "triangles": 11042,
+  "meshes": [
+   "canon_98_affut",
+   "canon_98_tube",
+   "canon_98_lueur"
+  ],
+  "pack": [
+   "canons_pack5.glb",
+   112.0,
+   0.0,
+   16.0
+  ]
+ },
+ "canon_99": {
+  "nom": "Prisme arc-en-ciel",
+  "taille": [
+   10.0,
+   11.52,
+   12.4
+  ],
+  "centre": [
+   0.0,
+   5.762,
+   -1.1
+  ],
+  "triangles": 10346,
+  "meshes": [
+   "canon_99_affut",
+   "canon_99_tube",
+   "canon_99_lueur"
+  ],
+  "pack": [
+   "canons_pack5.glb",
+   128.0,
+   0.0,
+   16.0
+  ]
+ },
+ "canon_100": {
+  "nom": "Infini",
+  "taille": [
+   12.25,
+   10.94,
+   11.94
+  ],
+  "centre": [
+   -0.125,
+   5.471,
+   -0.723
+  ],
+  "triangles": 13036,
+  "meshes": [
+   "canon_100_affut",
+   "canon_100_tube",
+   "canon_100_lueur"
+  ],
+  "pack": [
+   "canons_pack5.glb",
+   144.0,
+   0.0,
+   16.0
+  ]
+ }
+}

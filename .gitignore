@@ -43,3 +43,8 @@ desktop.ini
 *.mkv
 *.psd
 *.log
+
+# Modèles et aperçus générés par jeux/02-tycoon-zoo/outils-3d (lourds)
+jeux/02-tycoon-zoo/assets/**/*.glb
+jeux/02-tycoon-zoo/assets/**/apercu_*.png
+__pycache__/

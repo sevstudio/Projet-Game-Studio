@@ -1,0 +1,477 @@
+{
+ "poussin": {
+  "triangles": 700,
+  "taille_xyz": [
+   2.59,
+   2.71,
+   3.61
+  ],
+  "pivots": {
+   "poussin_corps": [
+    0.0,
+    0.048,
+    1.105
+   ],
+   "poussin_tete": [
+    0.0,
+    -0.207,
+    1.785
+   ],
+   "poussin_aileG": [
+    0.892,
+    0.133,
+    1.488
+   ],
+   "poussin_aileD": [
+    -0.892,
+    0.133,
+    1.488
+   ],
+   "poussin_queue": [
+    0.0,
+    0.983,
+    1.36
+   ],
+   "poussin_patte1": [
+    0.51,
+    -0.334,
+    0.553
+   ],
+   "poussin_patte2": [
+    -0.51,
+    -0.334,
+    0.553
+   ],
+   "poussin_patte3": [
+    0.51,
+    0.558,
+    0.553
+   ],
+   "poussin_patte4": [
+    -0.51,
+    0.558,
+    0.553
+   ]
+  }
+ },
+ "grenouille": {
+  "triangles": 1008,
+  "taille_xyz": [
+   2.78,
+   2.81,
+   3.52
+  ],
+  "pivots": {
+   "grenouille_corps": [
+    0.0,
+    0.279,
+    1.075
+   ],
+   "grenouille_tete": [
+    0.0,
+    -0.112,
+    1.662
+   ],
+   "grenouille_patte1": [
+    0.929,
+    -0.455,
+    0.635
+   ],
+   "grenouille_patte2": [
+    -0.929,
+    -0.455,
+    0.635
+   ],
+   "grenouille_patte3": [
+    0.929,
+    0.816,
+    0.831
+   ],
+   "grenouille_patte4": [
+    -0.929,
+    0.816,
+    0.831
+   ]
+  }
+ },
+ "renard": {
+  "triangles": 1468,
+  "taille_xyz": [
+   2.64,
+   6.07,
+   5.1
+  ],
+  "pivots": {
+   "renard_corps": [
+    0.0,
+    -0.452,
+    1.492
+   ],
+   "renard_tete": [
+    0.0,
+    -1.225,
+    2.155
+   ],
+   "renard_queue": [
+    0.0,
+    0.93,
+    1.658
+   ],
+   "renard_patte1": [
+    0.663,
+    -1.17,
+    0.939
+   ],
+   "renard_patte2": [
+    -0.663,
+    -1.17,
+    0.939
+   ],
+   "renard_patte3": [
+    0.663,
+    0.543,
+    0.939
+   ],
+   "renard_patte4": [
+    -0.663,
+    0.543,
+    0.939
+   ]
+  }
+ },
+ "panda": {
+  "triangles": 1460,
+  "taille_xyz": [
+   3.89,
+   4.79,
+   5.89
+  ],
+  "pivots": {
+   "panda_corps": [
+    0.0,
+    0.322,
+    1.785
+   ],
+   "panda_tete": [
+    0.0,
+    -0.443,
+    2.805
+   ],
+   "panda_queue": [
+    0.0,
+    1.852,
+    1.912
+   ],
+   "panda_patte1": [
+    1.045,
+    -0.634,
+    1.084
+   ],
+   "panda_patte2": [
+    -1.045,
+    -0.634,
+    1.084
+   ],
+   "panda_patte3": [
+    1.045,
+    1.278,
+    1.084
+   ],
+   "panda_patte4": [
+    -1.045,
+    1.278,
+    1.084
+   ]
+  }
+ },
+ "dragon": {
+  "triangles": 2316,
+  "taille_xyz": [
+   11.14,
+   9.7,
+   8.55
+  ],
+  "pivots": {
+   "dragon_corps": [
+    0.0,
+    -1.087,
+    2.295
+   ],
+   "dragon_tete": [
+    0.0,
+    -2.234,
+    3.672
+   ],
+   "dragon_aileG": [
+    1.53,
+    -0.857,
+    3.366
+   ],
+   "dragon_aileD": [
+    -1.53,
+    -0.857,
+    3.366
+   ],
+   "dragon_queue": [
+    0.0,
+    0.596,
+    1.989
+   ],
+   "dragon_patte1": [
+    1.255,
+    -2.234,
+    1.377
+   ],
+   "dragon_patte2": [
+    -1.255,
+    -2.234,
+    1.377
+   ],
+   "dragon_patte3": [
+    1.255,
+    -0.016,
+    1.377
+   ],
+   "dragon_patte4": [
+    -1.255,
+    -0.016,
+    1.377
+   ]
+  }
+ },
+ "gelee": {
+  "triangles": 844,
+  "taille_xyz": [
+   2.76,
+   2.38,
+   3.71
+  ],
+  "pivots": {
+   "gelee_corps": [
+    0.0,
+    -0.085,
+    0.765
+   ],
+   "gelee_tete": [
+    0.0,
+    -0.085,
+    1.615
+   ],
+   "gelee_patte1": [
+    0.68,
+    -0.808,
+    0.34
+   ],
+   "gelee_patte2": [
+    -0.68,
+    -0.808,
+    0.34
+   ],
+   "gelee_patte3": [
+    0.68,
+    0.638,
+    0.34
+   ],
+   "gelee_patte4": [
+    -0.68,
+    0.638,
+    0.34
+   ]
+  }
+ },
+ "crabe": {
+  "triangles": 1436,
+  "taille_xyz": [
+   5.11,
+   2.65,
+   3.1
+  ],
+  "pivots": {
+   "crabe_corps": [
+    0.0,
+    0.315,
+    1.124
+   ],
+   "crabe_tete": [
+    0.0,
+    -0.37,
+    1.368
+   ],
+   "crabe_pinceG": [
+    1.32,
+    -0.321,
+    1.173
+   ],
+   "crabe_pinceD": [
+    -1.32,
+    -0.321,
+    1.173
+   ],
+   "crabe_patte1": [
+    1.271,
+    0.021,
+    0.88
+   ],
+   "crabe_patte2": [
+    -1.271,
+    0.021,
+    0.88
+   ],
+   "crabe_patte3": [
+    1.271,
+    0.95,
+    0.88
+   ],
+   "crabe_patte4": [
+    -1.271,
+    0.95,
+    0.88
+   ]
+  }
+ },
+ "chouette": {
+  "triangles": 1404,
+  "taille_xyz": [
+   3.93,
+   4.85,
+   5.52
+  ],
+  "pivots": {
+   "chouette_corps": [
+    0.0,
+    -0.715,
+    1.492
+   ],
+   "chouette_tete": [
+    0.0,
+    -0.88,
+    2.542
+   ],
+   "chouette_aileG": [
+    1.16,
+    -0.659,
+    2.265
+   ],
+   "chouette_aileD": [
+    -1.16,
+    -0.659,
+    2.265
+   ],
+   "chouette_queue": [
+    0.0,
+    0.28,
+    1.215
+   ],
+   "chouette_patte1": [
+    0.608,
+    -1.433,
+    0.663
+   ],
+   "chouette_patte2": [
+    -0.608,
+    -1.433,
+    0.663
+   ],
+   "chouette_patte3": [
+    0.608,
+    -0.217,
+    0.663
+   ],
+   "chouette_patte4": [
+    -0.608,
+    -0.217,
+    0.663
+   ]
+  }
+ },
+ "licorne": {
+  "triangles": 1728,
+  "taille_xyz": [
+   3.02,
+   6.54,
+   7.05
+  ],
+  "pivots": {
+   "licorne_corps": [
+    0.0,
+    -0.044,
+    2.168
+   ],
+   "licorne_tete": [
+    0.0,
+    -1.064,
+    2.932
+   ],
+   "licorne_queue": [
+    0.0,
+    1.55,
+    2.55
+   ],
+   "licorne_patte1": [
+    0.765,
+    -1.064,
+    1.466
+   ],
+   "licorne_patte2": [
+    -0.765,
+    -1.064,
+    1.466
+   ],
+   "licorne_patte3": [
+    0.765,
+    1.167,
+    1.466
+   ],
+   "licorne_patte4": [
+    -0.765,
+    1.167,
+    1.466
+   ]
+  }
+ },
+ "leviathan": {
+  "triangles": 2284,
+  "taille_xyz": [
+   8.26,
+   11.2,
+   8.01
+  ],
+  "pivots": {
+   "leviathan_corps": [
+    0.0,
+    -0.719,
+    2.601
+   ],
+   "leviathan_tete": [
+    0.0,
+    -2.402,
+    3.519
+   ],
+   "leviathan_queue": [
+    0.0,
+    1.423,
+    2.601
+   ],
+   "leviathan_patte1": [
+    1.989,
+    -2.02,
+    1.989
+   ],
+   "leviathan_patte2": [
+    -1.989,
+    -2.02,
+    1.989
+   ],
+   "leviathan_patte3": [
+    1.989,
+    0.734,
+    1.989
+   ],
+   "leviathan_patte4": [
+    -1.989,
+    0.734,
+    1.989
+   ]
+  }
+ }
+}
