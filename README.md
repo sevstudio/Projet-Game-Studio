@@ -39,3 +39,6 @@ Le code réutilisé est rangé dans `vendor/` et ajouté tel quel dans un commit
 3. `cd jeux/01-horreur` puis `rojo serve`, et cliquer sur « Connect » dans le plugin Rojo de Studio.
 
 Les fichiers `.rbxl` ne sont pas versionnés (voir `.gitignore`) : la map est sauvegardée dans le cloud Roblox, le code est ici.
+
+## Jeu 2 : tycoon zoo (prototype)
+`rojo serve jeux/02-tycoon-zoo` sur une place vide ; voir `jeux/02-tycoon-zoo/CONTRAT.md`. Les modèles 3D (`ModelesZoo`) ne sont pas versionnés : ils se régénèrent avec `outils-3d/` et sont dans la place Roblox.

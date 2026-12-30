@@ -1,0 +1,181 @@
+# Contrat client / serveur : tycoon zoo v3 (« Launch for Eggs », nom de travail)
+
+Le serveur décide de tout : argent, xp, achats, zone, jauge, position en vol, cerceaux, tirages, revenus, vente.
+Code : `src/server/Main.server.luau` (demandes), `Chasse.luau` (canon → jauge → vol → œuf), `Entrainement.luau`
+(haltère), `Profils.luau` (sauvegarde). Chiffres : `shared/Reglages`, `Variantes`, `Progression`, `Economie`.
+
+## L'animal
+`{ e, t, m }` : espèce (`Especes.parId[e]` : nom, zone, rang 1 à 3), taille (`normal`, `grand`, `petit`), matière
+(`normal`, `argent`, `or`, `emeraude`, `saphir`, `rubis`, `arcenciel`). Dans le profil et dans `etat.animaux[id]` : plus
+`z` = 0 (inventaire), 1 ou 2 (enclos). **`m` n'est plus une zone et il n'y a plus de poids `p`.**
+Revenu/s = `RARETES[rang].base` (1, 5, 25) × `TAILLES[t].mult` × `MATIERES[m].mult` × 3^(zone − 1) × 1,1^affiche.
+Vente = 60 s de son revenu (sans l'affiche).
+
+## `ReplicatedStorage.Action` (client → serveur)
+Limite : 8 demandes par seconde et par joueur. `diriger` a sa propre limite : 20 par seconde (le client en envoie
+15 au plus). Types et bornes vérifiés ; demande inconnue ignorée.
+
+| Demande | Arguments | Vérifications du serveur |
+|---|---|---|
+| `demanderEtat` | | |
+| `premierOeuf` | | une seule fois ; l'animal Rare de la zone 1 |
+| `lancer` | | premier œuf ouvert ; moins de 10 animaux en inventaire ; pas en chasse. De partout. Zone = `zoneMax(force)` |
+| `arreterJauge` | | phase en cours ; instant mesuré par le serveur (ping rendu ≤ 0,25 s) |
+| `diriger` | x | en vol seulement ; x = **position latérale visée**, -1 (gauche) à 1 (droite), 0 = axe |
+| `tenir` | id ou nil | animal de l'inventaire (z = 0) ; pas en chasse. nil : ranger |
+| `vendre` | id | animal de l'inventaire ; pas en chasse ; joueur dans un volume `ZoneVente` |
+| `placer` | id, enclos 0/1/2 | animal possédé ; capacité (0 : dix cases) ; pas en chasse |
+| `placerMeilleurs` | | pas en chasse ; les autres tiennent dans les dix cases |
+| `acheterHaltere` / `acheterCanon` | | le suivant dans la liste ; argent ; pas en chasse |
+| `arreterHaltere` | | repose l'haltère ; on reprend en ressortant puis en revenant sur le tapis |
+| `remplacerZone` | enclos, décor | enclos ouvert ; pas en chasse ; décor débloqué ; cases libres ; prix |
+| `acheterOeuf` | | à 16 studs au plus d'un volume `Boutique` ; inventaire ; prix ; pas en chasse. Œuf de la zone atteinte |
+| `quotidienne` | | une fois par jour (date UTC) |
+
+Supprimé : `vendreGroupe`.
+Achats au sol (`palier`, `affiche`, `haltere`, `canon`) : **aucune demande du client**. Le serveur regarde qui
+marche sur les boutons de son propre terrain (un achat par passage).
+
+## Repères de la carte (CollectionService, bloc ou modèle, posés par `shared/Monde`)
+- `AllerCanon` : marcher dessus = `lancer` (un départ par passage).
+- `ZoneVente` : volume où `vendre` est accepté (8 studs de marge en hauteur, aucune sur les côtés).
+- `Boutique` : `acheterOeuf` est accepté à 16 studs au plus. La fenêtre s'ouvre par le bouton « Œufs » du HUD.
+
+## `ReplicatedStorage.PasserVol` (client → serveur)
+Sans argument : « passer ». Raccourcit seulement l'attente en cours (entrée dans le canon, marche, tirage, écran
+d'adoption). **Sans effet pendant l'écran noir et le vol**. N'y gagne rien d'autre.
+
+## Une chasse, dans l'ordre (`ReplicatedStorage.Evenement`, serveur → client)
+Tous les temps `debut` sont en `workspace:GetServerTimeNow()`. Dernière colonne : fonction appelée.
+
+| Événement | Données | Appel fait par `Main.client` |
+|---|---|---|
+| `versCanon` | `duree` (0,6 s). `EnChasse` vient de passer à vrai | écran noir fait dans `Main.client` ; il s'ouvre en 0,4 s à `entreeCanon` |
+| `entreeCanon` | `canon` (1-100), `zone` (rang), `zoneId`, `nom`, `duree` (4,4 s), `pied` (Vector3 au sol), `bouche` (CFrame de la racine dans le tube, regard = sens du tir), `origine` (= `Piste.aire(zone)`) | `Canon.entrer(data)` |
+| `jauge` | `phase = "lancer"`, `debut`, `periode`, `max = 20`, `duree` | `Jauge.montrer(data)` |
+| `jaugeFin` | `valeur` (1-20), `chance` (**au départ**, en zone 1) | `Jauge.fin(data)` |
+| `vol` | `depart` (racine dans le canon), `arrivee` (racine sur l'aire de la zone), `debut` (**dans le futur** : coup de feu), `duree`, `zone`, `zoneId`, `nom`, `origine`, `largeur` (studs), `rayon` (studs), `vitesse`, `canon`, `valeur`, `chance` (à l'arrivée, sans cerceau), `cerceaux = {{t, x, bonus}}` (trois) | `Vol.demarrer(data)` |
+| `cerceau` | `i`, `bonus` (somme depuis le départ), `chance` (à l'arrivée, avec ces cerceaux). Seulement si passé | `Vol.cerceau(data)` |
+| `atterrissage` | `aire`, `nid` (Vector3 au sol), `zone`, `zoneId`, `nom`, `chance`, `duree` (7 s, marche comprise), `premiere` (bool : expliquer), **`oeuf` (palier 1 à 5, déjà tiré)** ; l'animal n'est pas envoyé ici | `Cinematique.atterrissage(data)` |
+| `tirage` | `oeuf` (le même), `e`, `t`, `m`, `chance`, `duree`, `ici`, `nid`, `zone`, `premiere` | `Cinematique.tirage(data)` |
+| `revelation` | `id`, `e`, `t`, `m`, `oeuf`, `zone`, `chance` (nil : œuf offert), `chasse` | `Revelation.ajouter(data)` |
+| `finChasse` | rien | `Cinematique.fin()`, `Revelation.finChasse()` |
+| `arrivee` | position au zoo | `Cinematique.arrivee(position)` |
+
+Un module ou une fonction absente est ignoré : le serveur avance seul, la chasse se termine toujours.
+
+- **Qui bouge le personnage** : pendant `entreeCanon`, `vol` et la marche, la racine n'est **pas ancrée** et le
+  client l'anime (à lui de couper les contrôles). Pendant la jauge, le tirage et la révélation le serveur l'ancre
+  (dans le tube à `bouche`, puis devant le nid). Le serveur repose lui-même le joueur à la fin de chaque étape.
+- **Trajectoire** : un seul vol continu au-dessus de la piste (`shared/Piste`), sans coupe. À l'instant t (secondes
+  depuis `debut`), avancée = `t / duree` de `depart` à `arrivee`, vers -Z. `duree` = `Economie.dureeVol(zone)` = 6 +
+  0,3 × zone (6,3 s à la zone 1, 27 s à la zone 70). La hauteur (arc) est libre côté client. Décalage latéral en studs
+  = `x * largeur`, par rapport à la droite `depart` → `arrivee` ; droite de l'écran = +X.
+- **Zones traversées** : `Piste.zoneA(position.Z)` ; nom, emoji, couleur dans `Progression.zone(i)`. Chance à montrer
+  au-dessus de la zone k : `Economie.chanceLancer(canon, valeur, bonus, k)` (`bonus` : 0, puis celui du dernier `cerceau`).
+- **Latéral** : même calcul des deux côtés, `Economie.glisser(x, cible, dt)` (vitesse plafonnée `vitesse`, en
+  largeurs par seconde). x part de 0. Au clavier : viser ±1 tant que la touche est tenue, viser **sa position
+  actuelle** quand elle est lâchée. Au toucher : viser la position du doigt.
+- **Cerceaux** : trois au plus, à 30 %, 55 % et 80 % du vol, +5 %, +5 % et +10 % de la chance. Passé si l'écart
+  latéral à l'instant t est ≤ `rayon`. Le serveur valide avec les `diriger` reçus (ping rendu).
+- **Zone** : aire `Piste.aire(i)`, nid `Piste.nid(i)`. Il faut un sol **posé par le serveur** (DÉCOR) sous chaque aire
+  et nid. Une zone est partagée : deux joueurs peuvent être au même nid.
+- `Reglages.NID_JAUGE = false` : la jauge du nid est coupée. À `true`, un second `jauge` (`phase = "nid"`, `centre`,
+  `largeur`, `oeuf`, `e`, `t`, `m`, `nid`, `maman`) suit le tirage, et `jaugeFin` porte `resultat`.
+
+Autres événements : `etat`, `message`, `horsLigne`, **`vente` {`total`}** → `Hud.vente(data)`,
+`achat` (`palier`, `affiche`, `haltere`, `canon`, `oeuf`, `cadeau`, `objectif`).
+`etat` : `animaux`, `palier`, `themes`, `index`, `force`, `haltere`, `canon`, `affiche`, `meilleurRevenu`,
+`premierOeuf`, `lancers`, `quotidienne`. `index["e;t;m"] = true` pour chaque variante déjà obtenue.
+
+## Œufs, chance, tirage (`shared/Economie`)
+1. `chance = chanceZone(zone) × canon × (1 + jauge / 20) × (1 + bonus des cerceaux)`, `chanceZone(i)` = 1,04^(i − 1).
+2. Le palier de l'œuf (1 à 5) est tiré : poids de `Reglages.OEUFS` × chance^pente. Il est montré dès l'atterrissage.
+3. Dans l'œuf : rang de l'espèce, taille et matière, trois tirages. Plus le palier est haut, plus les rares pèsent.
+   Un bel œuf promet donc sans garantir.
+
+| Œuf | chance ×1 | ×2,4 (premier lancer parfait) | ×100 | ×10 000 | légendaire dedans | variante dedans |
+|---|---|---|---|---|---|---|
+| 1 Simple | 60,0 % | 51,4 % | 12,9 % | 0,4 % | 1,0 % | 22,2 % |
+| 2 Joli | 25,0 % | 26,7 % | 17,0 % | 1,6 % | 5,0 % | 37,6 % |
+| 3 Brillant | 10,0 % | 13,3 % | 21,5 % | 6,5 % | 14,3 % | 53,0 % |
+| 4 Royal | 4,0 % | 6,6 % | 27,2 % | 26,1 % | 28,0 % | 64,0 % |
+| 5 Légende | 1,0 % | 2,1 % | 21,5 % | 65,3 % | 45,0 % | 73,7 % |
+
+Fonctions : `chancesOeufs(chance)` (parts, total 1), `chances(chance)` (% des trois rangs, total 100),
+`unSur(chance, animal)` (« 1 sur N » de `{e, t, m}`), `especeDe(zone, rang)`, `tirerOeuf`, `tirerAnimal`.
+`Reglages.RARETES` a **trois** entrées (rangs). `DUREE_TIRAGE` et `DUREE_ADOPTION` ont **cinq** entrées (palier d'œuf) ;
+l'éclosion dure `ECLOSION_BASE + ECLOSION_PAS × oeuf`. Supprimés : `famille`, `tirerRarete`, `tirerPoids`.
+Aucun Robux dans la chance.
+
+## Coin haltère (devant le zoo, à gauche)
+Enfants directs de `workspace.Zoo<terrain>` :
+- `ZoneForce` : tapis (BasePart), tag `ZoneForce`, attributs `Terrain`, `Haltere` (1-100).
+- `PlaceHaltere` : repère invisible, tag `PlaceHaltere`, attributs `Terrain`, `Haltere`. Son CFrame = centre de la
+  barre posée sur son support ; l'axe long de la barre suit X. Le client y pose `ModelesZoo.haltere_<i>` (ou son
+  repli en blocs), le cache quand le propriétaire s'entraîne et le met dans ses mains.
+- `PlaceCanon` : repère invisible, tag `PlaceCanon`, attributs `Terrain`, `Canon`. CFrame = `Carte.canon(terrain)`, au
+  sol, regard = sens du tir (-Z).
+
+Entraînement : aucune demande. Quand la racine du propriétaire est sur le tapis (vivant, hors chasse), une levée dure
+`Reglages.DUREE_LEVEE` et rapporte `ForceGain` xp **à la fin de la levée**. Phase de l'animation :
+`((GetServerTimeNow() - EntraineDebut) / DUREE_LEVEE) % 1`.
+
+## Attributs du joueur
+`Argent`, `Revenu`, `Force` (niveau), `ForceXp`, `ForceBesoin`, `ForceGain` (xp par levée), `Haltere`, `Canon`,
+`Zone` (la plus loin atteinte), `Entraine`, `EntraineDebut`, `Terrain` (1 à 4), `EnChasse`, **`EnMain`** (« e;t;m » ou « »),
+`ObjectifGenre`, `ObjectifFait`, `ObjectifTotal`, `ObjectifPrix`.
+Boutons (tag `BoutonAchat`) : `Achat`, `Prix`, `Bloque`. Animaux (tag `Animal`) : `Id`, `Min`, `Max`.
+Supprimés des zoos : stand à œufs, point de vente, invite du canon.
+
+## Objectifs courts
+`Reglages.OBJECTIFS`, en boucle sans fin (lancer 1, gagner 5 niveaux, acheter 1 objet, passer 2 cerceaux) : comptés et
+payés par le serveur (15 s de revenu, 40 $ au moins), affichés par le HUD avec les attributs `Objectif…`.
+
+## Progression (`shared/Progression.luau`)
+`HALTERES[1..100] = {id, nom, gain, prix}`, `CANONS[1..100] = {id, nom, chance, prix}`, `zone(i)`, `forceZone(i)`,
+`multZone(i)`, `xpNiveau(n)`, `zoneMax(force)`. Niveaux et argent sans plafond de jeu (1e300 : limite technique).
+Formules (chiffres dans `Reglages`) : xp du niveau n = 20 × 1,027^n × (1 + n / 47)^2,82 ; gain = 10 × 1,2^(i-1) par levée
+d'une seconde ; prix = base (40 ou 150) × 2,9^(i-2) × (i-1)^3,35 ; canon : chance × 1,08^(i-1) ; zone i au niveau
+10 × (i-1), revenus × 3^(i-1). Affiche : revenu × 1,1 à chaque niveau, prix 500 × 1,6^n, sans fin : c'est elle qui fait
+encore monter le revenu après la zone 70.
+
+## Temps **simulés** (`python outils-economie/simulation.py` ; calcul, à vérifier avec de vrais joueurs)
+Temps de jeu effectif. « Borne » : personne ne peut faire mieux (animaux parfaits dès l'arrivée dans chaque zone,
+argent jamais dépensé, entraînement sans arrêt et un lancer toutes les 13 s en même temps). « Idéal » : 24 h sur 24,
+toujours 20 à la jauge, trois cerceaux, toutes les scènes passées, la meilleure de 400 façons de jouer.
+
+| Zone | Borne (chance parfaite) | Idéal (médiane) | Idéal le plus rapide | Normal (médiane) |
+|---|---|---|---|---|
+| 2 | 13 s | 3 min | 39 s | 26 s |
+| 3 | 32 s | 7 min | 2 min | 2 min |
+| 5 | 2 min | 11 min | 6 min | 10 min |
+| 7 | 4 min | 24 min | 17 min | 25 min |
+| 10 | 11 min | 54 min | 48 min | 72 min |
+| 15 | 39 min | 3,0 h | 2,7 h | 3,6 h |
+| 20 | 1,8 h | 7,2 h | 6,6 h | 8,3 h |
+| 25 | 4,0 h | 15 h | 14 h | 17 h |
+| 30 | 8,0 h | 27 h | 26 h | 32 h |
+| 40 | 26 h | 75 h | 75 h | 88 h |
+| 50 | 70 h | 184 h | 180 h | 212 h |
+| 60 | 164 h | 400 h | 396 h | 459 h |
+| 65 | 243 h | 573 h | 571 h | 659 h |
+| 70 | 351 h | 814 h | 805 h | 931 h |
+
+Premier achat au bout de 8 s, premier œuf du canon à 15 s (idéal) ou 80 s (normal). 14 jours = 336 h : même la borne ne les
+passe pas. Un joueur normal à 2 h par jour atteint la zone 20 en 4 jours et la zone 30 en 16 jours. Sans plafond : en restant à la
+zone 70, le revenu fait ×3,5 en 100 h, ×6 en 300 h et ×15 en 1000 h.
+
+## Sauvegarde
+DataStore `TycoonZoo_v1`, clé `User_<id>`, **version 3**. Toutes les 60 s, au départ (3 essais) et à la fermeture.
+Verrou de session (`session`, `verrou`) : un autre serveur attend qu'il soit rendu ou périmé (90 s), 4 essais.
+Migration v1 et v2 → v3 (`Economie.migrer`) : même zone atteinte (force convertie), mêmes haltère, canon, affiche,
+enclos et argent. Chaque animal garde son espèce, sauf si elle vit maintenant dans une zone moins riche que celle où il
+était né : il devient alors l'animal de même rang de cette zone. Sa taille et sa matière sont choisies pour rapporter au
+moins autant qu'avant (au mieux ×1125 : un ancien Divin ou Cosmique peut perdre). La réserve (20) devient
+l'inventaire (10) : les animaux en trop restent dans le profil et prennent les cases qui se libèrent.
+Profil nettoyé au chargement (`Economie.nettoyer`) ; les animaux inconnus sont gardés dans `ecartes`.
+Chargement raté en jeu publié : profil provisoire, rien n'est écrit, le joueur est prévenu.
+
+## Test (Studio seulement)
+`game.ServerStorage.TestStudio:Invoke(joueur, champ, valeur)`, champ = `argent`, `force`, `palier`, `haltere`, `canon`.

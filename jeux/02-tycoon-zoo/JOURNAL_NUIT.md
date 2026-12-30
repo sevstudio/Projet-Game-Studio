@@ -21,3 +21,17 @@ Heures lues sur le PC (fuseau Romance Standard Time = Paris, UTC+1).
 
 - 01:34 : testé en jeu (Studio, 1 joueur) : bienvenue, premier oeuf, placement, revenus, achat du palier, chasse ratée et réussie (lancer parfait), achat des haltères, 3 entraînements.
 - À la demande de Romain : code confié à un sous-agent Sonnet (effort moyen), tests et relecture par la session principale ; revue finale par un agent Opus (note, problèmes, axes d'amélioration) après recherche sur le genre.
+- 01:41 : testé en jeu : stand, placement, remplacement de zone, vente (refusée de loin), cadeau unique, monde 2, caméra du nid, créatures détaillées dans les enclos.
+- Demande de Romain : plus de commit (il s'en charge). Deux commits avaient été faits avant : 096bd86 et c0a6a4d (locaux, rien poussé).
+- Demande de Romain : modèles Blender et envoi sur son compte autorisés. Envoi bloqué : les droits Open Cloud exigent une place publiée, et publier n'est pas autorisé. Modèles préparés dans assets/, envoi à faire au réveil.
+- 01:57 : modèles Blender faits (assets/animaux.glb, non envoyés). Revue Opus : 12,5/20 (REVUE_OPUS.md, DOC_GENRE.md). Corrections confiées au sous-agent Sonnet, sans toucher aux chiffres de la fiche.
+- Après la revue Opus : choix de nuit ajustés. Grue à muscles retirée et banc limité à la force 25 (aucun effet au-delà) ; cadeau du jour = 2 min de revenu au lieu de 10. Prix des œufs calculé sur tous les animaux possédés. Chiffres de la fiche inchangés.
+- 02:06 : essai à 2 joueurs et iPhone simulé. Jeu verrouillé en paysage (portrait débordant ; alternative écartée : refaire l'interface). Rapport, JOURNAL.md et coffre écrits.
+
+## Phase 2 (demande de 02:20, voir PLAN_PHASE2.md)
+
+- Décisions : style voxel à plots ; force gratuite sur une zone qu'on améliore (la fiche Équilibrage garde la force payante : remplacée à la demande de Romain) ; besoin d'XP = 10 × 1,40^n, gain 1,6^(zone−1) par seconde, amélioration 300 × 6^(zone−1) ; prix de l'œuf gardé à 120 s de revenu (la revue proposait 30 à 45 s).
+- Modèles voxel et icônes envoyés sur le compte Roblox (autorisé). Pack `ModelesZoo` posé dans la place.
+- Écran verrouillé : Rojo non connecté, code envoyé par un modèle `rbxm` ; aucune capture Studio possible, contrôle du décor par rendu Blender des briques exportées.
+- 02:52 : 27 scripts compilent ; en jeu : force sur zone, amélioration, chasse aux 2 mondes, achats, changement de zone, fenêtres : aucune erreur de script. Place enregistrée (version 6), non publiée.
+- (non vérifié) : rendu des interfaces et des cinématiques, téléphone, sauvegarde (accès API coupé dans cette place).
