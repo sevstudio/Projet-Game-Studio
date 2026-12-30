@@ -5,13 +5,20 @@
 	Date    : 2026-12-30
 ]]
 
-local SUFFIXES = { "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "Dc" }
+-- Jusqu'à 10^63 : la zone 70 rapporte environ 10^46 $/s.
+local SUFFIXES = {
+	"K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No",
+	"Dc", "Ud", "Dd", "Td", "Qad", "Qid", "Sxd", "Spd", "Ocd", "Nod", "Vg",
+}
 
 local Format = {}
 
 function Format.nombre(n: number): string
 	if n ~= n or n <= 0 then
 		return "0"
+	end
+	if n < 10 then -- une décimale pour les petits revenus (« 0,8 »)
+		return (string.format("%.1f", n):gsub("%.0$", ""):gsub("%.", ","))
 	end
 	if n < 1000 then
 		return tostring(math.floor(n))
@@ -24,6 +31,9 @@ function Format.nombre(n: number): string
 	end
 	if rang > #SUFFIXES then
 		local mantisse = n / 10 ^ exposant
+		if mantisse >= 9.995 then -- arrondi, elle donnerait « 10,00 »
+			mantisse, exposant = mantisse / 10, exposant + 1
+		end
 		return (string.format("%.2fe%d", mantisse, exposant):gsub("%.", ","))
 	end
 	local v = n / 1000 ^ rang
@@ -33,7 +43,7 @@ function Format.nombre(n: number): string
 end
 
 function Format.argent(n: number): string
-	return Format.nombre(n) .. " $"
+	return Format.nombre(math.floor(n)) .. " $" -- l'argent reste entier
 end
 
 return Format

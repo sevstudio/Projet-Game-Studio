@@ -1,7 +1,8 @@
 --[[
 	Rôle    : effets dans le monde : constructions qui rebondissent, boutons qui pulsent, prochain
 	          achat visible à travers les murs, invites des autres zoos coupées, flèches du tutoriel
-	          au sol, pièces et confettis, vol, entraînement.
+	          au sol, pièces et confettis, et animations d'ambiance du décor (nuages, eau, drapeaux,
+	          fleurs, objets flottants, moulins, papillons).
 	Origine : ÉCRIT
 	Auteur  : Romain Lesur
 	Date    : 2026-12-30
@@ -12,7 +13,9 @@ local Debris = game:GetService("Debris")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
+local Monde = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Monde"))
 local Ui = require(script.Parent.Ui)
+require(script.Parent.DecorZones) -- se met en route tout seul : la piste est visible dès l'arrivée
 
 local Decor = {}
 
@@ -100,19 +103,44 @@ local function apparaitre(p: BasePart)
 	TweenService:Create(p, TweenInfo.new(0.55, Enum.EasingStyle.Back, Enum.EasingDirection.Out, 0, false, math.random() * 0.25), { Size = taille, CFrame = cf }):Play()
 end
 
+local function grandir(m: Model)
+	local v = Instance.new("NumberValue")
+	v.Value = 0.2
+	m:ScaleTo(0.2)
+	v.Changed:Connect(function(x)
+		if m.Parent then
+			m:ScaleTo(x)
+		end
+	end)
+	local t = TweenService:Create(v, TweenInfo.new(0.55, Enum.EasingStyle.Back), { Value = 1 })
+	t.Completed:Once(function()
+		if m.Parent then
+			m:ScaleTo(1)
+		end
+		v:Destroy()
+	end)
+	t:Play()
+end
+
 local function surveiller(dossier: Instance)
 	local connus = {} -- tout ce qui a déjà été vu à cette place : pas de second rebond
 	local function examiner(p: Instance)
-		if not p:IsA("BasePart") or p.Parent ~= dossier then
+		-- les animaux ont leur propre apparition (client/Animaux)
+		local modele = p:IsA("Model") and not CollectionService:HasTag(p, "Animal")
+		if not (p:IsA("BasePart") or modele) or p.Parent ~= dossier then
 			return
 		end
-		local k = cle(p)
+		local k = if modele then p.Name .. #p:GetChildren() .. tostring(p:GetPivot().Position) else cle(p)
 		local nouveau = not connus[k] and os.clock() - lancement > 4 and not Ui.reduit()
 		connus[k] = true
 		if p.Name == "Bouton" then
 			boutons[p] = { taille = p.Size, naissance = if nouveau then os.clock() else 0 }
 		elseif nouveau then
-			apparaitre(p)
+			if modele then
+				grandir(p)
+			else
+				apparaitre(p)
+			end
 		end
 	end
 	dossier.ChildAdded:Connect(function(p)
@@ -148,7 +176,17 @@ RunService.RenderStepped:Connect(function()
 	end
 end)
 
---------------------------------------------------------------------- Invites des autres zoos
+----------------------------------------------------------------- Mur invisible des canons
+
+-- Le mur arrête les promeneurs ; pendant la chasse on le traverse (physique locale seulement).
+local function reglerMur()
+	for _, mur in CollectionService:GetTagged("MurCanon") do
+		(mur :: BasePart).CanCollide = not joueur:GetAttribute("EnChasse")
+	end
+end
+joueur:GetAttributeChangedSignal("EnChasse"):Connect(reglerMur)
+
+-------------------------------------------------------------------- Invites des autres zoos
 
 local function regler(o: Instance)
 	if o:IsA("ProximityPrompt") then
@@ -181,7 +219,6 @@ local guiDevant: BillboardGui? = nil
 
 local bandeau = Ui.nouveau("TextLabel", {
 	AnchorPoint = Vector2.new(0.5, 1),
-	Position = UDim2.new(0.5, 0, 1, -10),
 	Size = UDim2.new(0.5, 0, 0, 52),
 	BackgroundColor3 = Ui.FOND,
 	BackgroundTransparency = 0.1,
@@ -193,7 +230,6 @@ local bandeau = Ui.nouveau("TextLabel", {
 	Visible = false,
 }, Ui.gui)
 Ui.coin(bandeau)
-
 local cible: Vector3? = nil
 local etape = 1
 
@@ -212,10 +248,12 @@ local function mettreEnAvant(b: BasePart?)
 	local gui = b and b:FindFirstChildOfClass("BillboardGui")
 	if guiDevant and guiDevant ~= gui then
 		guiDevant.AlwaysOnTop = false
+		guiDevant.MaxDistance = 60
 	end
 	guiDevant = gui
 	if gui then
 		gui.AlwaysOnTop = true
+		gui.MaxDistance = 2000
 	end
 	surbrillance.Adornee = b
 	surbrillance.Enabled = b ~= nil
@@ -232,44 +270,55 @@ local function guider()
 	if not zoo or not etat then
 		return
 	end
+	-- en chasse : aucune étiquette de bouton, on les verrait depuis les îles
+	local enChasse = joueur:GetAttribute("EnChasse") == true
+	for _, b in CollectionService:GetTagged("BoutonAchat") do
+		local gui = b:FindFirstChildOfClass("BillboardGui")
+		if gui then
+			gui.Enabled = not enChasse
+		end
+	end
 	local argent = joueur:GetAttribute("Argent") or 0
-	local prochain = moinsCher(zoo, argent)
+	local prochain = if enChasse then nil else moinsCher(zoo, argent)
 	mettreEnAvant(prochain)
 
-	local portail = zoo:FindFirstChild("Portail") :: BasePart?
-	if not etat.premierOeuf or not portail or etat.force > 0 then
+	if not etat.premierOeuf then
 		return
 	end
-	local origine = portail.Position - Vector3.new(24, 4, -12)
+	local origine = Monde.origine(joueur:GetAttribute("Terrain"))
 	local places, total = 0, 0
 	for _, a in etat.animaux do
 		total += 1
 		places += if a.z > 0 then 1 else 0
 	end
-	local faites = { places > 0, etat.palier + etat.affiche + etat.appareils > 0, total >= 2, etat.force > 0 }
+	local faites = { places > 0, etat.palier + etat.affiche > 0, total >= 2, (joueur:GetAttribute("Force") or 0) > 0 }
 	while etape <= 4 and faites[etape] do
 		etape += 1
 	end
 	local texte, but
 	if etape == 1 then
-		texte, but = "Ouvre la Réserve et place ton animal en Zone 1", origine + Vector3.new(-24, 0, 74)
+		texte, but = "Prends ton animal en main (touche 1) et pose-le dans l'Enclos 1", origine + Vector3.new(-24, 0, 74)
 	elseif etape == 2 then
 		local b = moinsCher(zoo, math.huge, "palier")
 		texte, but = "Marche sur le bouton vert pour agrandir ton zoo", b and b.Position
 	elseif etape == 3 then
-		texte, but = "Va au portail et chasse un nouvel œuf !", portail.Position
+		local plateforme = CollectionService:GetTagged("AllerCanon")[1] :: BasePart?
+		texte, but = "Marche sur la plateforme rouge et chasse un nouvel œuf !", plateforme and plateforme.Position
 	elseif etape == 4 then
-		local appareil = zoo:FindFirstChild("Appareil") or moinsCher(zoo, math.huge, "appareil")
-		texte, but = "Achète les haltères, puis entraîne-toi", appareil and (appareil :: BasePart).Position
+		local salle = zoo:FindFirstChild("ZoneForce") :: BasePart?
+		texte, but = "Va au coin haltère : c'est gratuit !", salle and salle.Position
 	else
 		return
 	end
-	if not joueur:GetAttribute("EnChasse") and not Ui.ouverte() then
+	if not joueur:GetAttribute("EnChasse") and not Ui.ouverte() and not Ui.gui:FindFirstChild("Revelation") then
 		bandeau.Text = etape .. "/4  " .. texte
+		bandeau.Position = UDim2.new(0.5, 0, 1, -Ui.bas) -- au-dessus des cases et de l'xp
 		bandeau.Visible = true
 		cible = but
 	end
 end
+
+joueur:GetAttributeChangedSignal("EnChasse"):Connect(guider)
 
 task.spawn(function()
 	while true do
@@ -320,84 +369,124 @@ RunService.RenderStepped:Connect(function()
 	end
 end)
 
-------------------------------------------------------------------------- Entraînement et vol
+----------------------------------------------------------------------- Ambiance du décor
 
-function Decor.entrainement()
-	task.delay(0.15, function() -- le temps que le zoo reconstruit arrive
-		local zoo, r = monZoo(), racine()
-		if not zoo or not r then
-			return
-		end
-		local base, mini = nil, 20
-		for _, p in zoo:GetChildren() do
-			if p.Name == "Appareil" and (p.Position - r.Position).Magnitude < mini then
-				base, mini = p, (p.Position - r.Position).Magnitude
+-- Les parties portent le tag « Anime » (posé par shared/Voxel) : Genre, Phase, Ampleur…
+local animees = {} -- [partie] = fiche
+local PORTEE = { Nuage = 1500, Tourne = 1400, Cascade = 700, Drapeau = 300, Flotte = 500, Fleur = 140 }
+
+local function animer(p: Instance)
+	task.delay(1, function() -- laisse finir le rebond d'une construction neuve
+		if p:IsA("BasePart") and p:IsDescendantOf(workspace) then
+			-- Axe : un point (axe parallèle à Z) ou un repère, dont Z est l'axe
+			local axe = p:GetAttribute("Axe")
+			if typeof(axe) == "Vector3" then
+				axe = CFrame.new(axe)
 			end
-		end
-		if not base then
-			return
-		end
-		Decor.confettis(base.Position + Vector3.new(0, 4, 0), rgb(120, 220, 255), 15)
-		if Ui.reduit() then
-			return
-		end
-		for _, p in zoo:GetChildren() do
-			local d = p:IsA("BasePart") and p.Position - base.Position
-			if d and (p.Name == "Poids" or p.Name == "Barre") and math.abs(d.X) < 3.6 and math.abs(d.Z) < 0.5 then
-				TweenService:Create(p, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 1, true), { CFrame = p.CFrame + Vector3.new(0, 2, 0) }):Play()
-			end
+			animees[p] = {
+				base = p.CFrame,
+				genre = p:GetAttribute("Genre"),
+				phase = p:GetAttribute("Phase") or 0,
+				ampleur = p:GetAttribute("Ampleur"),
+				course = p:GetAttribute("Course"),
+				axe = axe,
+			}
 		end
 	end)
 end
-
-local CHAMP = 70
-local champ: Tween? = nil
-
-local function viser(angle: number, duree: number)
-	if champ then
-		champ:Cancel()
-	end
-	champ = TweenService:Create(workspace.CurrentCamera, TweenInfo.new(duree, Enum.EasingStyle.Sine), { FieldOfView = angle })
-	champ:Play()
+CollectionService:GetInstanceAddedSignal("Anime"):Connect(animer)
+CollectionService:GetInstanceRemovedSignal("Anime"):Connect(function(p)
+	animees[p] = nil
+end)
+for _, p in CollectionService:GetTagged("Anime") do
+	animer(p)
 end
 
-function Decor.vol(duree: number)
-	local r = racine()
-	if not r then
+local function pose(f, t: number): CFrame
+	local genre, base, phase = f.genre, f.base, f.phase
+	if genre == "Nuage" then
+		return base + Vector3.new(math.sin(t * 0.05 + phase) * 30, 0, 0)
+	elseif genre == "Cascade" then
+		return base + Vector3.new(0, f.course * (0.5 - (t * 0.7 + phase) % 1), 0)
+	elseif genre == "Drapeau" then
+		return base * CFrame.new(0, 0, math.sin(t * 5 + phase) * f.ampleur)
+	elseif genre == "Fleur" then
+		return base * CFrame.new(math.sin(t * 1.7 + phase) * 0.18, 0, 0)
+	elseif genre == "Tourne" then
+		return f.axe * CFrame.Angles(0, 0, t * 0.7) * f.axe:ToObjectSpace(base)
+	end
+	return base + Vector3.new(0, math.sin(t * 1.6 + phase) * (f.ampleur or 0.4), 0)
+end
+
+local lot, poses = {}, {}
+RunService.RenderStepped:Connect(function()
+	if Ui.reduit() then
 		return
 	end
-	Ui.son("VENT", duree)
-	local haut = Ui.nouveau("Attachment", { Position = Vector3.new(0, 1.2, 0) }, r)
-	local bas = Ui.nouveau("Attachment", { Position = Vector3.new(0, -1.2, 0) }, r)
-	local trainee = Ui.nouveau("Trail", {
-		Attachment0 = haut,
-		Attachment1 = bas,
-		Lifetime = 0.7,
-		LightEmission = 0.8,
-		Color = ColorSequence.new(Ui.OR, rgb(170, 120, 255)),
-		Transparency = NumberSequence.new(0.2, 1),
-	}, r)
-	for _, o in { haut, bas, trainee } do
-		Debris:AddItem(o, duree + 0.3)
+	local t = os.clock()
+	local oeil = workspace.CurrentCamera.CFrame.Position
+	table.clear(lot)
+	table.clear(poses)
+	for p, f in animees do
+		if (f.base.Position - oeil).Magnitude < (PORTEE[f.genre] or 300) then
+			table.insert(lot, p)
+			table.insert(poses, pose(f, t))
+		end
 	end
-	if not Ui.reduit() then
-		viser(95, duree * 0.3)
-		task.delay(duree * 0.65, viser, CHAMP, duree * 0.35)
+	if #lot > 0 then
+		workspace:BulkMoveTo(lot, poses, Enum.BulkMoveMode.FireCFrameChanged)
 	end
+end)
+
+-- Papillons locaux : ils tournent au-dessus des fleurs proches de la caméra.
+local papillons = {}
+for i = 1, 10 do
+	local couleur = ({ rgb(255, 212, 40), rgb(255, 108, 172), rgb(92, 238, 255), rgb(255, 255, 255), rgb(255, 138, 32) })[i % 5 + 1]
+	local ailes = {}
+	for k = 1, 2 do
+		ailes[k] = piece({ Name = "Aile", Size = Vector3.new(0.8, 0.1, 0.9), Color = couleur, Material = Enum.Material.Plastic, Transparency = 1 })
+	end
+	papillons[i] = { ailes = ailes, centre = nil, phase = i * 1.7 }
 end
 
-function Decor.finVol()
-	viser(CHAMP, 0.3)
-end
+task.spawn(function()
+	while true do
+		task.wait(4)
+		local oeil = workspace.CurrentCamera.CFrame.Position
+		local fleurs = {}
+		for p, f in animees do
+			if f.genre == "Fleur" and (f.base.Position - oeil).Magnitude < 90 then
+				table.insert(fleurs, f.base.Position)
+			end
+		end
+		for _, b in papillons do
+			if not b.centre or (b.centre - oeil).Magnitude > 100 or math.random() < 0.15 then
+				b.centre = if #fleurs > 0 then fleurs[math.random(#fleurs)] else nil
+			end
+		end
+	end
+end)
+
+RunService.RenderStepped:Connect(function()
+	local t = os.clock()
+	for _, b in papillons do
+		local visible = b.centre ~= nil and not Ui.reduit()
+		for k, aile in b.ailes do
+			aile.Transparency = if visible then 0 else 1
+			if visible then
+				local a = t * 0.8 + b.phase
+				local position = b.centre + Vector3.new(math.cos(a) * 4, 2 + math.sin(t * 2.3 + b.phase), math.sin(a * 1.3) * 4)
+				local sens = if k == 1 then -1 else 1
+				aile.CFrame = CFrame.new(position) * CFrame.Angles(0, -a, 0)
+					* CFrame.Angles(0, 0, sens * math.sin(t * 18 + b.phase) * 0.9) * CFrame.new(sens * 0.45, 0, 0)
+			end
+		end
+	end
+end)
 
 -- Après un achat.
 function Decor.achat(genre: string)
 	local r = racine()
-	if genre == "force" then
-		Ui.son("CLIC", 1)
-		Decor.entrainement()
-		return
-	end
 	Ui.son("REUSSITE")
 	if genre == "vente" or genre == "cadeau" then
 		Decor.pieces(14)

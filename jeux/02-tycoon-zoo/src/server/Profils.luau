@@ -1,107 +1,161 @@
 --[[
 	Rôle    : sauvegarde versionnée des profils (DataStore), avec verrou de session.
-	          Sans accès à l'API (Studio), tout reste en mémoire et un warn le dit.
-	          Si le chargement échoue pour de vrai, on n'écrit JAMAIS par-dessus la sauvegarde.
+	          Dans Studio sans accès à l'API : mémoire seulement, avec un warn. En jeu publié, jamais
+	          de repli silencieux : sans chargement réussi, on n'écrit RIEN et le joueur est prévenu.
 	Origine : ÉCRIT
 	Auteur  : Romain Lesur
 	Date    : 2026-12-30
 ]]
 
 local DataStoreService = game:GetService("DataStoreService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local Economie = require(ReplicatedStorage.Shared.Economie)
 
-local VERSION = 1
+local VERSION = 3
 local NOM_STORE = "TycoonZoo_v1"
+local VERROU = 90 -- secondes ; rafraîchi à chaque sauvegarde (toutes les 60 s)
+local ESSAIS = 4
 local JETON = if game.JobId ~= "" then game.JobId else "studio-" .. tostring(os.time()) .. "-" .. tostring(math.random(1, 1e9))
 
+local studio = RunService:IsStudio()
 local store = nil
 do
 	local ok, result = pcall(function()
 		local s = DataStoreService:GetDataStore(NOM_STORE)
-		s:GetAsync("test_acces")
+		if studio then
+			s:GetAsync("test_acces")
+		end
 		return s
 	end)
 	if ok then
 		store = result
 	else
-		warn("[TycoonZoo] DataStore indisponible, sauvegarde en mémoire seulement : " .. tostring(result))
+		warn("[TycoonZoo] DataStore indisponible : " .. tostring(result))
 	end
 end
 
-local memoire = {}
+local memoire = {} -- Studio seulement
 local Profils = {}
+local ecritures = 0 -- sauvegardes en cours : BindToClose les attend
 
 local function neuf()
 	return {
-		v = VERSION, argent = 0, force = 0, appareils = 0, affiche = 0, palier = 0,
-		themes = { "prairie", "prairie" }, animaux = {}, prochainId = 1,
-		premierOeuf = false, index = {}, quotidienne = "", horodatage = 0, session = JETON,
+		v = VERSION, argent = 0, force = 0, forceXp = 0, haltere = 1, canon = 1, affiche = 0, palier = 0, meilleurRevenu = 0,
+		themes = { "prairie", "prairie" }, animaux = {}, ecartes = {}, prochainId = 1,
+		premierOeuf = false, lancers = 0, objectif = 1, objectifFait = 0, index = {}, quotidienne = "", horodatage = 0, session = JETON, verrou = 0,
 	}
 end
 
--- Remet les champs manquants (anciennes sauvegardes) sans toucher au reste.
+-- Remet les champs manquants (anciennes sauvegardes), puis retire les valeurs abîmées.
 local function completer(data)
+	if type(data.v) ~= "number" or data.v < VERSION then
+		Economie.migrer(data)
+	end
 	for champ, valeur in neuf() do
 		if data[champ] == nil or type(data[champ]) ~= type(valeur) then
 			data[champ] = valeur
 		end
 	end
-	return data
+	return Economie.nettoyer(data)
 end
 
 local function cle(player: Player): string
 	return "User_" .. player.UserId
 end
 
--- Rend (profil, peutSauver).
+-- Rend (profil, peutSauver). peutSauver = false : profil provisoire, jamais écrit.
 function Profils.charger(player: Player): (any, boolean)
 	if not store then
-		return memoire[player.UserId] or neuf(), true
+		if studio then
+			return memoire[player.UserId] or neuf(), true
+		end
+		return neuf(), false
 	end
-	for essai = 1, 3 do
-		local tropRecent = false
-		local data
+	for essai = 1, ESSAIS do
+		local data, tropRecent, occupe
 		local ok, err = pcall(function()
 			store:UpdateAsync(cle(player), function(old)
-				data = old or neuf()
-				if type(data.v) == "number" and data.v > VERSION then
+				data, tropRecent, occupe = nil, false, false
+				local d = old or neuf()
+				if type(d.v) == "number" and d.v > VERSION then
 					tropRecent = true
+					data = completer(d)
 					return nil
 				end
-				data = completer(data)
+				-- un autre serveur écrit encore ce profil : on attend qu'il le rende
+				if essai < ESSAIS and d.session ~= JETON and type(d.verrou) == "number" and os.time() - d.verrou < VERROU then
+					occupe = true
+					return nil
+				end
+				data = completer(d)
 				data.session = JETON -- l'ancien serveur ne pourra plus écrire
+				data.verrou = os.time()
 				return data, { player.UserId }
 			end)
 		end)
 		if ok and data then
 			return data, not tropRecent
 		end
-		warn(("[TycoonZoo] chargement %d/3 raté : %s"):format(essai, tostring(err)))
-		task.wait(2 ^ essai)
+		if not occupe then
+			warn(("[TycoonZoo] chargement %d/%d raté : %s"):format(essai, ESSAIS, tostring(err)))
+		end
+		if essai < ESSAIS then
+			task.wait(2 ^ essai)
+		end
+		if not player.Parent then
+			break
+		end
 	end
 	return neuf(), false
 end
 
-function Profils.sauver(player: Player, profil): boolean
-	profil.horodatage = os.time()
+local function ecrire(player: Player, profil, liberer: boolean?): (boolean, boolean?)
 	if not store then
 		memoire[player.UserId] = profil
 		return true
 	end
-	local ok, err = pcall(function()
-		store:UpdateAsync(cle(player), function(old)
-			if old and old.session ~= JETON then
-				return nil -- un autre serveur a repris ce profil
-			end
-			return profil, { player.UserId }
+	for essai = 1, if liberer then 3 else 1 do
+		local repris = false
+		local ok, err = pcall(function()
+			store:UpdateAsync(cle(player), function(old)
+				repris = false
+				if old and old.session ~= JETON then
+					repris = true
+					return nil -- un autre serveur a repris ce profil
+				end
+				profil.verrou = if liberer then 0 else os.time()
+				return profil, { player.UserId }
+			end)
 		end)
-	end)
-	if not ok then
+		if ok then
+			return not repris, repris
+		end
 		warn("[TycoonZoo] sauvegarde ratée : " .. tostring(err))
+		if liberer and essai < 3 then
+			task.wait(2 ^ essai)
+		end
 	end
-	return ok
+	return false
 end
 
-Profils.enStudio = RunService:IsStudio()
+-- liberer : le joueur part, le verrou est rendu et on insiste si l'écriture rate.
+-- horodatage : pour rendre un profil jamais joué sans effacer ses gains hors ligne.
+-- Rend (écrit, repris) ; repris : un autre serveur tient ce profil, plus rien ne sera gardé ici.
+function Profils.sauver(player: Player, profil, liberer: boolean?, horodatage: number?): (boolean, boolean?)
+	profil.horodatage = horodatage or os.time()
+	ecritures += 1
+	local ok, ecrit, repris = pcall(ecrire, player, profil, liberer)
+	ecritures -= 1
+	if not ok then
+		warn("[TycoonZoo] sauvegarde : " .. tostring(ecrit))
+		return false
+	end
+	return ecrit, repris
+end
+
+function Profils.enEcriture(): boolean
+	return ecritures > 0
+end
 
 return Profils

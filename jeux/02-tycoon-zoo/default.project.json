@@ -13,6 +13,9 @@
         "Client": { "$path": "src/client" }
       }
     },
+    "StarterGui": {
+      "$properties": { "ScreenOrientation": "LandscapeSensor" }
+    },
     "Workspace": {
       "$properties": { "StreamingEnabled": false }
     },

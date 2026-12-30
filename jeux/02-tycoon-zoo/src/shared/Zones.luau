@@ -1,0 +1,86 @@
+--[[
+	Rôle    : les 70 zones de la piste, de la plus proche à la plus lointaine (rang = index, voir Piste.luau).
+	          emoji et couleur s'affichent au passage en vol ; deux voisines ont des couleurs bien différentes
+	          (à vérifier à l'œil si on en change une). famille = ornement des œufs (Creature.oeuf) :
+	          terre, desert, glace, roche, eau, ciel, espace, dragon, mythe, fantaisie.
+	          Les animaux de chaque zone sont dans Especes.luau, le décor dans client/DecorZones.
+	Origine : ÉCRIT
+	Auteur  : Romain Lesur
+	Date    : 2026-12-30
+]]
+
+local rgb = Color3.fromRGB
+
+-- L'ordre compte ; ne jamais changer un `id` après la sortie du jeu.
+return {
+	{ id = "prairie", nom = "Prairie", emoji = "🌼", couleur = rgb(124, 214, 70), famille = "terre" },
+	{ id = "ferme", nom = "Ferme", emoji = "🚜", couleur = rgb(226, 74, 58), famille = "terre" },
+	{ id = "verger", nom = "Verger", emoji = "🍎", couleur = rgb(255, 176, 58), famille = "terre" },
+	{ id = "foret", nom = "Forêt", emoji = "🌳", couleur = rgb(38, 132, 62), famille = "terre" },
+	{ id = "jungle", nom = "Jungle", emoji = "🌴", couleur = rgb(186, 236, 40), famille = "terre" },
+	{ id = "marecage", nom = "Marécage", emoji = "🐸", couleur = rgb(98, 112, 48), famille = "eau" },
+	{ id = "savane", nom = "Savane", emoji = "🦁", couleur = rgb(244, 196, 84), famille = "desert" },
+	{ id = "bambouseraie", nom = "Bambouseraie", emoji = "🎋", couleur = rgb(64, 190, 120), famille = "terre" },
+	{ id = "riviere", nom = "Rivière", emoji = "🏞️", couleur = rgb(58, 150, 240), famille = "eau" },
+	{ id = "montagne", nom = "Montagne", emoji = "⛰️", couleur = rgb(150, 142, 136), famille = "roche" },
+	{ id = "desert", nom = "Désert", emoji = "🏜️", couleur = rgb(255, 214, 112), famille = "desert" },
+	{ id = "canyon", nom = "Canyon", emoji = "🪨", couleur = rgb(196, 84, 40), famille = "roche" },
+	{ id = "oasis", nom = "Oasis", emoji = "⛲", couleur = rgb(32, 196, 180), famille = "desert" },
+	{ id = "steppe", nom = "Steppe", emoji = "🌾", couleur = rgb(206, 178, 92), famille = "terre" },
+	{ id = "taiga", nom = "Taïga", emoji = "🌲", couleur = rgb(28, 98, 88), famille = "glace" },
+	{ id = "toundra", nom = "Toundra", emoji = "🦌", couleur = rgb(186, 164, 200), famille = "glace" },
+	{ id = "banquise", nom = "Banquise", emoji = "🧊", couleur = rgb(150, 224, 255), famille = "glace" },
+	{ id = "grotte", nom = "Grotte", emoji = "🦇", couleur = rgb(98, 76, 70), famille = "roche" },
+	{ id = "cristal", nom = "Caverne de cristal", emoji = "💎", couleur = rgb(70, 226, 222), famille = "roche" },
+	{ id = "volcan", nom = "Volcan", emoji = "🌋", couleur = rgb(255, 74, 20), famille = "roche" },
+	{ id = "fleurs", nom = "Vallée des fleurs", emoji = "🌷", couleur = rgb(255, 104, 178), famille = "terre" },
+	{ id = "cerisiers", nom = "Cerisiers", emoji = "🌸", couleur = rgb(255, 200, 220), famille = "terre" },
+	{ id = "champignons", nom = "Champignons géants", emoji = "🍄", couleur = rgb(204, 38, 76), famille = "terre" },
+	{ id = "prehistoire", nom = "Préhistoire", emoji = "🦖", couleur = rgb(120, 150, 60), famille = "roche" },
+	{ id = "age-de-glace", nom = "Âge de glace", emoji = "🦣", couleur = rgb(110, 170, 214), famille = "glace" },
+	{ id = "ile-tropicale", nom = "Île tropicale", emoji = "🏝️", couleur = rgb(255, 142, 88), famille = "eau" },
+	{ id = "mangrove", nom = "Mangrove", emoji = "🌿", couleur = rgb(46, 116, 74), famille = "eau" },
+	{ id = "lagon", nom = "Lagon", emoji = "🐬", couleur = rgb(66, 232, 206), famille = "eau" },
+	{ id = "recif", nom = "Récif", emoji = "🪸", couleur = rgb(255, 118, 126), famille = "eau" },
+	{ id = "grand-large", nom = "Grand large", emoji = "⛵", couleur = rgb(34, 104, 226), famille = "eau" },
+	{ id = "abysses", nom = "Abysses", emoji = "🐙", couleur = rgb(22, 34, 84), famille = "eau" },
+	{ id = "atlantide", nom = "Atlantide", emoji = "🔱", couleur = rgb(46, 172, 164), famille = "mythe" },
+	{ id = "falaises", nom = "Falaises aux oiseaux", emoji = "🐦", couleur = rgb(232, 222, 198), famille = "ciel" },
+	{ id = "nuages", nom = "Nuages", emoji = "☁️", couleur = rgb(166, 206, 255), famille = "ciel" },
+	{ id = "orage", nom = "Orage", emoji = "⛈️", couleur = rgb(84, 80, 128), famille = "ciel" },
+	{ id = "arc-en-ciel", nom = "Arc-en-ciel", emoji = "🌈", couleur = rgb(255, 92, 228), famille = "ciel" },
+	{ id = "aurore", nom = "Aurore", emoji = "🌌", couleur = rgb(60, 255, 176), famille = "ciel" },
+	{ id = "iles-flottantes", nom = "Îles flottantes", emoji = "🪁", couleur = rgb(116, 144, 232), famille = "ciel" },
+	{ id = "palais-celeste", nom = "Palais céleste", emoji = "🏯", couleur = rgb(255, 222, 80), famille = "mythe" },
+	{ id = "stratosphere", nom = "Stratosphère", emoji = "🎈", couleur = rgb(44, 72, 170), famille = "ciel" },
+	{ id = "station", nom = "Station orbitale", emoji = "🛰️", couleur = rgb(206, 214, 228), famille = "espace" },
+	{ id = "lune", nom = "Lune", emoji = "🌙", couleur = rgb(134, 132, 158), famille = "espace" },
+	{ id = "mars", nom = "Mars", emoji = "🔴", couleur = rgb(214, 86, 62), famille = "espace" },
+	{ id = "asteroides", nom = "Astéroïdes", emoji = "🌑", couleur = rgb(92, 84, 104), famille = "espace" },
+	{ id = "saturne", nom = "Saturne", emoji = "🪐", couleur = rgb(238, 188, 130), famille = "espace" },
+	{ id = "soleil", nom = "Soleil", emoji = "☀️", couleur = rgb(255, 128, 0), famille = "espace" },
+	{ id = "nebuleuse", nom = "Nébuleuse", emoji = "🔮", couleur = rgb(158, 58, 220), famille = "espace" },
+	{ id = "cometes", nom = "Comètes", emoji = "☄️", couleur = rgb(118, 222, 246), famille = "espace" },
+	{ id = "cite-alien", nom = "Cité alien", emoji = "👽", couleur = rgb(128, 255, 60), famille = "espace" },
+	{ id = "jungle-alien", nom = "Jungle alien", emoji = "🪻", couleur = rgb(190, 28, 160), famille = "espace" },
+	{ id = "trou-noir", nom = "Trou noir", emoji = "🕳️", couleur = rgb(28, 14, 44), famille = "espace" },
+	{ id = "dragons-forets", nom = "Dragons des forêts", emoji = "🐉", couleur = rgb(54, 170, 58), famille = "dragon" },
+	{ id = "dragons-mers", nom = "Dragons des mers", emoji = "🌊", couleur = rgb(24, 132, 200), famille = "dragon" },
+	{ id = "dragons-glace", nom = "Dragons de glace", emoji = "❄️", couleur = rgb(202, 242, 255), famille = "dragon" },
+	{ id = "dragons-lave", nom = "Dragons de lave", emoji = "🔥", couleur = rgb(222, 34, 26), famille = "dragon" },
+	{ id = "dragons-orage", nom = "Dragons d'orage", emoji = "⚡", couleur = rgb(110, 92, 246), famille = "dragon" },
+	{ id = "dragons-or", nom = "Dragons d'or", emoji = "👑", couleur = rgb(255, 196, 20), famille = "dragon" },
+	{ id = "dragons-neant", nom = "Dragons du néant", emoji = "🌀", couleur = rgb(74, 24, 116), famille = "dragon" },
+	{ id = "olympe", nom = "Olympe", emoji = "🏛️", couleur = rgb(250, 246, 226), famille = "mythe" },
+	{ id = "valhalla", nom = "Valhalla", emoji = "🪓", couleur = rgb(64, 96, 134), famille = "mythe" },
+	{ id = "sables-dieux", nom = "Sables des dieux", emoji = "🐫", couleur = rgb(230, 166, 62), famille = "mythe" },
+	{ id = "jardin-esprits", nom = "Jardin des esprits", emoji = "🏮", couleur = rgb(126, 214, 176), famille = "mythe" },
+	{ id = "bonbons", nom = "Bonbons", emoji = "🍬", couleur = rgb(255, 146, 206), famille = "fantaisie" },
+	{ id = "jouets", nom = "Coffre à jouets", emoji = "🧸", couleur = rgb(58, 128, 255), famille = "fantaisie" },
+	{ id = "arcade", nom = "Monde arcade", emoji = "🕹️", couleur = rgb(255, 30, 140), famille = "fantaisie" },
+	{ id = "reves", nom = "Pays des rêves", emoji = "💤", couleur = rgb(176, 156, 255), famille = "fantaisie" },
+	{ id = "miroirs", nom = "Monde des miroirs", emoji = "🪞", couleur = rgb(190, 226, 226), famille = "fantaisie" },
+	{ id = "ville-envers", nom = "Ville à l'envers", emoji = "🙃", couleur = rgb(255, 98, 72), famille = "fantaisie" },
+	{ id = "rouages", nom = "Rouages du temps", emoji = "⚙️", couleur = rgb(160, 112, 52), famille = "fantaisie" },
+	{ id = "premier-oeuf", nom = "Le Premier Œuf", emoji = "🥚", couleur = rgb(255, 236, 160), famille = "mythe" },
+}

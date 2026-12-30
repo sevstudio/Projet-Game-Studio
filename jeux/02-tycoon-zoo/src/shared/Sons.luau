@@ -15,4 +15,7 @@ return {
 	ACCORD = "rbxassetid://9045773987",
 	REVEIL = "rbxassetid://9116737135", -- couvercle de métal qui tombe
 	VENT = "rbxassetid://125185717989930",
+	TONNERRE = "rbxassetid://79603098912814", -- détonation de la catapulte
+	PORTE_CLAQUE = "rbxassetid://97574673305981", -- atterrissage, réveil
+	COEUR = "rbxassetid://9043365842", -- battement de cœur, boucle
 }

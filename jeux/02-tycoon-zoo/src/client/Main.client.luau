@@ -12,9 +12,23 @@ local Fenetres = require(script.Parent.Fenetres)
 local Jauge = require(script.Parent.Jauge)
 local Revelation = require(script.Parent.Revelation)
 local Decor = require(script.Parent.Decor)
+local Cinematique = require(script.Parent.Cinematique)
+local Inventaire = require(script.Parent.Inventaire)
 require(script.Parent.Animaux)
 
+local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
+
+-- Mise en scène de la chasse. Une fonction absente est sautée : le serveur avance seul.
+local function jouer(nom: string, fonction: string, data: any)
+	local module = script.Parent:FindFirstChild(nom)
+	local f = module and require(module)[fonction]
+	if f then
+		f(data)
+	else
+		warn(("[TycoonZoo] mise en scène absente : %s.%s"):format(nom, fonction))
+	end
+end
 
 local accueilFait = false
 local evenements = {}
@@ -22,6 +36,7 @@ local evenements = {}
 function evenements.etat(data)
 	Ui.etat = data
 	Hud.etat()
+	Inventaire.etat()
 	if not accueilFait then
 		accueilFait = true
 		if not data.premierOeuf then
@@ -33,29 +48,68 @@ function evenements.etat(data)
 end
 
 function evenements.message(texte)
+	-- pendant la chasse, attendre le retour : la bannière cachait l'animal révélé
+	while game:GetService("Players").LocalPlayer:GetAttribute("EnChasse") do
+		task.wait(0.5)
+	end
 	Ui.message(texte)
 end
 
-function evenements.ouvrir(quoi)
-	if Ui.etat and Fenetres[quoi] then
-		Fenetres[quoi]()
-	end
+-- Écran noir entre le quartier et le pied du canon.
+local noir = Ui.nouveau("ScreenGui", { Name = "Noir", IgnoreGuiInset = true, DisplayOrder = 50, ResetOnSpawn = false }, Ui.joueur.PlayerGui)
+local voile = Ui.nouveau("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(), BackgroundTransparency = 1, BorderSizePixel = 0 }, noir)
+
+local function noircir(transparence: number, duree: number)
+	TweenService:Create(voile, TweenInfo.new(duree), { BackgroundTransparency = transparence }):Play()
+end
+
+-- Une chasse, dans l'ordre (contrat : CONTRAT.md)
+function evenements.versCanon(data)
+	Ui.enChasse = true
+	Ui.fermer(true)
+	noircir(0, data.duree * 0.8)
+end
+
+function evenements.entreeCanon(data)
+	noircir(1, 0.4)
+	jouer("Canon", "entrer", data)
 end
 
 function evenements.jauge(data)
 	Jauge.montrer(data)
 end
 
+function evenements.jaugeFin(data)
+	jouer("Jauge", "fin", data)
+end
+
 function evenements.vol(data)
-	Jauge.cacher()
-	Ui.fermer()
-	Decor.vol(data.duree)
+	jouer("Vol", "demarrer", data)
+end
+
+function evenements.cerceau(data)
+	jouer("Vol", "cerceau", data)
+end
+
+function evenements.atterrissage(data)
+	jouer("Cinematique", "atterrissage", data)
+end
+
+function evenements.tirage(data)
+	Cinematique.tirage(data)
 end
 
 function evenements.finChasse()
+	noircir(1, 0.3) -- mort ou départ pendant le noir
 	Jauge.cacher()
-	Decor.finVol()
-	Revelation.suivante()
+	Cinematique.fin()
+	-- les événements arrivent dans l'ordre : la révélation gagnée en chasse attend celui-ci
+	Ui.enChasse = false
+	Revelation.finChasse()
+end
+
+function evenements.arrivee(position)
+	Cinematique.arrivee(position)
 end
 
 function evenements.revelation(data)
@@ -66,9 +120,13 @@ function evenements.horsLigne(data)
 	Fenetres.horsLigne(data)
 end
 
+function evenements.vente(data)
+	Hud.vente(data)
+end
+
 function evenements.achat(genre)
 	Decor.achat(genre)
-	if genre == "vente" or genre == "cadeau" then
+	if genre == "cadeau" or genre == "objectif" then
 		Hud.pluieDePieces()
 	end
 end
@@ -76,13 +134,6 @@ end
 Ui.evenement.OnClientEvent:Connect(function(genre: string, data: any)
 	if evenements[genre] then
 		evenements[genre](data)
-	end
-end)
-
--- L'attribut change après « finChasse » ou avec : la révélation gagnée en chasse attend ici.
-Ui.joueur:GetAttributeChangedSignal("EnChasse"):Connect(function()
-	if not Ui.joueur:GetAttribute("EnChasse") then
-		Revelation.suivante()
 	end
 end)
 

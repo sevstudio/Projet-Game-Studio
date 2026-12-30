@@ -6,6 +6,7 @@
 	Date    : 2026-12-30
 ]]
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -14,9 +15,11 @@ local Reglages = require(Shared.Reglages)
 local Especes = require(Shared.Especes)
 local Economie = require(Shared.Economie)
 local Format = require(Shared.Format)
+local Progression = require(Shared.Progression)
 local Carte = require(script.Parent.Carte)
 local Zoo = require(script.Parent.Zoo)
 local Chasse = require(script.Parent.Chasse)
+local Entrainement = require(script.Parent.Entrainement)
 local Profils = require(script.Parent.Profils)
 
 if RunService:IsStudio() then
@@ -40,7 +43,7 @@ for i = 1, 4 do
 	dossiers[i].Parent = workspace
 end
 
--- sessions[player] = { profil, terrain, peutSauver, surBouton, jetons }
+-- sessions[player] = { profil, terrain, peutSauver, surBouton, surPlateforme, tenu, jetons, levee, repos }
 local sessions: { [Player]: any } = {}
 local occupes: { [number]: Player } = {}
 local alea = Random.new()
@@ -60,41 +63,106 @@ local function racine(player: Player): BasePart?
 	return c and c:FindFirstChild("HumanoidRootPart")
 end
 
-local function pres(player: Player, position: Vector3): boolean
+-- Le joueur est-il dans un volume (bloc ou modèle) portant ce repère de shared/Monde ? marge = studs autour.
+-- 8 studs de plus en hauteur : le volume peut n'être qu'un tapis (même calcul dans client/Inventaire).
+local function dans(player: Player, repere: string, marge: number): boolean
 	local r = racine(player)
-	return r ~= nil and (r.Position - position).Magnitude <= Reglages.DISTANCE_INTERACTION
+	if r then
+		for _, p in CollectionService:GetTagged(repere) do
+			if p:IsA("PVInstance") and p:IsDescendantOf(workspace) then
+				local cf, taille
+				if p:IsA("Model") then
+					cf, taille = p:GetBoundingBox()
+				else
+					cf, taille = p.CFrame, p.Size
+				end
+				local d, demi = cf:PointToObjectSpace(r.Position), taille / 2
+				if math.abs(d.X) <= demi.X + marge and math.abs(d.Z) <= demi.Z + marge and math.abs(d.Y) <= demi.Y + 8 then
+					return true
+				end
+			end
+		end
+	end
+	return false
 end
 
 local function jour(): string
 	return os.date("!%Y-%m-%d")
 end
 
+local function objectif(profil)
+	return Reglages.OBJECTIFS[(profil.objectif - 1) % #Reglages.OBJECTIFS + 1]
+end
+
+local function prixObjectif(profil): number
+	return math.floor(math.max(Reglages.OBJECTIF_MIN, Economie.revenu(profil) * Reglages.OBJECTIF_SECONDES))
+end
+
 local function majAttributs(player: Player)
 	local p = sessions[player].profil
-	player:SetAttribute("Argent", p.argent)
-	player:SetAttribute("Force", p.force)
-	player:SetAttribute("Revenu", Economie.revenu(p))
+	local but = objectif(p)
+	for nom, valeur in {
+		Argent = p.argent, Revenu = Economie.revenu(p),
+		Force = p.force, ForceXp = p.forceXp, ForceBesoin = Progression.xpNiveau(p.force), ForceGain = Progression.HALTERES[p.haltere].gain,
+		Haltere = p.haltere, Canon = p.canon, Zone = Progression.zoneMax(p.force),
+		ObjectifGenre = but.genre, ObjectifFait = p.objectifFait, ObjectifTotal = but.total, ObjectifPrix = prixObjectif(p),
+	} do
+		player:SetAttribute(nom, valeur) -- n'envoie rien si la valeur n'a pas changé
+	end
+	p.meilleurRevenu = math.max(p.meilleurRevenu, Economie.revenuPossede(p))
 end
 
 local function envoyerEtat(player: Player)
 	local p = sessions[player].profil
 	majAttributs(player)
+	sessions[player].jour = jour()
 	envoyer(player, "etat", {
 		animaux = p.animaux, palier = p.palier, themes = p.themes, index = p.index,
-		force = p.force, affiche = p.affiche, appareils = p.appareils, premierOeuf = p.premierOeuf,
+		force = p.force, haltere = p.haltere, canon = p.canon, affiche = p.affiche, meilleurRevenu = p.meilleurRevenu,
+		premierOeuf = p.premierOeuf, lancers = p.lancers,
 		quotidienne = p.quotidienne ~= jour(),
 	})
 end
 
-local agir -- défini plus bas
+-- Objectif court en cours : le joueur vient de faire n fois « genre ».
+local function progresser(player: Player, genre: string, n: number)
+	local p = sessions[player].profil
+	local but = objectif(p)
+	if but.genre ~= genre then
+		return
+	end
+	p.objectifFait += n
+	if p.objectifFait >= but.total then
+		local prix = prixObjectif(p)
+		p.argent = Economie.borne(p.argent + prix)
+		p.objectif += 1
+		p.objectifFait = 0
+		envoyer(player, "achat", "objectif")
+		message(player, "Objectif réussi : +" .. Format.argent(prix))
+	end
+	majAttributs(player)
+end
 
 local function reconstruire(player: Player)
 	local s = sessions[player]
-	Zoo.construire(dossiers[s.terrain], s.terrain, s.profil, player, agir)
+	-- un modèle qui se construit mal ne doit bloquer ni l'achat, ni la chasse en cours, ni l'envoi de l'état
+	local ok, err = pcall(Zoo.construire, dossiers[s.terrain], s.terrain, s.profil, player)
+	if not ok then
+		warn("[TycoonZoo] zoo : " .. tostring(err))
+	end
+end
+
+-- Animal montré dans les mains (id de l'inventaire, ou nil). Chaque client l'affiche d'après EnMain.
+local function tenir(player: Player, id: string?)
+	local s = sessions[player]
+	local a = id and s.profil.animaux[id]
+	s.tenu = if a and a.z == 0 then id else nil
+	player:SetAttribute("EnMain", if s.tenu then table.concat({ a.e, a.t, a.m }, ";") else "")
 end
 
 -- Après tout changement du profil.
 local function changer(player: Player)
+	tenir(player, sessions[player].tenu) -- vendu ou posé : plus rien en main
 	reconstruire(player)
 	envoyerEtat(player)
 end
@@ -109,115 +177,106 @@ local function payer(player: Player, prix: number): boolean
 	return true
 end
 
-local function reservePleine(profil): boolean
-	return Economie.compter(profil, 0) >= Reglages.RESERVE_PLACES
+local function inventairePlein(profil): boolean
+	return Economie.compter(profil, 0) >= Reglages.INVENTAIRE_PLACES
 end
 
-local function ajouterAnimal(player: Player, espece: string, premier: boolean?)
+-- animal = { e, t, m } ; oeuf = palier ; chance = « ×N » réellement utilisé pour le tirage (nil : œuf offert) ;
+-- chasse : adopté au nid.
+local function ajouterAnimal(player: Player, animal, oeuf: number, chance: number?, chasse: boolean?)
 	local p = sessions[player].profil
 	local id = "a" .. p.prochainId
 	p.prochainId += 1
-	local a = { e = espece, p = math.floor(alea:NextNumber(Reglages.POIDS_MIN, Reglages.POIDS_MAX) * 100) / 100, z = 0 }
+	local a = { e = animal.e, t = animal.t, m = animal.m, z = 0 }
 	p.animaux[id] = a
-	p.index[espece] = true
+	-- shortcut: tout l'index repart dans chaque « etat » (110 Ko au pire), n'envoyer que les nouveautés s'il pèse
+	p.index[table.concat({ a.e, a.t, a.m }, ";")] = true
 	changer(player)
-	envoyer(player, "revelation", { id = id, e = a.e, p = a.p, premier = premier })
+	envoyer(player, "revelation", { id = id, e = a.e, t = a.t, m = a.m, oeuf = oeuf, zone = Especes.parId[a.e].zone, chance = chance, chasse = chasse })
 end
 
-Chasse.brancher(envoyer, function(player: Player, monde: number, mode: string)
+Chasse.brancher(envoyer, function(player: Player, animal, oeuf: number, chance: number)
+	local s = sessions[player]
+	if s then
+		s.profil.lancers += 1
+		ajouterAnimal(player, animal, oeuf, chance, true)
+		progresser(player, "lancer", 1)
+	end
+end, function(player: Player)
 	if sessions[player] then
-		ajouterAnimal(player, Economie.especeDe(monde, Economie.tirerRarete(mode, alea:NextNumber())))
+		progresser(player, "cerceau", 1)
 	end
 end)
 
------------------------------------------------------------------------ Achats au sol et appareils
+----------------------------------------------------------------------- Achats au sol
 
 local function acheterBouton(player: Player, achat: string)
 	local p = sessions[player].profil
 	if achat == "palier" then
 		local palier = Reglages.PALIERS[p.palier + 1]
-		if not palier then
-			return
-		end
-		if palier.monde == 2 and Economie.mondeMax(p.force) < 2 then
-			message(player, "Il faut 15 de force pour ce palier")
-			return
-		end
-		if not payer(player, palier.prix) then
+		if not palier or not payer(player, palier.prix) then
 			return
 		end
 		p.palier += 1
-	elseif achat == "appareil" then
-		local appareil = Reglages.APPAREILS[p.appareils + 1]
-		if not appareil or not payer(player, appareil.prix) then
+	elseif achat == "haltere" then
+		local suivant = Progression.HALTERES[p.haltere + 1]
+		if not suivant or not payer(player, suivant.prix) then
 			return
 		end
-		p.appareils += 1
-		message(player, appareil.nom .. " : entraîne-toi pour gagner de la force !")
+		p.haltere += 1
+		message(player, suivant.nom .. " : +" .. Format.nombre(suivant.gain) .. " XP par levée !")
+	elseif achat == "canon" then
+		local suivant = Progression.CANONS[p.canon + 1]
+		if not suivant or not payer(player, suivant.prix) then
+			return
+		end
+		p.canon += 1
+		message(player, suivant.nom .. " : +" .. math.floor((Reglages.CANON_CHANCE - 1) * 100 + 0.5) .. " % de chance !")
 	elseif achat == "affiche" then
 		if p.affiche >= Reglages.AFFICHE_MAX or not payer(player, Economie.coutAffiche(p.affiche)) then
 			return
 		end
 		p.affiche += 1
-		message(player, "Plus de visiteurs ! Revenu +" .. math.floor(Reglages.AFFICHE_BONUS * 100 * p.affiche) .. " %")
+		message(player, "Plus de visiteurs ! Revenu ×" .. Format.nombre(Reglages.AFFICHE_MULT ^ p.affiche))
 	else
 		return
 	end
 	envoyer(player, "achat", achat)
-	changer(player)
-end
-
-local function entrainer(player: Player, k: number)
-	local p = sessions[player].profil
-	local info = Reglages.APPAREILS[k]
-	if not info or k > p.appareils then
-		return
-	end
-	local max = math.max(info.forceMax, 0)
-	if p.force >= max then
-		message(player, if p.appareils < #Reglages.APPAREILS then "Maximum ici : achète l'appareil suivant" else "Force maximale !")
-		return
-	end
-	if not payer(player, Economie.coutForce(p.force)) then
-		return
-	end
-	local avant = Economie.mondeMax(p.force)
-	p.force += 1
-	envoyer(player, "achat", "force")
-	if Economie.mondeMax(p.force) > avant then
-		message(player, "NOUVEAU MONDE : " .. Especes.MONDES[2].nom .. " ! Décor Cristal débloqué")
-	else
-		message(player, ("Force %d : la zone de capture du nid fait %d %%"):format(p.force, math.floor(Economie.largeurNid(p.force) * 100 + 0.5)))
+	if achat == "haltere" or achat == "canon" then
+		progresser(player, "achat", 1)
 	end
 	changer(player)
 end
 
---------------------------------------------------------------------------------- Invites (E)
+---------------------------------------------------------------------- Outil de test (Studio)
 
-function agir(genre: string, player: Player, k: number?)
-	local s = sessions[player]
-	if not s or player:GetAttribute("EnChasse") then
-		return
+-- game.ServerStorage.TestStudio:Invoke(player, "argent", 1e6). N'existe pas en jeu publié.
+if RunService:IsStudio() then
+	local BORNES = {
+		argent = { 0, Reglages.PLAFOND }, force = { 0, 1e4 }, palier = { 0, #Reglages.PALIERS },
+		haltere = { 1, #Progression.HALTERES }, canon = { 1, #Progression.CANONS },
+	}
+	local outil = Instance.new("BindableFunction")
+	outil.Name = "TestStudio"
+	outil.OnInvoke = function(player: Player, champ: string, valeur: number): boolean
+		local s = sessions[player]
+		if not s or not BORNES[champ] or type(valeur) ~= "number" or valeur ~= valeur then
+			return false
+		end
+		valeur = math.clamp(valeur, BORNES[champ][1], BORNES[champ][2])
+		s.profil[champ] = if champ == "argent" then valeur else math.floor(valeur)
+		if champ == "force" then
+			s.profil.forceXp = 0
+		end
+		changer(player)
+		return true
 	end
-	-- seul le propriétaire du terrain agit : l'invite ne passe que si elle est dans SON zoo
-	local o = Carte.origine(s.terrain)
-	local r = racine(player)
-	if not r or math.abs(r.Position.X - o.X) > Carte.LARGEUR / 2 + 4 then
-		message(player, "Ce n'est pas ton zoo !")
-		return
-	end
-	if genre == "portail" and pres(player, Carte.portail(s.terrain)) then
-		envoyer(player, "ouvrir", "portail")
-	elseif genre == "stand" and pres(player, o + Zoo.STAND) then
-		envoyer(player, "ouvrir", "stand")
-	elseif genre == "vente" and pres(player, o + Zoo.VENTE) then
-		envoyer(player, "ouvrir", "reserve")
-	elseif genre == "entrainer" and k then
-		entrainer(player, k)
-	end
+	outil.Parent = game:GetService("ServerStorage")
 end
 
 ----------------------------------------------------------------------------- Demandes du client
+
+local demandes = {}
 
 local function animal(player: Player, id: any)
 	return if type(id) == "string" then sessions[player].profil.animaux[id] else nil
@@ -226,8 +285,6 @@ end
 local function entier(v: any, min: number, max: number): boolean
 	return type(v) == "number" and v == math.floor(v) and v >= min and v <= max
 end
-
-local demandes = {}
 
 function demandes.demanderEtat(player)
 	envoyerEtat(player)
@@ -239,63 +296,69 @@ function demandes.premierOeuf(player)
 		return
 	end
 	p.premierOeuf = true
-	ajouterAnimal(player, Economie.especeDe(1, 3), true) -- garanti Rare
+	ajouterAnimal(player, { e = Economie.especeDe(1, 2), t = "normal", m = "normal" }, 2) -- garanti Rare
 end
 
 function demandes.placer(player, id, zone)
 	local p = sessions[player].profil
 	local a = animal(player, id)
-	if not a or not entier(zone, 0, 2) or a.z == zone then
+	if player:GetAttribute("EnChasse") or not a or not entier(zone, 0, 2) or a.z == zone then
 		return
 	end
 	if zone == 0 then
-		if reservePleine(p) then
-			message(player, "Réserve pleine : vends un animal")
+		if inventairePlein(p) then
+			message(player, "Inventaire plein : vends un animal")
 			return
 		end
 	elseif Economie.compter(p, zone) >= Economie.capacite(p.palier, zone) then
-		message(player, "Zone " .. zone .. " pleine ou fermée")
+		message(player, "Enclos " .. zone .. " plein ou fermé")
 		return
 	end
 	a.z = zone
 	changer(player)
 end
 
+-- L'animal à montrer dans les mains ; nil : ranger.
+function demandes.tenir(player, id)
+	if not player:GetAttribute("EnChasse") and (id == nil or animal(player, id)) then
+		tenir(player, id)
+	end
+end
+
 function demandes.vendre(player, id)
-	local s = sessions[player]
+	local p = sessions[player].profil
 	local a = animal(player, id)
-	if not a then
+	if player:GetAttribute("EnChasse") or not a or a.z ~= 0 then
 		return
 	end
-	if not pres(player, Carte.origine(s.terrain) + Zoo.VENTE) then
-		message(player, "Va au point de vente de ton zoo")
+	if not dans(player, "ZoneVente", 0) then
+		message(player, "Va dans la zone de vente")
 		return
 	end
-	local prix = Economie.prixVente(a)
-	s.profil.argent = Economie.borne(s.profil.argent + prix)
-	s.profil.animaux[id] = nil
-	envoyer(player, "achat", "vente")
-	message(player, "Vendu : +" .. Format.argent(prix))
+	local total = Economie.prixVente(a)
+	p.argent = Economie.borne(p.argent + total)
+	p.animaux[id] = nil
+	envoyer(player, "vente", { total = total })
 	changer(player)
 end
 
--- Une seule transaction, sans attente : les animaux passent en réserve puis le décor change.
+-- Une seule transaction, sans attente : les animaux passent dans l'inventaire puis le décor change.
 function demandes.remplacerZone(player, zone, theme)
 	local p = sessions[player].profil
-	if not entier(zone, 1, 2) or type(theme) ~= "string" then
+	if player:GetAttribute("EnChasse") or not entier(zone, 1, 2) or type(theme) ~= "string" then
 		return
 	end
 	local t = Especes.THEMES[theme]
 	if not t or p.themes[zone] == theme or Economie.capacite(p.palier, zone) == 0 then
 		return
 	end
-	if t.monde > Economie.mondeMax(p.force) then
-		message(player, "Décor débloqué avec le monde " .. t.monde)
+	if not Economie.decorOuvert(theme, p.force) then
+		message(player, "Décor débloqué à la zone " .. Reglages.DECOR_CRISTAL_ZONE)
 		return
 	end
 	local dedans = Economie.compter(p, zone)
-	if Economie.compter(p, 0) + dedans > Reglages.RESERVE_PLACES then
-		message(player, "Pas assez de place en réserve pour les " .. dedans .. " animaux de cette zone")
+	if Economie.compter(p, 0) + dedans > Reglages.INVENTAIRE_PLACES then
+		message(player, "Pas assez de cases libres pour les " .. dedans .. " animaux de cet enclos")
 		return
 	end
 	if not payer(player, Economie.prixDecor(p.palier, zone)) then
@@ -307,46 +370,64 @@ function demandes.remplacerZone(player, zone, theme)
 		end
 	end
 	p.themes[zone] = theme
-	message(player, "Nouvelle zone " .. t.nom .. " ! Tes animaux t'attendent en réserve")
+	message(player, "Nouveau décor " .. t.nom .. " ! Tes animaux sont dans ton inventaire")
 	changer(player)
 end
 
-function demandes.acheterOeuf(player, monde)
-	local s = sessions[player]
-	local p = s.profil
-	if not entier(monde, 1, 2) or monde > Economie.mondeMax(p.force) or player:GetAttribute("EnChasse") then
+function demandes.acheterOeuf(player)
+	local p = sessions[player].profil
+	if player:GetAttribute("EnChasse") then
 		return
 	end
-	if not pres(player, Carte.origine(s.terrain) + Zoo.STAND) then
-		message(player, "Retourne au stand de ton zoo")
+	if not dans(player, "Boutique", Reglages.DISTANCE_INTERACTION) then
+		message(player, "Les œufs s'achètent à la grande boutique")
 		return
 	end
-	if reservePleine(p) then
-		message(player, "Réserve pleine : place ou vends un animal")
+	if inventairePlein(p) then
+		message(player, "Inventaire plein : place ou vends un animal")
 		return
 	end
-	if payer(player, Economie.prixOeuf(p, monde)) then
+	if payer(player, Economie.prixOeuf(p)) then
 		envoyer(player, "achat", "oeuf")
-		ajouterAnimal(player, Economie.especeDe(monde, Economie.tirerRarete("achat", alea:NextNumber())))
+		local zone = Progression.zoneMax(p.force)
+		local chance = Economie.chanceZone(zone) * Reglages.CHANCE_ACHAT
+		local oeuf = Economie.tirerOeuf(chance, alea:NextNumber())
+		ajouterAnimal(player, Economie.tirerAnimal(zone, oeuf, alea:NextNumber(), alea:NextNumber(), alea:NextNumber()), oeuf, chance)
 	end
 end
 
-function demandes.lancer(player, monde)
+-- Bouton LANCER (de partout) ou plateforme « Aller au canon » : écran noir, puis le joueur est devant son canon.
+function demandes.lancer(player)
 	local s = sessions[player]
-	if not entier(monde, 1, 2) or monde > Economie.mondeMax(s.profil.force) then
+	local p = s.profil
+	if not p.premierOeuf then
 		return
 	end
-	if not pres(player, Carte.portail(s.terrain)) then
-		message(player, "Retourne au portail de ton zoo")
-	elseif reservePleine(s.profil) then
-		message(player, "Réserve pleine : place ou vends un animal")
-	else
-		Chasse.lancer(player, s.terrain, monde)
+	if inventairePlein(p) then
+		message(player, "Inventaire plein : place ou vends un animal")
+	elseif Chasse.lancer(player, s.terrain, p.force, p.canon, p.lancers == 0) then
+		tenir(player, nil)
 	end
 end
 
 function demandes.arreterJauge(player)
-	Chasse.arreter(player, sessions[player].profil.force)
+	Chasse.arreter(player)
+end
+
+function demandes.acheterHaltere(player)
+	if not player:GetAttribute("EnChasse") then
+		acheterBouton(player, "haltere")
+	end
+end
+
+function demandes.acheterCanon(player)
+	if not player:GetAttribute("EnChasse") then
+		acheterBouton(player, "canon")
+	end
+end
+
+function demandes.arreterHaltere(player)
+	Entrainement.arreter(player, sessions[player])
 end
 
 function demandes.quotidienne(player)
@@ -362,8 +443,49 @@ function demandes.quotidienne(player)
 	envoyerEtat(player)
 end
 
+-- Les meilleurs animaux dans les enclos ouverts, les autres dans l'inventaire.
+function demandes.placerMeilleurs(player)
+	local p = sessions[player].profil
+	if player:GetAttribute("EnChasse") then
+		return
+	end
+	local ids = {}
+	for id in p.animaux do
+		table.insert(ids, id)
+	end
+	table.sort(ids, function(i, j)
+		local x, y = Economie.revenuAnimal(p.animaux[i]), Economie.revenuAnimal(p.animaux[j])
+		if x ~= y then
+			return x > y
+		end
+		return i < j
+	end)
+	local places = { Economie.capacite(p.palier, 1), Economie.capacite(p.palier, 2) }
+	if #ids - places[1] - places[2] > Reglages.INVENTAIRE_PLACES then
+		message(player, "Trop d'animaux pour ton inventaire : vends-en d'abord")
+		return
+	end
+	local rang = 1
+	for z = 1, 2 do
+		for _ = 1, places[z] do
+			if ids[rang] then
+				p.animaux[ids[rang]].z = z
+				rang += 1
+			end
+		end
+	end
+	for k = rang, #ids do
+		p.animaux[ids[k]].z = 0
+	end
+	changer(player)
+end
+
 action.OnServerEvent:Connect(function(player: Player, nom: any, a: any, b: any)
 	local s = sessions[player]
+	if nom == "diriger" then
+		Chasse.diriger(player, a) -- sa propre limite de fréquence, pour ne pas vider le seau des autres
+		return
+	end
 	if not s or type(nom) ~= "string" or not demandes[nom] then
 		return
 	end
@@ -380,6 +502,8 @@ end)
 
 --------------------------------------------------------------------------- Arrivée et départ
 
+local SANS_SAUVEGARDE = "Sauvegarde indisponible : rien ne sera gardé. Reviens plus tard !"
+
 local function versSonZoo(player: Player, personnage: Model)
 	local s = sessions[player]
 	if not s then
@@ -388,36 +512,65 @@ local function versSonZoo(player: Player, personnage: Model)
 	-- un court délai : le moteur place encore le personnage sur le point de départ
 	task.delay(0.2, function()
 		if personnage.Parent then
-			personnage:PivotTo(CFrame.lookAlong(Carte.origine(s.terrain) + Vector3.new(0, 4, -18), Vector3.zAxis))
+			local ici = Carte.origine(s.terrain) + Vector3.new(0, 4, -18)
+			personnage:PivotTo(CFrame.lookAlong(ici, Vector3.zAxis))
+			envoyer(player, "arrivee", ici) -- le client tourne sa caméra vers le zoo
 		end
 	end)
 end
 
 local function arriver(player: Player)
+	-- un partant libère son zoo aussitôt, mais il peut arriver juste après son remplaçant
 	local terrain
-	for i = 1, 4 do
-		if not occupes[i] then
-			terrain = i
-			break
+	local limite = os.clock() + Reglages.ATTENTE_TERRAIN
+	repeat
+		for i = 1, 4 do
+			if not occupes[i] then
+				terrain = i
+				break
+			end
 		end
+		if not terrain then
+			task.wait(0.2)
+		end
+	until terrain or os.clock() > limite or not player.Parent
+	if not player.Parent then
+		return
 	end
 	if not terrain then
 		player:Kick("Le serveur est complet (4 zoos).")
 		return
 	end
 	occupes[terrain] = player
+	-- attente du verrou après un plantage : une quinzaine de secondes, à ne pas laisser muettes
+	local charge = false
+	task.spawn(function()
+		while task.wait(2) and not charge and player.Parent do
+			message(player, "Chargement de ton zoo…")
+		end
+	end)
 	local profil, peutSauver = Profils.charger(player)
+	charge = true
 	if not player.Parent then
+		if peutSauver then
+			Profils.sauver(player, profil, true, profil.horodatage) -- rend le verrou
+		end
 		if occupes[terrain] == player then
 			occupes[terrain] = nil
 		end
 		return
 	end
-	sessions[player] = { profil = profil, terrain = terrain, peutSauver = peutSauver, surBouton = {}, jetons = Reglages.ACTIONS_PAR_SECONDE, dernier = os.clock() }
+	sessions[player] = { profil = profil, terrain = terrain, peutSauver = peutSauver, jetons = Reglages.ACTIONS_PAR_SECONDE, dernier = os.clock() }
 	player:SetAttribute("Terrain", terrain)
 	player:SetAttribute("EnChasse", false)
+	player:SetAttribute("EnMain", "")
 	if not peutSauver then
-		message(player, "Sauvegarde indisponible : ta progression de cette session ne sera pas gardée")
+		message(player, SANS_SAUVEGARDE)
+	end
+
+	-- tout nouveau joueur : le cadeau du jour commence demain (il sautait les premiers objectifs)
+	if profil.horodatage == 0 then
+		profil.quotidienne = jour()
 	end
 
 	-- revenus hors ligne
@@ -445,14 +598,15 @@ local function partir(player: Player)
 	Chasse.terminer(player)
 	local s = sessions[player]
 	sessions[player] = nil
+	-- le zoo est libéré avant l'écriture, qui peut durer plusieurs secondes
 	for i = 1, 4 do
 		if occupes[i] == player then
-			if s and s.peutSauver then
-				Profils.sauver(player, s.profil)
-			end
-			dossiers[i]:ClearAllChildren()
+			Zoo.vider(dossiers[i])
 			occupes[i] = nil
 		end
+	end
+	if s and s.peutSauver then
+		Profils.sauver(player, s.profil, true)
 	end
 end
 
@@ -468,23 +622,24 @@ game:BindToClose(function()
 		if s.peutSauver then
 			restants += 1
 			task.spawn(function()
-				Profils.sauver(player, s.profil)
+				Profils.sauver(player, s.profil, true)
 				restants -= 1
 			end)
 		end
 	end
-	while restants > 0 do
+	-- aussi les écritures des joueurs déjà partis
+	while restants > 0 or Profils.enEcriture() do
 		task.wait()
 	end
 end)
 
 -------------------------------------------------------------------------------- Boucles
 
--- Boutons au sol : le serveur regarde qui marche dessus.
+-- Boutons au sol et plateforme du canon : le serveur regarde qui marche dessus.
 task.spawn(function()
 	while true do
 		task.wait(0.15)
-		for player, s in sessions do
+		local function surveiller(player: Player, s)
 			local r = racine(player)
 			if r and not player:GetAttribute("EnChasse") then
 				local touche = nil
@@ -504,6 +659,46 @@ task.spawn(function()
 				elseif not touche then
 					s.surBouton = nil
 				end
+				-- « Aller au canon » : un départ par passage, il faut en redescendre
+				local dessus = dans(player, "AllerCanon", 0)
+				if dessus and not s.surPlateforme then
+					demandes.lancer(player)
+				end
+				s.surPlateforme = dessus
+			end
+		end
+		for player, s in sessions do
+			local ok, err = pcall(surveiller, player, s)
+			if not ok then
+				warn("[TycoonZoo] bouton : " .. tostring(err))
+			end
+		end
+	end
+end)
+
+-- Entraînement : le serveur regarde qui se tient sur son tapis.
+task.spawn(function()
+	while true do
+		task.wait(0.1)
+		for player, s in sessions do
+			local ok, err = pcall(function()
+				local zone = Progression.zoneMax(s.profil.force)
+				local avant = s.profil.forceXp
+				local niveaux = Entrainement.pas(player, s, dossiers[s.terrain]:FindFirstChild("ZoneForce"))
+				if niveaux > 0 then
+					progresser(player, "niveau", niveaux)
+				end
+				if niveaux > 0 or s.profil.forceXp ~= avant then
+					majAttributs(player)
+				end
+				local nouvelle = Progression.zoneMax(s.profil.force)
+				if nouvelle > zone then
+					message(player, "NOUVELLE ZONE : " .. Progression.zone(nouvelle).nom .. " ! Ton canon t'y emmène")
+					envoyerEtat(player)
+				end
+			end)
+			if not ok then
+				warn("[TycoonZoo] entraînement : " .. tostring(err))
 			end
 		end
 	end
@@ -519,10 +714,15 @@ while true do
 	dernier = t
 	local lignes = {}
 	for player, s in sessions do
-		local revenu = Economie.revenu(s.profil)
-		s.profil.argent = Economie.borne(s.profil.argent + revenu * dt)
-		majAttributs(player)
-		table.insert(lignes, { nom = player.DisplayName, revenu = revenu })
+		local ok, err = pcall(function() -- une erreur chez un joueur ne fige pas les autres
+			local revenu = Economie.revenu(s.profil)
+			s.profil.argent = Economie.borne(s.profil.argent + revenu * dt)
+			majAttributs(player)
+			table.insert(lignes, { nom = player.DisplayName, revenu = revenu })
+		end)
+		if not ok then
+			warn("[TycoonZoo] revenu : " .. tostring(err))
+		end
 	end
 	table.sort(lignes, function(a, b)
 		return a.revenu > b.revenu
@@ -537,12 +737,19 @@ while true do
 	if depuisSauvegarde >= Reglages.SAUVEGARDE_INTERVALLE then
 		depuisSauvegarde = 0
 		for player, s in sessions do
-			local enseigne = dossiers[s.terrain]:FindFirstChild("Enseigne")
-			if enseigne then
-				enseigne.SurfaceGui.Revenu.Text = "Zoo de " .. player.DisplayName .. "\n" .. Format.nombre(Economie.revenu(s.profil)) .. " $/s"
-			end
 			if s.peutSauver then
-				task.spawn(Profils.sauver, player, s.profil)
+				task.spawn(function()
+					local _, repris = Profils.sauver(player, s.profil)
+					if repris then
+						s.peutSauver = false
+						message(player, SANS_SAUVEGARDE)
+					end
+				end)
+			else
+				message(player, SANS_SAUVEGARDE)
+			end
+			if s.jour and s.jour ~= jour() then
+				task.spawn(envoyerEtat, player) -- le cadeau du jour réapparaît après minuit (UTC)
 			end
 		end
 	end

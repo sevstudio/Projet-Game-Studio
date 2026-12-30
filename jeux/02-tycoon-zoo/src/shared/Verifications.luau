@@ -6,8 +6,12 @@
 	Date    : 2026-12-30
 ]]
 
+local Reglages = require(script.Parent.Reglages)
 local Economie = require(script.Parent.Economie)
 local Format = require(script.Parent.Format)
+local Progression = require(script.Parent.Progression)
+local Especes = require(script.Parent.Especes)
+local Variantes = require(script.Parent.Variantes)
 
 return function()
 	local function egal(a, b, quoi)
@@ -15,22 +19,122 @@ return function()
 	end
 	egal(Format.nombre(0), "0", "zéro")
 	egal(Format.nombre(999), "999", "sans suffixe")
+	egal(Format.nombre(0.8), "0,8", "petit revenu")
+	egal(Format.nombre(1), "1", "entier sans décimale")
+	egal(Format.nombre(9.96), "10", "arrondi à 10")
+	egal(Format.argent(0.8), "0 $", "argent entier")
 	egal(Format.nombre(2500), "2,5K", "milliers")
 	egal(Format.nombre(999999), "1M", "arrondi au rang suivant")
 	egal(Format.nombre(30e6), "30M", "millions")
-	egal(Format.nombre(1e36), "1,00e36", "après Dc")
-	egal(Economie.coutForce(0), 50, "force niveau 1")
-	assert(math.abs(Economie.largeurNid(25) - 0.9) < 1e-9, "jauge plafonnée à 90 %")
-	for _, mode in { "chasse", "parfait", "achat" } do
-		local total = 0
-		for _, c in Economie.chances(mode) do
-			total += c
-		end
-		assert(math.abs(total - 100) < 1e-9, "chances " .. mode .. " = 100 %")
+	egal(Format.nombre(2.5e36), "2,5Ud", "après Dc")
+	egal(Format.nombre(8e45), "8Qad", "revenu à la zone 70")
+	egal(Format.nombre(999.9e63), "1,00e66", "dernier suffixe dépassé")
+	egal(Format.nombre(1.234e120), "1,23e120", "notation scientifique")
+	egal(Format.nombre(Reglages.PLAFOND), "1,00e300", "plafond technique")
+	for e = 0, 299 do
+		local texte = Format.nombre(1.5 * 10 ^ e)
+		assert(#texte <= 8 and not texte:find("inf") and not texte:find("nan"), "nombre illisible : " .. texte)
 	end
-	egal(Economie.chances("achat")[5], 0.5, "légendaire divisé par deux à l'achat")
-	egal(Economie.tirerRarete("chasse", 0), 1, "tirage bas")
-	egal(Economie.tirerRarete("chasse", 0.999), 5, "tirage haut")
+	-- progression
+	egal(Progression.xpNiveau(0), 20, "premier niveau : 20 xp")
+	-- mêmes valeurs que « python outils-economie/simulation.py controle »
+	egal(Progression.xpNiveau(100), 7154, "simulation : xp du niveau 100")
+	assert(math.abs(Progression.xpNiveau(690) / 4524581695102 - 1) < 1e-9, "simulation : xp du niveau 690")
+	assert(math.abs(Progression.HALTERES[50].prix / 2.879524e29 - 1) < 0.05, "simulation : prix de l'haltère 50")
+	assert(math.abs(Progression.HALTERES[100].prix / 4.003517e53 - 1) < 0.05, "simulation : prix de l'haltère 100")
+	egal(#Progression.HALTERES, 100, "cent haltères")
+	egal(#Progression.CANONS, 100, "cent canons")
+	egal(Progression.HALTERES[1].prix, 0, "premier haltère offert")
+	egal(Progression.HALTERES[2].prix, 40, "deuxième haltère")
+	for i = 2, 100 do
+		for _, t in { Progression.HALTERES, Progression.CANONS } do
+			assert(t[i].prix > t[i - 1].prix and t[i].prix < math.huge, "prix toujours plus hauts et finis")
+		end
+		assert(Progression.HALTERES[i].gain > Progression.HALTERES[i - 1].gain, "chaque haltère est meilleur")
+		assert(Progression.CANONS[i].chance > Progression.CANONS[i - 1].chance, "chaque canon est meilleur")
+	end
+	for n = 1, 500 do
+		assert(Progression.xpNiveau(n) > Progression.xpNiveau(n - 1), "niveaux toujours plus longs")
+	end
+	egal(Progression.xpNiveau(1e6), Reglages.PLAFOND, "xp finie")
+	for i = 1, Progression.NB_ZONES do
+		egal(Progression.zoneMax(Progression.forceZone(i)), i, "force de la zone " .. i)
+		assert(Progression.zone(i).id ~= nil and Progression.zone(i).nom, "zone sans nom ou id : " .. i)
+	end
+	egal(Progression.NB_ZONES, 70, "soixante-dix zones")
+	egal(Progression.zoneMax(9), 1, "zone 2 pas encore ouverte")
+	egal(Progression.zoneMax(1e6), Progression.NB_ZONES, "dernière zone")
+	local athlete = { force = 0, forceXp = 0 }
+	egal(Economie.entrainer(athlete, 19), 0, "pas encore de niveau")
+	egal(Economie.entrainer(athlete, 1 + Progression.xpNiveau(1) + 3), 2, "deux niveaux d'un coup")
+	egal(athlete.force, 2, "force gagnée")
+	egal(athlete.forceXp, 3, "reste d'xp")
+	for f = 1, 1000 do
+		assert(Economie.largeurNid(f) > Economie.largeurNid(f - 1) and Economie.largeurNid(f) < 0.9, "chaque niveau élargit la jauge du nid")
+	end
+	-- espèces et variantes
+	egal(#Especes, 210, "trois espèces par zone")
+	for zone = 1, 70 do
+		for rang = 1, 3 do
+			local e = Especes.parId[Economie.especeDe(zone, rang)]
+			assert(e.zone == zone and e.rang == rang, "espèce mal rangée : " .. e.id)
+		end
+	end
+	local combinaisons = 0
+	for _, t in Variantes.ORDRE_TAILLES do
+		for _, m in Variantes.ORDRE_MATIERES do
+			assert(Variantes.TAILLES[t] and Variantes.MATIERES[m], "variante inconnue")
+			combinaisons += 1
+		end
+	end
+	egal(combinaisons, 21, "vingt et une variantes")
+	assert(Variantes.TAILLES.petit.chance < Variantes.TAILLES.grand.chance, "petit = le plus rare")
+	-- chance et œufs
+	for _, chance in { 0.5, 1, 8, 1e4, 1e8 } do
+		local oeufs, rangs, tout = 0, 0, 0
+		for _, c in Economie.chancesOeufs(chance) do
+			oeufs += c
+		end
+		for _, c in Economie.chances(chance) do
+			rangs += c
+		end
+		for rang = 1, 3 do
+			for _, t in Variantes.ORDRE_TAILLES do
+				for _, m in Variantes.ORDRE_MATIERES do
+					tout += 1 / Economie.unSur(chance, { e = Economie.especeDe(9, rang), t = t, m = m })
+				end
+			end
+		end
+		assert(math.abs(oeufs - 1) < 1e-9 and math.abs(rangs - 100) < 1e-9 and math.abs(tout - 1) < 1e-9, "chances ×" .. chance .. " = 100 %")
+	end
+	assert(math.abs(Economie.chancesOeufs(1)[5] - 0.01) < 1e-9, "œuf 5 : 1 % sans chance")
+	assert(Economie.chancesOeufs(100)[5] > Economie.chancesOeufs(10)[5], "la chance aide le plus bel œuf")
+	egal(Economie.tirerOeuf(1, 0), 1, "tirage bas")
+	egal(Economie.tirerOeuf(1, 0.9999), 5, "tirage haut")
+	local simple, fou = Economie.tirerAnimal(4, 1, 0, 0, 0), Economie.tirerAnimal(4, 5, 0.9999, 0.9999, 0.9999)
+	egal(simple.e .. simple.t .. simple.m, "singenormalnormal", "le plus courant de la forêt")
+	egal(fou.e .. fou.t .. fou.m, "gorillepetitarcenciel", "le plus rare de la forêt")
+	egal(Economie.revenuAnimal(fou), 25 * 3 * 15 * 27, "revenu : rang × taille × matière × zone")
+	-- (canon, jauge, bonus, zone)
+	egal(Economie.chanceLancer(1, 20, 0, 1), 2, "jauge au maximum : chance doublée")
+	assert(Economie.chanceLancer(1, 20, 0, 2) > Economie.chanceLancer(1, 20, 0, 1), "la chance monte avec la zone")
+	local bonus = 0
+	for i, c in Reglages.CERCEAUX do
+		bonus += c.bonus
+		local avant = if i > 1 then Reglages.CERCEAUX[i - 1].part else 0
+		assert((c.part - avant) * Economie.dureeVol(1) * Reglages.VOL_VITESSE > 1.7, "cerceau hors de portée")
+	end
+	assert(#Reglages.CERCEAUX <= 3 and bonus <= 0.25, "trois cerceaux au plus, petit bonus")
+	for _, t in { Reglages.DUREE_TIRAGE, Reglages.DUREE_ADOPTION } do
+		egal(#t, #Reglages.OEUFS, "une durée par palier d'œuf")
+	end
+	-- l'affiche monte sans plafond, à prix toujours fini
+	assert(Economie.coutAffiche(Reglages.AFFICHE_MAX) < Reglages.PLAFOND, "prix de l'affiche fini")
+	egal(Economie.valeurJauge(0), 1, "bas de la jauge")
+	egal(Economie.valeurJauge(0.95), 19, "presque en haut")
+	egal(Economie.valeurJauge(0.96), 20, "tout en haut")
+	egal(Economie.glisser(0, 1, 0.25), 0.25 * Reglages.VOL_VITESSE, "vitesse latérale plafonnée")
+	egal(Economie.glisser(0.9, 1, 5), 1, "arrêt sur la cible")
 	egal(Economie.aiguille(0.5, 2), 0.5, "aiguille")
 	egal(Economie.juger(0.5, 0.5, 0.4), "parfait", "centre")
 	egal(Economie.juger(0.9, 0.5, 0.4), "rate", "hors zone")
@@ -42,4 +146,44 @@ return function()
 	egal(Economie.capacite(0, 1), 3, "zone 1 de départ")
 	egal(Economie.capacite(0, 2), 0, "zone 2 fermée")
 	egal(Economie.capacite(3, 2), 5, "zone 2 agrandie")
+	local profil = Economie.nettoyer({
+		argent = 0 / 0, force = 2.5, forceXp = 0 / 0, haltere = 999, canon = 0, lancers = 0, objectif = 0, objectifFait = 0, meilleurRevenu = 0, affiche = 0, palier = 0, horodatage = 0, prochainId = 1,
+		themes = { "inconnu" }, ecartes = {},
+		animaux = { a7 = { e = "lapin", t = "geant", z = 2 }, a2 = { e = "disparu", p = 1, z = 1 } },
+	})
+	egal(profil.argent, 0, "argent abîmé")
+	egal(profil.force, 2, "force entière")
+	egal(profil.forceXp, 0, "xp abîmée")
+	egal(profil.haltere, 100, "haltère borné")
+	egal(profil.canon, 1, "canon de départ")
+	egal(profil.themes[1], "prairie", "décor inconnu")
+	egal(profil.animaux.a2, nil, "espèce inconnue écartée")
+	egal(profil.animaux.a7.t .. profil.animaux.a7.m, "normalnormal", "variante abîmée")
+	egal(profil.animaux.a7.z, 0, "enclos fermé : retour dans l'inventaire")
+	egal(profil.prochainId, 8, "identifiant suivant")
+	egal(Economie.revenu(profil), 0, "inventaire : aucun revenu")
+	egal(Economie.revenuPossede(profil), 1, "inventaire compté pour le prix des œufs")
+	profil.meilleurRevenu = 100
+	egal(Economie.prixOeuf(profil), 12000, "prix d'œuf sur le meilleur revenu")
+	-- anciennes sauvegardes
+	local v1 = { v = 1, argent = 5, force = 15, forceXp = 50, zoneForce = 4, animaux = { a1 = { e = "gelee", p = 1, z = 1 }, a2 = { e = "poussin", p = 1, z = 1 } } }
+	Economie.migrer(v1)
+	egal(v1.v, 3, "version")
+	egal(v1.argent, 5, "argent gardé")
+	egal(v1.zoneForce, nil, "zone de force retirée")
+	egal(Progression.zoneMax(v1.force), 7, "l'ancien monde 2 reste ouvert")
+	assert(v1.haltere > 1 and Progression.HALTERES[v1.haltere].prix <= 300 * 36, "haltère au prix déjà payé")
+	assert(Economie.revenuAnimal(v1.animaux.a1) >= 500, "l'animal du monde 2 rapporte au moins autant")
+	egal(v1.animaux.a2.e, "poussin", "espèce gardée")
+	local v2 = { v = 2, force = 49 * 9 + 4, haltere = 60, canon = 40, index = { renard = true }, animaux = {
+		a1 = { e = "renard", p = 1.2, m = 1, z = 2 }, a2 = { e = "poussin", p = 0.9, m = 30, z = 0 }, a3 = { e = "tigre", p = 1, m = 1, z = 0 },
+	} }
+	Economie.migrer(v2)
+	egal(Progression.zoneMax(v2.force), 50, "même zone atteinte")
+	egal(v2.haltere, 60, "haltère gardé")
+	egal(v2.animaux.a1.e .. v2.animaux.a1.z, "renard2", "espèce et enclos gardés")
+	assert(Economie.revenuAnimal(v2.animaux.a1) >= 16 * 1.2, "le Renard rapporte au moins autant")
+	assert(Especes.parId[v2.animaux.a2.e].zone >= 30 and Economie.revenuAnimal(v2.animaux.a2) >= 0.9 * 3 ^ 29, "né loin : il garde son revenu")
+	assert(Economie.revenuAnimal(v2.animaux.a3) >= 800, "l'ancien Mythique rapporte au moins autant")
+	egal(v2.index["renard;normal;normal"], true, "index converti")
 end
