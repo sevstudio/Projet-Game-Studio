@@ -64,6 +64,26 @@ function Economie.entrainer(profil, xp: number): number
 	return n
 end
 
+-- Visiteurs présents dans un zoo (cosmétique, client/Visiteurs) ; personne ne vient voir un zoo vide.
+function Economie.visiteurs(affiche: number, animaux: number): number
+	return if animaux == 0 then 0 else math.min(Reglages.VISITEURS_MIN + affiche, Reglages.VISITEURS_MAX)
+end
+
+-- Étape du tutoriel, déduite de l'état : rien à sauvegarder, et l'ordre du joueur est toujours respecté.
+function Economie.etapeTuto(p, force: number, entraine: boolean): string?
+	if p.lancers == 0 then
+		return "lancer"
+	elseif p.lancers == 1 then
+		if Economie.compter(p, 0) > 0 and Economie.compter(p, 1) + Economie.compter(p, 2) == 0 then
+			return "poser"
+		elseif force < Reglages.FORCE_PAR_ZONE then -- jusqu'à la zone 2 : le deuxième lancer va vraiment plus loin
+			return if entraine then "force" else "barre"
+		end
+		return if entraine then "arreter" else "relancer"
+	end
+	return if p.palier == 0 then "palier" elseif p.affiche == 0 then "affiche" else nil
+end
+
 function Economie.coutAffiche(niveau: number): number
 	return Reglages.AFFICHE_BASE * Reglages.AFFICHE_CROISSANCE ^ niveau
 end

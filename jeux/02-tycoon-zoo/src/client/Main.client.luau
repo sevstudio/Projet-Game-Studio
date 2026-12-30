@@ -15,6 +15,8 @@ local Decor = require(script.Parent.Decor)
 local Cinematique = require(script.Parent.Cinematique)
 local Inventaire = require(script.Parent.Inventaire)
 require(script.Parent.Animaux)
+require(script.Parent.Visiteurs)
+require(script.Parent.Tutoriel)
 
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
@@ -30,20 +32,12 @@ local function jouer(nom: string, fonction: string, data: any)
 	end
 end
 
-local accueilFait = false
 local evenements = {}
 
 function evenements.etat(data)
 	Ui.etat = data
 	Hud.etat()
 	Inventaire.etat()
-	if not accueilFait then
-		accueilFait = true
-		if not data.premierOeuf then
-			Fenetres.premierOeuf()
-			return
-		end
-	end
 	Ui.rafraichir()
 end
 

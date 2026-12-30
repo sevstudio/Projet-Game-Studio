@@ -1,7 +1,7 @@
 --[[
 	Rôle    : effets dans le monde : constructions qui rebondissent, prochain
-	          achat visible à travers les murs, invites des autres zoos coupées, flèches du tutoriel
-	          au sol, pièces et confettis, et animations d'ambiance du décor (nuages, eau, drapeaux,
+	          achat visible à travers les murs, invites des autres zoos coupées,
+	          pièces et confettis, et animations d'ambiance du décor (nuages, eau, drapeaux,
 	          fleurs, objets flottants, moulins, papillons).
 	Origine : ÉCRIT
 	Auteur  : Romain Lesur
@@ -13,8 +13,7 @@ local Debris = game:GetService("Debris")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
-local Monde = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Monde"))
-local Format = require(game:GetService("ReplicatedStorage").Shared.Format)
+local Format = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Format"))
 local Ui = require(script.Parent.Ui)
 local Modeles = require(script.Parent.Modeles)
 require(script.Parent.DecorZones) -- se met en route tout seul : la piste est visible dès l'arrivée
@@ -198,7 +197,7 @@ joueur:GetAttributeChangedSignal("EnChasse"):Connect(function()
 	ProximityPromptService.Enabled = not joueur:GetAttribute("EnChasse")
 end)
 
------------------------------------------------------------ Prochain achat et flèches au sol
+----------------------------------------------------------- ------------------- Prochain achat
 
 local surbrillance = Ui.nouveau("Highlight", { DepthMode = Enum.HighlightDepthMode.AlwaysOnTop, FillTransparency = 1, OutlineColor = Color3.new(1, 1, 1), Enabled = false }, local_)
 local colonne = piece({ Name = "Colonne", Size = Vector3.new(1.2, 60, 1.2), Color = Ui.OR, Material = Enum.Material.Neon, Transparency = 1 })
@@ -209,7 +208,7 @@ local guiDevant: BillboardGui? = nil
 local ACHAT = {
 	haltere = { icone = "force", demande = "acheterHaltere", effet = "Tu vas plus loin" },
 	canon = { icone = "oeuf", demande = "acheterCanon", effet = "Animaux plus rares" },
-	affiche = { icone = "argent", effet = "Tout le zoo gagne plus" },
+	affiche = { icone = "argent", effet = "Plus de visiteurs" },
 	palier = { icone = "patte", effet = "Plus de place" },
 }
 local cartes: { [Instance]: { gui: BillboardGui, fond: TextButton } } = {}
@@ -253,23 +252,7 @@ CollectionService:GetInstanceRemovedSignal("BoutonAchat"):Connect(function(b)
 	end
 end)
 
-local bandeau = Ui.nouveau("TextLabel", {
-	AnchorPoint = Vector2.new(0.5, 1),
-	Size = UDim2.new(0.5, 0, 0, 52),
-	BackgroundColor3 = Ui.FOND,
-	BackgroundTransparency = 0.1,
-	BorderSizePixel = 0,
-	Font = Enum.Font.MontserratBlack,
-	TextSize = 18,
-	TextWrapped = true,
-	TextColor3 = Color3.new(1, 1, 1),
-	Visible = false,
-}, Ui.gui)
-Ui.contour(bandeau)
-local cible: Vector3? = nil
-local etape = 1
-
-local function moinsCher(zoo: Instance, argent: number, achat: string?): BasePart?
+function Decor.moinsCher(zoo: Instance, argent: number, achat: string?): BasePart?
 	local choix, prix = nil, math.huge
 	for _, b in CollectionService:GetTagged("BoutonAchat") do
 		local p = b:GetAttribute("Prix")
@@ -300,8 +283,6 @@ local function mettreEnAvant(b: BasePart?)
 end
 
 local function guider()
-	cible = nil
-	bandeau.Visible = false
 	local zoo, etat = monZoo(), Ui.etat
 	if not zoo or not etat or joueur.PlayerGui:FindFirstChild("Cinematique") then
 		return
@@ -326,43 +307,8 @@ local function guider()
 			carte.gui.Enabled = not enChasse
 		end
 	end
-	local prochain = if enChasse then nil else moinsCher(zoo, argent)
+	local prochain = if enChasse or etat.lancers < 2 then nil else Decor.moinsCher(zoo, argent)
 	mettreEnAvant(prochain)
-
-	if not etat.premierOeuf then
-		return
-	end
-	local origine = Monde.origine(joueur:GetAttribute("Terrain"))
-	local places, total = 0, 0
-	for _, a in etat.animaux do
-		total += 1
-		places += if a.z > 0 then 1 else 0
-	end
-	local faites = { places > 0, etat.palier + etat.affiche > 0, total >= 2, (joueur:GetAttribute("Force") or 0) > 0 }
-	while etape <= 4 and faites[etape] do
-		etape += 1
-	end
-	local texte, but
-	if etape == 1 then
-		texte, but = "Prends ton animal en main (touche 1) et pose-le dans l'Enclos 1", origine + Vector3.new(-24, 0, 74)
-	elseif etape == 2 then
-		local b = moinsCher(zoo, math.huge, "palier")
-		texte, but = "Marche sur le bouton vert pour agrandir ton zoo", b and b.Position
-	elseif etape == 3 then
-		local plateforme = CollectionService:GetTagged("AllerCanon")[1] :: BasePart?
-		texte, but = "Marche sur la plateforme rouge et chasse un nouvel œuf !", plateforme and plateforme.Position
-	elseif etape == 4 then
-		local salle = zoo:FindFirstChild("ZoneForce") :: BasePart?
-		texte, but = "Va au coin haltère : c'est gratuit !", salle and salle.Position
-	else
-		return
-	end
-	if not joueur:GetAttribute("EnChasse") and not Ui.ouverte() and not Ui.gui:FindFirstChild("Revelation") then
-		bandeau.Text = etape .. "/4  " .. texte
-		bandeau.Position = UDim2.new(0.5, 0, 1, -Ui.bas) -- au-dessus des cases et de l'xp
-		bandeau.Visible = true
-		cible = but
-	end
 end
 
 joueur:GetAttributeChangedSignal("EnChasse"):Connect(guider)
@@ -371,48 +317,6 @@ task.spawn(function()
 	while true do
 		task.wait(0.3)
 		guider()
-	end
-end)
-
--- Chevrons posés au sol, qui avancent le long d'une courbe vers la cible.
-local chevrons = {}
-for i = 1, 16 do
-	local m = {}
-	for k, x in { -1, 1 } do
-		m[k] = {
-			p = piece({ Name = "Fleche", Size = Vector3.new(0.4, 0.15, 1.7), Color = Ui.OR, Material = Enum.Material.Neon, Transparency = 1 }),
-			rel = CFrame.lookAlong(Vector3.new(x * 0.5, 0, 0.3), Vector3.new(x, 0, 1).Unit),
-		}
-	end
-	chevrons[i] = m
-end
-
-RunService.RenderStepped:Connect(function()
-	local r = racine()
-	local b = cible
-	local a = r and Vector3.new(r.Position.X, 0.75, r.Position.Z)
-	local dist = if a and b then (Vector3.new(b.X, 0.75, b.Z) - a).Magnitude else 0
-	local n = if dist > 6 then math.min(16, math.floor(dist / 4)) else 0
-	local fin, milieu
-	if n > 0 then
-		fin = Vector3.new(b.X, 0.75, b.Z)
-		local d = (fin - a).Unit
-		milieu = (a + fin) / 2 + Vector3.new(-d.Z, 0, d.X) * math.min(12, dist * 0.25)
-	end
-	for i, m in chevrons do
-		if i > n then
-			m[1].p.Transparency, m[2].p.Transparency = 1, 1
-			continue
-		end
-		local x = ((i - 1 + os.clock() * 1.5) % n) / n
-		x = 0.04 + x * 0.94
-		local position = a:Lerp(milieu, x):Lerp(milieu:Lerp(fin, x), x)
-		local tangente = (milieu - a) * (1 - x) + (fin - milieu) * x
-		local cf = CFrame.lookAlong(position, tangente.Unit)
-		for _, barre in m do
-			barre.p.CFrame = cf * barre.rel
-			barre.p.Transparency = 0.1
-		end
 	end
 end)
 

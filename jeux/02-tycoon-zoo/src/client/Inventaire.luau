@@ -1,5 +1,5 @@
 --[[
-	Rôle    : inventaire : dix cases en bas de l'écran (touches 1 à 0, toucher, L1/R1), animal tenu en main
+	Rôle    : inventaire : une case par animal en bas de l'écran, dix au plus (touches 1 à 0, toucher, L1/R1), animal tenu en main
 	          à sa taille réelle (attribut EnMain de chaque joueur, donc visible par tous), actions sur
 	          l'animal tenu : le poser au zoo, ou le vendre dans la zone de vente. Le client demande, le
 	          serveur vérifie et décide.
@@ -30,7 +30,7 @@ local VERT_ARGENT = Color3.fromRGB(140, 255, 100)
 
 --------------------------------------------------------------------------------- Les cases
 
--- cases[i] = { bouton, contour, id }. Un animal garde sa case tant qu'il reste dans l'inventaire.
+-- cases[i] = { bouton, contour, id }. Une case n'existe à l'écran que si un animal l'occupe.
 local cases = {}
 local tenu: string? = nil -- identifiant de l'animal tenu
 
@@ -60,6 +60,8 @@ local function tenir(id: string?)
 	end)
 end
 
+Inventaire.tenir = tenir
+
 local function choisir(i: number)
 	local id = cases[i].id
 	if id then
@@ -68,8 +70,9 @@ local function choisir(i: number)
 	end
 end
 
+Ui.nouveau("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, Hud.cases)
 for i = 1, NB do
-	local b = Ui.nouveau("TextButton", { Text = "", AutoButtonColor = true, BorderSizePixel = 0, BackgroundColor3 = Ui.FOND, Position = UDim2.new((i - 1) / NB, 0, 0, 0), Size = UDim2.new(1 / NB, -4, 1, 0) }, Hud.cases)
+	local b = Ui.nouveau("TextButton", { Name = "Case" .. i, Text = "", AutoButtonColor = true, BorderSizePixel = 0, BackgroundColor3 = Ui.FOND, LayoutOrder = i, Size = UDim2.new(1 / NB, -4, 1, 0), Visible = false }, Hud.cases)
 	local contour = Ui.contour(b)
 	local chiffre = Ui.texte(b, tostring(i % 10), 15)
 	chiffre.AutomaticSize = Enum.AutomaticSize.None
@@ -81,12 +84,13 @@ for i = 1, NB do
 	cases[i] = { bouton = b, contour = contour, chiffre = chiffre, id = nil }
 end
 
-local function remplir(i: number, id: string?, a: any)
+local function remplir(i: number, id: string?, a: any, neuf: boolean?)
 	local c = cases[i]
 	if c.id == id then
 		return
 	end
 	c.id = id
+	c.bouton.Visible = id ~= nil
 	for _, nom in { "Vue", "Reflet" } do
 		local vieux = c.bouton:FindFirstChild(nom)
 		if vieux then
@@ -98,7 +102,9 @@ local function remplir(i: number, id: string?, a: any)
 		local v = Ui.miniature(c.bouton, a.e, false, a.t, a.m)
 		v.Name = "Vue"
 		v.Size = UDim2.fromScale(1, 1)
-		Ui.rebond(c.bouton, 0.4)
+		if neuf then
+			Ui.rebond(c.bouton, 0.4)
+		end
 	end
 end
 
@@ -106,33 +112,26 @@ local function rangDe(id: string): number
 	return tonumber(id:match("%d+")) or 0
 end
 
--- Nouvel état : les partis libèrent leur case, les arrivants prennent les premières libres.
+-- Nouvel état : les animaux de l'inventaire, du plus ancien au plus récent, sans trou.
 function Inventaire.etat()
 	local animaux = Ui.etat.animaux
-	local places, nouveaux = {}, {}
-	for i, c in cases do
-		local a = c.id and animaux[c.id]
-		if a and a.z == 0 then
-			places[c.id] = true
-		else
-			remplir(i, nil)
-		end
+	local avant, ids = {}, {}
+	for _, c in cases do
+		avant[c.id or ""] = true
 	end
 	for id, a in animaux do
-		if a.z == 0 and not places[id] then
-			table.insert(nouveaux, id)
+		if a.z == 0 then
+			table.insert(ids, id)
 		end
 	end
-	table.sort(nouveaux, function(x, y)
+	table.sort(ids, function(x, y)
 		return rangDe(x) < rangDe(y)
 	end)
-	local k = 1
-	for i, c in cases do
-		if not c.id and nouveaux[k] then
-			remplir(i, nouveaux[k], animaux[nouveaux[k]])
-			k += 1
-		end
+	for i in cases do
+		local id = ids[i]
+		remplir(i, id, id and animaux[id], id ~= nil and not avant[id])
 	end
+	Hud.cases.Visible = #ids > 0 -- vide : le bouton CANON descend à sa place
 	if tenu and not (animaux[tenu] and animaux[tenu].z == 0) then
 		tenu = nil -- vendu ou posé
 	end
@@ -247,6 +246,7 @@ local function dessinerActions(id: string, a: any)
 			b.LayoutOrder = z
 			b.TextSize = if Hud.actions.AbsoluteSize.X > 400 then 15 else 12 -- « Enclos 1 » sur une ligne au téléphone
 			if libre and not surPoser then
+				b.Name = "Poser" -- visé par le tutoriel
 				surPoser = poser
 			end
 		end

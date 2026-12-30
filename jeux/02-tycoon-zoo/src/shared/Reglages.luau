@@ -111,6 +111,8 @@ return {
 	AFFICHE_BASE = 500, -- coût du niveau n+1 = BASE × CROISSANCE^n
 	AFFICHE_CROISSANCE = 1.6,
 	AFFICHE_MULT = 1.10, -- revenu × 1,10 à CHAQUE niveau : c'est lui qui continue après la dernière zone
+	VISITEURS_MIN = 2, -- dès le premier animal posé ; +1 par niveau d'affiche
+	VISITEURS_MAX = 20, -- par zoo, pour les téléphones
 	AFFICHE_MAX = 900, -- limite technique : le prix reste un nombre fini
 
 	OEUF_SECONDES = 120,

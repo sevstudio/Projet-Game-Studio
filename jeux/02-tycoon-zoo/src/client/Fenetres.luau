@@ -101,30 +101,6 @@ local function oeufTournant(parent: Instance, zone: number, palier: number, posi
 	end)
 end
 
-function Fenetres.premierOeuf()
-	Ui.ouvrir("Bienvenue au Zoo !", function(c)
-		-- téléphone : tout est plus bas, le bouton doit se voir sans défiler
-		local bas = workspace.CurrentCamera.ViewportSize.Y < 450 -- Ui.gui n'a pas encore sa taille à l'arrivée
-		local hautScene, hautPas = if bas then 60 else 96, if bas then 62 else 88
-		local scene = Ui.carte(c, Ui.BLEU, 580, hautScene)
-		scene.Size = UDim2.new(1, 0, 0, hautScene)
-		scene.LayoutOrder = 1
-		oeufTournant(scene, 1, 3, UDim2.new(0.16, 0, 0.5, 0), UDim2.fromOffset(hautScene - 4, hautScene - 4))
-		etiquette(scene, "Ton premier œuf est offert !\nIl contient un animal Rare.", 24, UDim2.new(0.3, 0, 0, 8), UDim2.new(0.68, 0, 1, -16))
-		local pas = grille(c, UDim2.new(0.333, -7, 0, hautPas), 2)
-		for k, e in { { "force", "Entraîne ta force", Ui.TURQUOISE }, { "oeuf", "Lance-toi chercher des œufs", Ui.ORANGE }, { "argent", "Ton zoo te rapporte", Ui.VERT } } do
-			local carte = Ui.carte(pas, e[3], 190, hautPas)
-			carte.LayoutOrder = k
-			Ui.icone(carte, e[1], if bas then 34 else 46).Position = UDim2.fromScale(0.5, 0.32)
-			etiquette(carte, e[2], 16, UDim2.new(0, 4, 0.62, 0), UDim2.new(1, -8, 0.36, 0))
-		end
-		gros(c, "Ouvrir mon œuf !", Ui.VERT, 3, function()
-			Ui.fermer(true)
-			Ui.envoyer("premierOeuf")
-		end)
-	end, true, Ui.ORANGE, "oeuf")
-end
-
 local function confirmer(titre: string, texte: string, oui: string, faire: () -> (), retour: () -> (), couleur: Color3?)
 	Ui.ouvrir(titre, function(c)
 		Ui.texte(c, texte, 21).LayoutOrder = 1

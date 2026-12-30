@@ -19,6 +19,7 @@ local Format = require(Shared.Format)
 local Ui = require(script.Parent.Ui)
 local Cinematique = require(script.Parent.Cinematique)
 local Scene = require(script.Parent.Scene)
+local Inventaire = require(script.Parent.Inventaire)
 
 local Revelation = {}
 
@@ -80,7 +81,7 @@ end
 
 -- Rappel au retour au zoo, fermé seul.
 local function annoncer(data)
-	local cadre = Ui.nouveau("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10), Size = UDim2.new(0.7, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, ZIndex = 15 }, Ui.gui)
+	local cadre = Ui.nouveau("Frame", { Name = "Annonce", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10), Size = UDim2.new(0.7, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, ZIndex = 15 }, Ui.gui)
 	Ui.nouveau("UISizeConstraint", { MaxSize = Vector2.new(480, 1000) }, cadre)
 	Ui.nouveau("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, cadre)
 	presenter(cadre, data, 40)
@@ -200,7 +201,11 @@ end
 function Revelation.finChasse()
 	Revelation.fermerEcran()
 	if eclos then
-		annoncer(eclos)
+		if Ui.etat.lancers == 1 then
+			Inventaire.tenir(eclos.id) -- premier animal : déjà dans les mains, le tutoriel montre où le poser
+		else
+			annoncer(eclos)
+		end
 		eclos = nil
 	end
 	Revelation.suivante()

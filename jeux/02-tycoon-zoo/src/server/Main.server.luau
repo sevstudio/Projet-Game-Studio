@@ -104,7 +104,7 @@ local function majAttributs(player: Player)
 	for nom, valeur in {
 		Argent = p.argent, Revenu = Economie.revenu(p),
 		Force = p.force, ForceXp = p.forceXp, ForceBesoin = Progression.xpNiveau(p.force), ForceGain = Progression.HALTERES[p.haltere].gain,
-		Haltere = p.haltere, Canon = p.canon, Zone = Progression.zoneMax(p.force),
+		Haltere = p.haltere, Canon = p.canon, Zone = Progression.zoneMax(p.force), Affiche = p.affiche,
 		ObjectifGenre = but.genre, ObjectifFait = p.objectifFait, ObjectifTotal = but.total, ObjectifPrix = prixObjectif(p),
 	} do
 		player:SetAttribute(nom, valeur) -- n'envoie rien si la valeur n'a pas changé
@@ -119,7 +119,7 @@ local function envoyerEtat(player: Player)
 	envoyer(player, "etat", {
 		animaux = p.animaux, palier = p.palier, themes = p.themes, index = p.index,
 		force = p.force, haltere = p.haltere, canon = p.canon, affiche = p.affiche, meilleurRevenu = p.meilleurRevenu,
-		premierOeuf = p.premierOeuf, lancers = p.lancers,
+		lancers = p.lancers,
 		quotidienne = p.quotidienne ~= jour(),
 	})
 end
@@ -290,15 +290,6 @@ function demandes.demanderEtat(player)
 	envoyerEtat(player)
 end
 
-function demandes.premierOeuf(player)
-	local p = sessions[player].profil
-	if p.premierOeuf then
-		return
-	end
-	p.premierOeuf = true
-	ajouterAnimal(player, { e = Economie.especeDe(1, 2), t = "normal", m = "normal" }, 2) -- garanti Rare
-end
-
 function demandes.placer(player, id, zone)
 	local p = sessions[player].profil
 	local a = animal(player, id)
@@ -400,9 +391,6 @@ end
 function demandes.lancer(player)
 	local s = sessions[player]
 	local p = s.profil
-	if not p.premierOeuf then
-		return
-	end
 	if inventairePlein(p) then
 		message(player, "Inventaire plein : place ou vends un animal")
 	elseif Chasse.lancer(player, s.terrain, p.force, p.canon, p.lancers == 0) then

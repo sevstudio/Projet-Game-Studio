@@ -109,11 +109,11 @@ end)
 ------------------------------------------------------------------------------- Bas de l'écran
 
 -- De haut en bas : animal tenu (Inventaire), CANON ou ARRÊTER, xp, cases. Largeur : celle des cases.
-local bas = Ui.nouveau("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -8), AutomaticSize = Enum.AutomaticSize.Y }, hud)
+local bas = Ui.nouveau("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -8), AutomaticSize = Enum.AutomaticSize.Y, ZIndex = 5 }, hud) -- au-dessus du voile du tutoriel
 pile(bas, 7, Enum.VerticalAlignment.Bottom, Enum.HorizontalAlignment.Center)
 -- actions sur l'animal tenu et vente (Inventaire)
 Hud.actions = Ui.nouveau("Frame", { BackgroundTransparency = 1, AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = 1 }, bas)
-Hud.cases = Ui.nouveau("Frame", { BackgroundTransparency = 1, LayoutOrder = 4 }, bas)
+Hud.cases = Ui.nouveau("Frame", { BackgroundTransparency = 1, LayoutOrder = 4, Visible = false }, bas)
 
 local force = Ui.nouveau("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 36), LayoutOrder = 3 }, bas)
 local fond, regler = Ui.barre(force, Color3.fromRGB(110, 205, 255), 28)
@@ -153,6 +153,7 @@ local lancer = Ui.bouton(bas, "CANON", Ui.ORANGE, function()
 	Ui.envoyer("lancer")
 end)
 lancer.LayoutOrder = 2
+Hud.lancer, Hud.arreter = lancer, arreter
 local texteLancer = lancer:FindFirstChildOfClass("TextLabel") :: TextLabel
 texteLancer.Position = UDim2.fromScale(0.27, 0.06)
 texteLancer.Size = UDim2.fromScale(0.68, 0.76)
@@ -214,6 +215,11 @@ acheter.Size = UDim2.fromOffset(122, 48)
 acheter.TextSize = 17
 acheter.ZIndex = 3
 
+-- Les deux premiers lancers : rien que l'essentiel à l'écran, les menus arrivent ensuite (comme la référence).
+function Hud.debut(): boolean
+	return Ui.etat == nil or Ui.etat.lancers < 2
+end
+
 local function majAchat()
 	local avant = propose
 	propose = nil
@@ -234,8 +240,9 @@ local function majAchat()
 			end
 		end
 	end
-	banniere.Visible = propose ~= nil
-	if propose and propose ~= avant then
+	local avantVisible = banniere.Visible
+	banniere.Visible = propose ~= nil and not Hud.debut()
+	if banniere.Visible and (propose ~= avant or not avantVisible) then
 		Ui.rebond(banniere, 0.6)
 	end
 end
@@ -310,6 +317,7 @@ joueur:GetAttributeChangedSignal("Argent"):Connect(function()
 end)
 
 function Hud.etat()
+	majAchat()
 	local dispo = Ui.etat.quotidienne
 	if dispo and not pastille.Visible then
 		Ui.rebond(cadeau, 0.3)
@@ -358,7 +366,7 @@ end
 
 -- Petite gerbe des cadeaux et des objectifs.
 function Hud.pluieDePieces()
-	if not Ui.reduit() then
+	if hud.Visible and not Ui.reduit() then
 		exploser(8, 0.3)
 	end
 end
@@ -454,6 +462,7 @@ RunService.RenderStepped:Connect(function(dt)
 	-- une cinématique tient la caméra : rien à l'écran
 	hud.Visible = not Ui.enChasse and workspace.CurrentCamera.CameraType ~= Enum.CameraType.Scriptable
 
+	bas.Visible = not Ui.gui:FindFirstChild("Annonce") -- le nom du nouvel animal prend la place du bouton CANON
 	Ui.bas = bas.AbsoluteSize.Y + 8 -- monte avec le panneau de l'animal tenu ou de la vente
 
 	local vrai = joueur:GetAttribute("Argent") or 0
@@ -478,10 +487,16 @@ RunService.RenderStepped:Connect(function(dt)
 	objectif.Text = if genre
 		then ("%s : %d/%d  (+%s)"):format(OBJECTIFS[genre] or genre, joueur:GetAttribute("ObjectifFait") or 0, joueur:GetAttribute("ObjectifTotal") or 0, Format.argent(joueur:GetAttribute("ObjectifPrix") or 0))
 		else ""
-	objectif.Visible = not entraine -- se superposait à la pancarte de l'haltère
+	local complet = not Hud.debut()
+	if complet and not gauche.Visible then
+		Ui.rebond(gauche)
+		Ui.rebond(droite)
+	end
+	gauche.Visible, droite.Visible = complet, complet
+	objectif.Visible = complet and not entraine -- se superposait à la pancarte de l'haltère
 	arreter.Visible = entraine
 	force.Visible = entraine -- comme la référence : la barre d'xp prend la place du canon
-	lancer.Visible = not entraine and Ui.etat ~= nil and Ui.etat.premierOeuf
+	lancer.Visible = not entraine and Ui.etat ~= nil
 	local y = if entraine and not Ui.reduit() then math.abs(math.sin(os.clock() * 7)) * -7 else 0
 	haltere.Position = UDim2.new(0.5, 0, 0.5, y)
 	if niveauVu and n > niveauVu then

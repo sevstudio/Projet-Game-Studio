@@ -43,7 +43,7 @@ local function neuf()
 	return {
 		v = VERSION, argent = 0, force = 0, forceXp = 0, haltere = 1, canon = 1, affiche = 0, palier = 0, meilleurRevenu = 0,
 		themes = { "prairie", "prairie" }, animaux = {}, ecartes = {}, prochainId = 1,
-		premierOeuf = false, lancers = 0, objectif = 1, objectifFait = 0, index = {}, quotidienne = "", horodatage = 0, session = JETON, verrou = 0,
+		lancers = 0, objectif = 1, objectifFait = 0, index = {}, quotidienne = "", horodatage = 0, session = JETON, verrou = 0,
 	}
 end
 

@@ -194,7 +194,7 @@ local function montrer(place: Instance)
 				halo.Enabled = false
 			end)
 			clic.MouseClick:Connect(function()
-				if not Ui.enChasse and Ui.etat and Ui.etat.premierOeuf then
+				if not Ui.enChasse then
 					Ui.son("CLIC", 1)
 					Ui.envoyer("lancer")
 				end

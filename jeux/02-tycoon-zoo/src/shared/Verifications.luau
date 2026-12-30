@@ -133,6 +133,22 @@ return function()
 	for _, t in { Reglages.DUREE_TIRAGE, Reglages.DUREE_ADOPTION } do
 		egal(#t, #Reglages.OEUFS, "une durée par palier d'œuf")
 	end
+	egal(Economie.visiteurs(5, 0), 0, "zoo vide : aucun visiteur")
+	assert(Economie.visiteurs(1, 1) > Economie.visiteurs(0, 1), "l'affiche amène des visiteurs")
+	egal(Economie.visiteurs(900, 1), Reglages.VISITEURS_MAX, "visiteurs plafonnés")
+	local function tuto(lancers, z, force, entraine, palier, affiche)
+		return Economie.etapeTuto({ lancers = lancers, palier = palier or 0, affiche = affiche or 0, animaux = if z then { a1 = { z = z } } else {} }, force, entraine)
+	end
+	egal(tuto(0, nil, 0, false), "lancer", "tuto 1")
+	egal(tuto(1, 0, 0, false), "poser", "tuto 2")
+	egal(tuto(1, 1, 0, false), "barre", "tuto 3")
+	egal(tuto(1, nil, 0, false), "barre", "tuto : animal vendu")
+	egal(tuto(1, 1, 9, true), "force", "tuto 4")
+	egal(tuto(1, 1, 10, true), "arreter", "tuto 5")
+	egal(tuto(1, 1, 10, false), "relancer", "tuto 6")
+	egal(tuto(2, 0, 0, false), "palier", "tuto 7")
+	egal(tuto(2, 0, 0, false, 1), "affiche", "tuto 8")
+	egal(tuto(2, 0, 0, false, 1, 1), nil, "tuto fini")
 	-- l'affiche monte sans plafond, à prix toujours fini
 	assert(Economie.coutAffiche(Reglages.AFFICHE_MAX) < Reglages.PLAFOND, "prix de l'affiche fini")
 	egal(Economie.valeurJauge(0), 1, "bas de la jauge")

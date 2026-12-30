@@ -18,8 +18,7 @@ Limite : 8 demandes par seconde et par joueur. `diriger` a sa propre limite : 20
 | Demande | Arguments | Vérifications du serveur |
 |---|---|---|
 | `demanderEtat` | | |
-| `premierOeuf` | | une seule fois ; l'animal Rare de la zone 1 |
-| `lancer` | | premier œuf ouvert ; moins de 10 animaux en inventaire ; pas en chasse. De partout. Zone = `zoneMax(force)` |
+| `lancer` | | moins de 10 animaux en inventaire ; pas en chasse. De partout. Zone = `zoneMax(force)`. Toute première chasse (`lancers` = 0) : œuf 2, animal Rare garanti |
 | `arreterJauge` | | phase en cours ; instant mesuré par le serveur (ping rendu ≤ 0,25 s) |
 | `diriger` | x | en vol seulement ; x = **position latérale visée**, -1 (gauche) à 1 (droite), 0 = axe |
 | `tenir` | id ou nil | animal de l'inventaire (z = 0) ; pas en chasse. nil : ranger |
@@ -33,7 +32,7 @@ Limite : 8 demandes par seconde et par joueur. `diriger` a sa propre limite : 20
 | `acheterOeuf` | | à 16 studs au plus d'un volume `Boutique` ; inventaire ; prix ; pas en chasse. Œuf de la zone atteinte |
 | `quotidienne` | | une fois par jour (date UTC) |
 
-Supprimé : `vendreGroupe`.
+Supprimés : `vendreGroupe`, `premierOeuf`.
 Achats au sol (`palier`, `affiche`, `haltere`, `canon`) : **aucune demande du client**. Le serveur regarde qui
 marche sur les boutons de son propre terrain (un achat par passage).
 
@@ -90,7 +89,11 @@ Un module ou une fonction absente est ignoré : le serveur avance seul, la chass
 Autres événements : `etat`, `message`, `horsLigne`, **`vente` {`total`}** → `Hud.vente(data)`,
 `achat` (`palier`, `affiche`, `haltere`, `canon`, `oeuf`, `cadeau`, `objectif`).
 `etat` : `animaux`, `palier`, `themes`, `index`, `force`, `haltere`, `canon`, `affiche`, `meilleurRevenu`,
-`premierOeuf`, `lancers`, `quotidienne`. `index["e;t;m"] = true` pour chaque variante déjà obtenue.
+`lancers`, `quotidienne`. `index["e;t;m"] = true` pour chaque variante déjà obtenue.
+
+Attribut `Affiche` du joueur (niveau) : lu par tous les clients (`client/Visiteurs`) pour le nombre de visiteurs,
+`Economie.visiteurs(affiche, animaux posés)` = 2 + niveau, 20 au plus, 0 si le zoo est vide. Cosmétique : aucun gain n'en dépend.
+Tutoriel : `Economie.etapeTuto(etat, force, entraine)`, déduit de l'état, rien n'est sauvegardé.
 
 ## Œufs, chance, tirage (`shared/Economie`)
 1. `chance = chanceZone(zone) × canon × (1 + jauge / 20) × (1 + bonus des cerceaux)`, `chanceZone(i)` = 1,04^(i − 1).

@@ -208,6 +208,9 @@ local function volPuisNid(player: Player, c)
 	-- l'œuf d'abord, selon la chance ; son contenu ensuite. Le nid montre l'œuf dès l'arrivée
 	c.oeuf = Economie.tirerOeuf(c.chance, alea:NextNumber())
 	c.animal = Economie.tirerAnimal(c.zone, c.oeuf, alea:NextNumber(), alea:NextNumber(), alea:NextNumber())
+	if c.premiere then -- la toute première chasse : un Rare garanti
+		c.oeuf, c.animal = 2, { e = Economie.especeDe(c.zone, 2), t = "normal", m = "normal" }
+	end
 
 	-- atterrissage, puis marche jusqu'au nid
 	local ici = CFrame.lookAlong(nid.Position + DEBOUT + Vector3.new(0, 0, 12), -Vector3.zAxis)
