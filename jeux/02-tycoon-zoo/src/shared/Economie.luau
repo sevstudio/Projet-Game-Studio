@@ -363,6 +363,7 @@ function Economie.nettoyer(profil)
 	profil.affiche = entier(profil.affiche, Reglages.AFFICHE_MAX)
 	profil.palier = entier(profil.palier, #Reglages.PALIERS)
 	profil.horodatage = entier(profil.horodatage, 1e12)
+	profil.musique = math.min(Economie.borne(profil.musique or 1), 1)
 	for z = 1, 2 do
 		if not Especes.THEMES[profil.themes[z]] then
 			profil.themes[z] = "prairie"

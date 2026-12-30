@@ -18,6 +18,7 @@ local Images: { [string]: string? } = {
 	boutique = "rbxassetid://120021162933898",
 	cran = "rbxassetid://131660765444126", -- contour en blocs, 9 parties (outils-3d/interface_voxel.py)
 	plot = "rbxassetid://89185166954254", -- un plot vu de dessus, à répéter
+	reglages = "rbxassetid://95578746870147", -- écrou des paramètres
 }
 
 return Images

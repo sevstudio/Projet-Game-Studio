@@ -406,6 +406,9 @@ RunService.PreSimulation:Connect(function()
 		local personnage = player.Character
 		local cle = player:GetAttribute("EnMain") or ""
 		local humain = personnage and personnage:FindFirstChildOfClass("Humanoid")
+		if player ~= joueur and joueur:GetAttribute("VoirAutres") == false then
+			cle = "" -- « Animaux des autres : non » (Paramètres)
+		end
 		if player:GetAttribute("EnChasse") or player:GetAttribute("Entraine") or not humain or humain.Health <= 0 then
 			cle = ""
 		end

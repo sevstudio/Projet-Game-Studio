@@ -21,6 +21,7 @@ local Zoo = require(script.Parent.Zoo)
 local Chasse = require(script.Parent.Chasse)
 local Entrainement = require(script.Parent.Entrainement)
 local Profils = require(script.Parent.Profils)
+local Triche = require(script.Parent.Triche)
 
 if RunService:IsStudio() then
 	require(Shared.Verifications)()
@@ -121,6 +122,7 @@ local function envoyerEtat(player: Player)
 		force = p.force, haltere = p.haltere, canon = p.canon, affiche = p.affiche, meilleurRevenu = p.meilleurRevenu,
 		lancers = p.lancers,
 		quotidienne = p.quotidienne ~= jour(),
+		musique = p.musique, voirAutres = p.voirAutres,
 	})
 end
 
@@ -274,6 +276,8 @@ if RunService:IsStudio() then
 	outil.Parent = game:GetService("ServerStorage")
 end
 
+Triche.brancher(sessions, changer, message)
+
 ----------------------------------------------------------------------------- Demandes du client
 
 local demandes = {}
@@ -420,6 +424,16 @@ end
 
 function demandes.arreterHaltere(player)
 	Entrainement.arreter(player, sessions[player])
+end
+
+-- Fenêtre Paramètres : gardé pour la prochaine visite, sans effet sur le jeu.
+function demandes.reglage(player, nom, valeur)
+	local p = sessions[player].profil
+	if nom == "musique" and type(valeur) == "number" and valeur == valeur then
+		p.musique = math.clamp(valeur, 0, 1)
+	elseif nom == "voirAutres" and type(valeur) == "boolean" then
+		p.voirAutres = valeur
+	end
 end
 
 function demandes.quotidienne(player)

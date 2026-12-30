@@ -329,12 +329,9 @@ function Ui.couleurAnimal(a): Color3
 	return if a.m ~= "normal" then Variantes.MATIERES[a.m].couleur else Reglages.RARETES[Especes.parId[a.e].rang].couleur
 end
 
--- « Légendaire • Grand • Or »
+-- « Légendaire • Grand • Or » ; la taille est toujours dite, même « Normal »
 function Ui.varianteAnimal(a): string
-	local mots = { Reglages.RARETES[Especes.parId[a.e].rang].nom }
-	if a.t ~= "normal" then
-		table.insert(mots, Variantes.TAILLES[a.t].nom)
-	end
+	local mots = { Reglages.RARETES[Especes.parId[a.e].rang].nom, Variantes.TAILLES[a.t].nom }
 	if a.m ~= "normal" then
 		table.insert(mots, Variantes.MATIERES[a.m].nom)
 	end

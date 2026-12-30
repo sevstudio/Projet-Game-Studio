@@ -47,19 +47,22 @@ local function texte(parent: Instance, contenu: string, taille: number, couleur:
 	return t
 end
 
--- Le nom en gros, dessous ce qu'il gagne : rien d'autre, et pas de cadre.
+-- Le nom en gros, dessous sa rareté et sa taille, puis ce qu'il gagne : pas de cadre.
 local function presenter(parent: Instance, data, taille: number)
 	texte(parent, Ui.majuscules(Especes.parId[data.e].nom), taille, Ui.couleurAnimal(data), 1)
-	texte(parent, "+" .. Format.nombre(Economie.revenuAnimal(data)) .. " $/s", taille * 0.5, rgb(96, 255, 96), 2)
+	texte(parent, Ui.majuscules(Ui.varianteAnimal(data)), taille * 0.45, Reglages.RARETES[Especes.parId[data.e].rang].couleur, 2)
+	texte(parent, "+" .. Format.nombre(Economie.revenuAnimal(data)) .. " $/s", taille * 0.5, rgb(96, 255, 96), 3)
 end
 
--- Boutons « Enclos 1 / Enclos 2 / Garder » d'un animal qui vient d'arriver (il est déjà dans la barre du bas).
+-- Boutons « Enclos 1 / Enclos 2 / Garder sur soi » d'un animal qui vient d'arriver.
 local function placement(parent: Instance, id: string, apres: () -> ()): Frame
 	local rangee = Ui.rangee(parent, 52)
 	local function choix(libelle, couleur, zone, ordre)
 		local b = Ui.bouton(rangee, libelle, couleur, function()
 			if zone > 0 then
 				Ui.envoyer("placer", id, zone)
+			else
+				Inventaire.tenir(id) -- dans les mains, prêt à être posé ou vendu
 			end
 			GuiService.SelectedObject = nil
 			apres()
@@ -75,7 +78,7 @@ local function placement(parent: Instance, id: string, apres: () -> ()): Frame
 			choix("Enclos " .. z, Ui.VERT, z, z)
 		end
 	end
-	choix("Garder dans ma barre", Ui.BLEU, 0, 3)
+	choix("Garder sur soi", Ui.BLEU, 0, 3)
 	return rangee
 end
 
@@ -87,7 +90,7 @@ local function annoncer(data)
 	presenter(cadre, data, 40)
 	placement(cadre, data.id, function()
 		cadre:Destroy()
-	end).LayoutOrder = 3
+	end).LayoutOrder = 4
 	Ui.rebond(cadre)
 	Debris:AddItem(cadre, Reglages.DUREE_ANNONCE)
 end
@@ -123,7 +126,7 @@ local function fiche(data, scene)
 				Cinematique.adoption()
 			end
 		end
-		texte(infos, "Touche pour continuer", 18, rgb(210, 210, 225), 3)
+		texte(infos, "Touche pour continuer", 18, rgb(210, 210, 225), 4)
 		fond.InputBegan:Connect(function(entree)
 			if entree.UserInputType == Enum.UserInputType.MouseButton1 or entree.UserInputType == Enum.UserInputType.Touch then
 				continuer()
@@ -146,7 +149,7 @@ local function fiche(data, scene)
 				Scene.stop()
 			end
 			Revelation.suivante()
-		end).LayoutOrder = 3
+		end).LayoutOrder = 4
 	end
 	Ui.rebond(infos)
 end

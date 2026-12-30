@@ -35,3 +35,5 @@ Heures lues sur le PC (fuseau Romance Standard Time = Paris, UTC+1).
 - Écran verrouillé : Rojo non connecté, code envoyé par un modèle `rbxm` ; aucune capture Studio possible, contrôle du décor par rendu Blender des briques exportées.
 - 02:52 : 27 scripts compilent ; en jeu : force sur zone, amélioration, chasse aux 2 mondes, achats, changement de zone, fenêtres : aucune erreur de script. Place enregistrée (version 6), non publiée.
 - (non vérifié) : rendu des interfaces et des cinématiques, téléphone, sauvegarde (accès API coupé dans cette place).
+
+Ce journal s'arrête à la phase 2 (nuit du 30/12). La suite (V2 à V7, réglages) est dans `JOURNAL.md`, à la racine.

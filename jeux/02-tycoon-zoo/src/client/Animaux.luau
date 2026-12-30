@@ -38,6 +38,29 @@ local function hasard(min: Vector3, max: Vector3): Vector3
 	return Vector3.new(min.X + math.random() * (max.X - min.X), min.Y, min.Z + math.random() * (max.Z - min.Z))
 end
 
+-- « Animaux des autres : non » (Paramètres) : ni dessinés, ni animés.
+local function regler(modele: Model, f)
+	local cache = Ui.joueur:GetAttribute("VoirAutres") == false and modele.Parent ~= nil and modele.Parent.Name ~= "Zoo" .. (Ui.joueur:GetAttribute("Terrain") or 0)
+	if cache == (f.cache == true) then
+		return
+	end
+	f.cache, f.neuf = cache, true
+	for _, o in modele:GetDescendants() do
+		if o:IsA("BasePart") or o:IsA("Decal") then
+			(o :: any).LocalTransparencyModifier = if cache then 1 else 0
+		elseif o:IsA("BillboardGui") then
+			o.Enabled = not cache
+		end
+	end
+end
+local function reglerTous()
+	for modele, f in animaux do
+		regler(modele, f)
+	end
+end
+Ui.joueur:GetAttributeChangedSignal("VoirAutres"):Connect(reglerTous)
+Ui.joueur:GetAttributeChangedSignal("Terrain"):Connect(reglerTous)
+
 local function ajouter(modele: Model)
 	local corps = modele.PrimaryPart
 	local min, max, id = modele:GetAttribute("Min"), modele:GetAttribute("Max"), modele:GetAttribute("Id")
@@ -80,6 +103,7 @@ local function ajouter(modele: Model)
 	f.aTete = table.find(f.roles, "Tete") ~= nil
 	f.neuf = true -- à placer dès la prochaine image, même loin
 	animaux[modele] = f
+	regler(modele, f)
 end
 
 CollectionService:GetInstanceAddedSignal("Animal"):Connect(function(m)
@@ -264,6 +288,9 @@ RunService.RenderStepped:Connect(function(dt)
 			animaux[modele] = nil
 			continue
 		end
+		if f.cache then
+			continue
+		end
 		local marche = promener(f, math.min(dt, 0.1))
 		-- près : chaque image ; loin : une image sur trois (mobile)
 		local distance = (f.e.pos - oeil).Magnitude
@@ -284,7 +311,7 @@ task.spawn(function()
 		local oeil = workspace.CurrentCamera.CFrame.Position
 		local proches = {}
 		for modele, f in animaux do
-			if modele.Parent and (f.e.pos - oeil).Magnitude < 80 then
+			if modele.Parent and not f.cache and (f.e.pos - oeil).Magnitude < 80 then
 				table.insert(proches, modele)
 			end
 		end

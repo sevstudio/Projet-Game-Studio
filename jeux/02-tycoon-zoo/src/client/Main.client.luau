@@ -17,6 +17,7 @@ local Inventaire = require(script.Parent.Inventaire)
 require(script.Parent.Animaux)
 require(script.Parent.Visiteurs)
 require(script.Parent.Tutoriel)
+local Parametres = require(script.Parent.Parametres)
 
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
@@ -36,6 +37,7 @@ local evenements = {}
 
 function evenements.etat(data)
 	Ui.etat = data
+	Parametres.etat(data)
 	Hud.etat()
 	Inventaire.etat()
 	Ui.rafraichir()

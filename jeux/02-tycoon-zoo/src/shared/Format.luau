@@ -46,6 +46,24 @@ function Format.argent(n: number): string
 	return Format.nombre(math.floor(n)) .. " $" -- l'argent reste entier
 end
 
+-- L'inverse : « 5000 », « 2,5K », « 10m », « 1e12 ». nil si ce n'est pas un nombre positif et fini.
+function Format.lire(texte: string): number?
+	local chiffres, suffixe = texte:gsub(",", "."):match("^([%d%.]+)(%a*)$")
+	local n = tonumber(chiffres)
+	if n and suffixe ~= "" then
+		local rang
+		for i, s in SUFFIXES do
+			if s:lower() == suffixe:lower() then
+				rang = i
+			end
+		end
+		n = if rang then n * 1000 ^ rang else nil
+	elseif not n and texte:match("^%d+e%d+$") then
+		n = tonumber(texte)
+	end
+	return if n and n > 0 and n < math.huge then n else nil
+end
+
 -- Multiplicateur de chance : « 1,08 », puis abrégé.
 function Format.chance(n: number): string
 	return if n < 1000 then (string.format("%.2f", n):gsub("%.", ",")) else Format.nombre(n)

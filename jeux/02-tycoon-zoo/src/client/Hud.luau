@@ -16,7 +16,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Format = require(ReplicatedStorage.Shared.Format)
 local Progression = require(ReplicatedStorage.Shared.Progression)
 local Ui = require(script.Parent.Ui)
-local Audio = require(script.Parent.Audio)
 local Fenetres = require(script.Parent.Fenetres)
 local Modeles = require(script.Parent.Modeles)
 
@@ -93,18 +92,6 @@ pastille.BackgroundColor3 = Ui.ROUGE
 pastille.ZIndex = 21
 pastille.Visible = false
 Ui.contour(pastille, 2)
-
--- Musique : une note, barrée quand elle est coupée (les effets restent).
-local note = Ui.nouveau("TextButton", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 10), Size = UDim2.fromOffset(44, 44), BackgroundColor3 = Ui.VERT, BorderSizePixel = 0, AutoButtonColor = false, Text = "♪", Font = Enum.Font.MontserratBlack, TextSize = 28, TextColor3 = Color3.new(1, 1, 1) }, hud)
-Ui.contour(note)
-Ui.relief(note, 0.1)
-local barre = Ui.nouveau("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(38, 5), Rotation = -45, BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, Visible = false }, note)
-Ui.contour(barre, 2)
-note.Activated:Connect(function()
-	barre.Visible = Audio.couper()
-	note.BackgroundColor3 = if barre.Visible then Color3.fromRGB(120, 120, 130) else Ui.VERT
-	Ui.son("CLIC", 1)
-end)
 
 ------------------------------------------------------------------------------- Bas de l'écran
 

@@ -31,6 +31,13 @@ return function()
 	egal(Format.nombre(999.9e63), "1,00e66", "dernier suffixe dépassé")
 	egal(Format.nombre(1.234e120), "1,23e120", "notation scientifique")
 	egal(Format.nombre(Reglages.PLAFOND), "1,00e300", "plafond technique")
+	egal(Format.lire("5000"), 5000, "lire un nombre")
+	egal(Format.lire("2,5K"), 2500, "lire un suffixe")
+	egal(Format.lire("10m"), 10e6, "lire une minuscule")
+	egal(Format.lire("1e12"), 1e12, "lire une puissance")
+	for _, faux in { "", "-5", "0", "inf", "nan", "1e999", "10zz", "abc" } do
+		egal(Format.lire(faux), nil, "nombre refusé : " .. faux)
+	end
 	for e = 0, 299 do
 		local texte = Format.nombre(1.5 * 10 ^ e)
 		assert(#texte <= 8 and not texte:find("inf") and not texte:find("nan"), "nombre illisible : " .. texte)
@@ -169,12 +176,13 @@ return function()
 	egal(Economie.capacite(3, 2), 5, "zone 2 agrandie")
 	local profil = Economie.nettoyer({
 		argent = 0 / 0, force = 2.5, forceXp = 0 / 0, haltere = 999, canon = 0, lancers = 0, objectif = 0, objectifFait = 0, meilleurRevenu = 0, affiche = 0, palier = 0, horodatage = 0, prochainId = 1,
-		themes = { "inconnu" }, ecartes = {},
+		themes = { "inconnu" }, ecartes = {}, musique = 7,
 		animaux = { a7 = { e = "lapin", t = "geant", z = 2 }, a2 = { e = "disparu", p = 1, z = 1 } },
 	})
 	egal(profil.argent, 0, "argent abîmé")
 	egal(profil.force, 2, "force entière")
 	egal(profil.forceXp, 0, "xp abîmée")
+	egal(profil.musique, 1, "volume borné")
 	egal(profil.haltere, 100, "haltère borné")
 	egal(profil.canon, 1, "canon de départ")
 	egal(profil.themes[1], "prairie", "décor inconnu")

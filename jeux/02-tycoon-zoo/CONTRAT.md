@@ -31,6 +31,7 @@ Limite : 8 demandes par seconde et par joueur. `diriger` a sa propre limite : 20
 | `remplacerZone` | enclos, décor | enclos ouvert ; pas en chasse ; décor débloqué ; cases libres ; prix |
 | `acheterOeuf` | | à 16 studs au plus d'un volume `Boutique` ; inventaire ; prix ; pas en chasse. Œuf de la zone atteinte |
 | `quotidienne` | | une fois par jour (date UTC) |
+| `reglage` | nom, valeur | `musique` : nombre, ramené entre 0 et 1 ; `voirAutres` : vrai ou faux. Tout autre nom ou type ignoré. Préférence d'écran, gardée dans le profil et renvoyée dans `etat` |
 
 Supprimés : `vendreGroupe`, `premierOeuf`.
 Achats au sol (`palier`, `affiche`, `haltere`, `canon`) : **aucune demande du client**. Le serveur regarde qui
@@ -91,7 +92,8 @@ Autres événements : `etat`, `message`, `horsLigne`, **`vente` {`total`}** → 
 `etat` : `animaux`, `palier`, `themes`, `index`, `force`, `haltere`, `canon`, `affiche`, `meilleurRevenu`,
 `lancers`, `quotidienne`. `index["e;t;m"] = true` pour chaque variante déjà obtenue.
 
-Attribut `Affiche` du joueur (niveau) : lu par tous les clients (`client/Visiteurs`) pour le nombre de visiteurs,
+Attribut `Affiche` du joueur (niveau) : lu par `client/Visiteurs` pour le nombre de visiteurs de son propre zoo
+(ceux des autres ne sont pas créés),
 `Economie.visiteurs(affiche, animaux posés)` = 2 + niveau, 20 au plus, 0 si le zoo est vide. Cosmétique : aucun gain n'en dépend.
 Tutoriel : `Economie.etapeTuto(etat, force, entraine)`, déduit de l'état, rien n'est sauvegardé.
 
@@ -190,3 +192,14 @@ Chargement raté en jeu publié : profil provisoire, rien n'est écrit, le joueu
 
 ## Test (Studio seulement)
 `game.ServerStorage.TestStudio:Invoke(joueur, champ, valeur)`, champ = `argent`, `force`, `palier`, `haltere`, `canon`.
+
+## Codes de triche (tchat, `server/Triche`)
+Pour essayer le jeu. Réservés au créateur de la place (dans Studio : tout le monde), vérifiés par le serveur ; refusés pendant une chasse.
+L'effet est gardé dans la sauvegarde.
+
+| Code | Effet |
+|---|---|
+| `/codes` | rappelle la liste |
+| `/max` | force 690 (zone 70), haltère 100, canon 100, tous les enclos, affiche 18 (20 visiteurs), 1e60 $, tutoriel passé |
+| `/force 50` | ajoute 50 niveaux (10 000 au plus en tout) |
+| `/argent 10M` | ajoute 10 millions ; accepte `5000`, `2,5K`, `10M`, `1e12` |

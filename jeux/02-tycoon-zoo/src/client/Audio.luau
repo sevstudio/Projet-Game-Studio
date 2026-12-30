@@ -1,7 +1,7 @@
 --[[
 	Rôle    : tout le son du jeu, avec l'API audio modulaire (AudioPlayer, Wire, AudioFader). Deux tables
 	          de mixage : Effets et Musique. jouer(nom) = son court ; ambiance(nom) = fond musical en
-	          fondu ; baisser(secondes) = la musique s'efface derrière un moment fort ; couper() = muet.
+	          fondu ; baisser(secondes) = la musique s'efface derrière un moment fort ; regler(0 à 1) = volume choisi.
 	Origine : ÉCRIT, d'après « Game Audio Guide (2026) » du coffre
 	Auteur  : Romain Lesur
 	Date    : 2026-12-30
@@ -91,27 +91,24 @@ function Audio.ambiance(nom: string)
 	end
 end
 
-local muet, baisse = false, 0
+local choisi, baisse = 1, 0 -- choisi : volume de la fenêtre Paramètres, 0 = coupée
 
 -- La musique passe derrière pendant `duree` secondes (éclosion, jauge).
 function Audio.baisser(duree: number)
 	baisse += 1
 	local moi = baisse
-	if not muet then
-		glisser(musique, 0.4, MUSIQUE * 0.3)
-	end
+	glisser(musique, 0.4, MUSIQUE * choisi * 0.3)
 	task.delay(duree, function()
-		if moi == baisse and not muet then
-			glisser(musique, 1, MUSIQUE)
+		if moi == baisse then
+			glisser(musique, 1, MUSIQUE * choisi)
 		end
 	end)
 end
 
--- Coupe ou remet la musique ; les effets restent (ils disent ce qui se passe). Rend vrai si coupée.
-function Audio.couper(): boolean
-	muet = not muet
-	glisser(musique, 0.3, if muet then 0 else MUSIQUE)
-	return muet
+-- Volume de la musique, de 0 (coupée) à 1 ; les effets restent (ils disent ce qui se passe).
+function Audio.regler(volume: number)
+	choisi = volume
+	glisser(musique, 0.15, MUSIQUE * choisi)
 end
 
 local joueur = Players.LocalPlayer

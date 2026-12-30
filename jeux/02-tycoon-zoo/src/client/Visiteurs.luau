@@ -1,7 +1,7 @@
 --[[
-	Rôle    : visiteurs des zoos (cosmétique, côté client) : ils arrivent par la rue, passent la porte,
-	          s'arrêtent devant les animaux, réagissent et repartent. Leur nombre suit l'affiche du
-	          propriétaire (Economie.visiteurs, attribut Affiche). Le revenu, lui, est au serveur.
+	Rôle    : visiteurs de son propre zoo (cosmétique, côté client ; ceux des autres ne sont pas créés) :
+	          ils arrivent par la rue, passent la porte, s'arrêtent devant les animaux, réagissent et
+	          repartent. Leur nombre suit l'affiche (Economie.visiteurs). Le revenu, lui, est au serveur.
 	Origine : ÉCRIT
 	Auteur  : Romain Lesur
 	Date    : 2026-12-31
@@ -9,7 +9,6 @@
 
 local CollectionService = game:GetService("CollectionService")
 local Debris = game:GetService("Debris")
-local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local Shared = game:GetService("ReplicatedStorage").Shared
@@ -21,7 +20,6 @@ local V = Vector3.new
 local rgb = Color3.fromRGB
 
 local PORTEE = 230 -- studs entre la caméra et le milieu du zoo : au-delà, personne
-local CHEZ_LES_AUTRES = 6 -- visiteurs au plus dans le zoo d'un voisin
 local VITESSE = 8
 -- Repères locaux au terrain (mêmes mesures que server/Zoo et shared/Monde).
 local RUE, PORTE, DEVANT = -19, 4, 70 -- z du trottoir, de l'intérieur de la porte, de la clôture des enclos
@@ -86,7 +84,7 @@ local function bonhomme()
 	return v
 end
 
-local visiteurs = {} -- { zoo, o = origine, pos, dir, etapes, attente, fin, phase, … }
+local visiteurs = {} -- { o = origine, pos, dir, etapes, attente, fin, phase, … }
 
 local function retirer(i: number)
 	for _, p in visiteurs[i].parts do
@@ -118,9 +116,9 @@ local function aller(v, depuis: Vector3, but: Vector3, voir: Model?): Vector3
 	return but
 end
 
-local function venir(i: number, zoo: Instance, betes: { Model })
+local function venir(i: number, betes: { Model })
 	local v: any = bonhomme()
-	v.i, v.o, v.etapes, v.phase = i, Monde.origine(i), {}, math.random() * 6
+	v.o, v.etapes, v.phase = Monde.origine(i), {}, math.random() * 6
 	v.vitesse = VITESSE * entre(0.85, 1.15)
 	v.couloir = entre(-ALLEE, ALLEE)
 	local rue = RUE + entre(-1, 1)
@@ -151,35 +149,19 @@ end
 ------------------------------------------------------------------------------------ Affluence
 
 local function surveiller()
-	local oeil = workspace.CurrentCamera.CFrame.Position
-	local proprietaires = {}
-	for _, p in Players:GetPlayers() do
-		proprietaires[p:GetAttribute("Terrain") or 0] = p
+	local i = Ui.joueur:GetAttribute("Terrain")
+	if not i then
+		return
 	end
-	for i = 1, 4 do
-		local presents = 0
-		for _, v in visiteurs do
-			presents += if v.i == i then 1 else 0
+	if (Monde.origine(i) + V(0, 0, 50) - workspace.CurrentCamera.CFrame.Position).Magnitude > PORTEE then
+		while #visiteurs > 0 do
+			retirer(#visiteurs)
 		end
-		local loin = (Monde.origine(i) + V(0, 0, 50) - oeil).Magnitude > PORTEE
-		local p = proprietaires[i]
-		if loin or not p then
-			for k = #visiteurs, 1, -1 do
-				if visiteurs[k].i == i then
-					retirer(k)
-				end
-			end
-			continue
-		end
-		local zoo = workspace:FindFirstChild("Zoo" .. i)
-		local betes = animauxDe(zoo)
-		local voulus = Economie.visiteurs(p:GetAttribute("Affiche") or 0, #betes)
-		if p ~= Ui.joueur then
-			voulus = math.min(voulus, CHEZ_LES_AUTRES)
-		end
-		if presents < voulus then
-			venir(i, zoo :: Instance, betes) -- un à la fois : ils arrivent en file, pas en bloc
-		end
+		return
+	end
+	local betes = animauxDe(workspace:FindFirstChild("Zoo" .. i))
+	if #visiteurs < Economie.visiteurs(Ui.joueur:GetAttribute("Affiche") or 0, #betes) then
+		venir(i, betes) -- un à la fois : ils arrivent en file, pas en bloc
 	end
 end
 
