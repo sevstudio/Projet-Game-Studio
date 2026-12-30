@@ -1,0 +1,39 @@
+--[[
+	Rôle    : affichage abrégé des grands nombres (K, M, B, T… puis notation scientifique).
+	Origine : ÉCRIT
+	Auteur  : Romain Lesur
+	Date    : 2026-12-30
+]]
+
+local SUFFIXES = { "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "Dc" }
+
+local Format = {}
+
+function Format.nombre(n: number): string
+	if n ~= n or n <= 0 then
+		return "0"
+	end
+	if n < 1000 then
+		return tostring(math.floor(n))
+	end
+	local exposant = math.floor(math.log10(n))
+	local rang = exposant // 3
+	-- 999 999 arrondi donnerait « 1000K » : on passe au rang suivant.
+	if n / 1000 ^ rang >= 999.5 then
+		rang += 1
+	end
+	if rang > #SUFFIXES then
+		local mantisse = n / 10 ^ exposant
+		return (string.format("%.2fe%d", mantisse, exposant):gsub("%.", ","))
+	end
+	local v = n / 1000 ^ rang
+	local texte = if v >= 99.95 then string.format("%.0f", v)
+		else (string.format("%.1f", v):gsub("%.0$", ""))
+	return (texte:gsub("%.", ",")) .. SUFFIXES[rang]
+end
+
+function Format.argent(n: number): string
+	return Format.nombre(n) .. " $"
+end
+
+return Format
