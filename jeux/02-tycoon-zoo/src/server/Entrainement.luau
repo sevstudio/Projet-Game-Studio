@@ -36,6 +36,16 @@ function Entrainement.arreter(player: Player, s)
 	end
 end
 
+-- Rond « ×2 » touché : accepté seulement pendant l'entraînement et tant que l'offre du serveur court.
+function Entrainement.x2(player: Player, s)
+	local t = workspace:GetServerTimeNow()
+	if not s.levee or t > (player:GetAttribute("X2Offre") or 0) + Reglages.COMPENSATION_MAX then
+		return
+	end
+	player:SetAttribute("X2Offre", 0)
+	player:SetAttribute("X2Fin", t + Reglages.X2_DUREE)
+end
+
 -- À appeler souvent. s = session du joueur (s.levee : début de la levée en cours). Rend les niveaux gagnés.
 function Entrainement.pas(player: Player, s, tapis: BasePart?): number
 	if not surTapis(player, tapis) then
@@ -52,16 +62,22 @@ function Entrainement.pas(player: Player, s, tapis: BasePart?): number
 	local t = workspace:GetServerTimeNow()
 	if not s.levee then
 		s.levee = t
+		s.x2Prochain = math.max(s.x2Prochain or 0, t + 5) -- le premier arrive vite
 		player:SetAttribute("EntraineDebut", t)
 		player:SetAttribute("Entraine", true)
 		return 0
+	end
+	if t >= s.x2Prochain then
+		player:SetAttribute("X2Offre", t + Reglages.X2_OFFRE)
+		s.x2Prochain = t + Reglages.X2_ATTENTE
 	end
 	local levees = (t - s.levee) // Reglages.DUREE_LEVEE
 	if levees < 1 then
 		return 0
 	end
 	s.levee += levees * Reglages.DUREE_LEVEE -- le rythme ne dérive pas de celui du client
-	return Economie.entrainer(s.profil, Progression.HALTERES[s.profil.haltere].gain * math.min(levees, 3))
+	local double = if t <= (player:GetAttribute("X2Fin") or 0) then 2 else 1
+	return Economie.entrainer(s.profil, Progression.HALTERES[s.profil.haltere].gain * math.min(levees, 3) * double)
 end
 
 return Entrainement

@@ -293,7 +293,7 @@ task.spawn(function()
 			local s = animaux[modele].s
 			local coeur = math.random() < 0.6
 			local gui = Ui.nouveau("BillboardGui", { Size = UDim2.fromScale(2, 2), StudsOffsetWorldSpace = Vector3.new(0, 2.6 * s, 0), MaxDistance = 90 }, modele.PrimaryPart)
-			local texte = Ui.nouveau("TextLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, TextScaled = true, Font = Enum.Font.FredokaOne, Text = if coeur then "♥" else "✦", TextColor3 = if coeur then Color3.fromRGB(255, 90, 130) else Ui.OR }, gui)
+			local texte = Ui.nouveau("TextLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, TextScaled = true, Font = Enum.Font.MontserratBlack, Text = if coeur then "♥" else "✦", TextColor3 = if coeur then Color3.fromRGB(255, 90, 130) else Ui.OR }, gui)
 			TweenService:Create(gui, TweenInfo.new(1.2), { StudsOffsetWorldSpace = Vector3.new(0, 2.6 * s + 4, 0) }):Play()
 			TweenService:Create(texte, TweenInfo.new(1.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { TextTransparency = 1 }):Play()
 			game:GetService("Debris"):AddItem(gui, 1.3)

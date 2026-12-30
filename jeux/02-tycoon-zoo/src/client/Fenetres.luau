@@ -20,6 +20,7 @@ local Creature = require(Shared.Creature)
 local Variantes = require(Shared.Variantes)
 local ZONES = require(Shared.Zones)
 local Ui = require(script.Parent.Ui)
+local Modeles = require(script.Parent.Modeles)
 
 local Fenetres = {}
 
@@ -124,13 +125,13 @@ function Fenetres.premierOeuf()
 	end, true, Ui.ORANGE, "oeuf")
 end
 
-local function confirmer(titre: string, texte: string, oui: string, faire: () -> (), retour: () -> ())
+local function confirmer(titre: string, texte: string, oui: string, faire: () -> (), retour: () -> (), couleur: Color3?)
 	Ui.ouvrir(titre, function(c)
 		Ui.texte(c, texte, 21).LayoutOrder = 1
 		local choix = Ui.rangee(c, 56)
 		choix.LayoutOrder = 2
 		Ui.bouton(choix, "Non", Ui.GRIS, retour).LayoutOrder = 1
-		Ui.bouton(choix, oui, Ui.VERT, function()
+		Ui.bouton(choix, oui, couleur or Ui.VERT, function()
 			faire()
 			retour()
 		end).LayoutOrder = 2
@@ -140,7 +141,7 @@ end
 -- Animal posé dans un enclos : portrait, revenu, bouton pour le reprendre.
 local function carteAnimal(parent: Instance, id: string, a, ordre: number)
 	local couleur = Ui.couleurAnimal(a)
-	local carte = Ui.carte(parent, couleur:Lerp(Color3.new(), 0.45), 260, 62, true)
+	local carte = Ui.carte(parent, couleur:Lerp(Color3.new(), 0.45), 260, 62)
 	carte.LayoutOrder = ordre
 	local v = Ui.miniature(carte, a.e, false, a.t, a.m)
 	v.Position, v.Size = UDim2.fromOffset(3, 4), UDim2.fromOffset(54, 54)
@@ -162,7 +163,7 @@ local function confirmerDecor(zone: number, theme: string)
 	confirmer("Changer l'enclos " .. zone .. " ?", ("Décor %s pour %s.\nLes %d animaux de l'enclos retournent dans ton inventaire (aucun n'est perdu)."):format(
 		Especes.THEMES[theme].nom, Format.argent(prix), Economie.compter(Ui.etat, zone)), "Remplacer", function()
 		Ui.envoyer("remplacerZone", zone, theme)
-	end, Fenetres.zoo)
+	end, Fenetres.zoo, Ui.ROUGE)
 end
 
 function Fenetres.zoo()
@@ -203,7 +204,8 @@ function Fenetres.zoo()
 				if id ~= theme then
 					local ouvert = Economie.decorOuvert(id, etat.force)
 					local b = Ui.bouton(rangee, t.nom .. "\n" .. (if ouvert then Format.argent(Economie.prixDecor(etat.palier, z)) else "Zone " .. Reglages.DECOR_CRISTAL_ZONE),
-						if ouvert then COULEURS_THEME[id] or Ui.BLEU else Ui.GRIS, function()
+						-- décoration : rouge quand on peut la payer, grise sinon
+						if ouvert and (Ui.joueur:GetAttribute("Argent") or 0) >= Economie.prixDecor(etat.palier, z) then Ui.ROUGE else Ui.GRIS, function()
 							if ouvert then
 								confirmerDecor(z, id)
 							end
@@ -275,7 +277,7 @@ function Fenetres.stand()
 			etiquette(case, pourcent(chance), 18, UDim2.fromOffset(3, 1), UDim2.new(1, -6, 0, 21))
 			etiquette(case, r.nom, 15, UDim2.new(0, 3, 1, -23), UDim2.new(1, -6, 0, 19), clair(r.couleur))
 		end
-		local b = Ui.bouton(carte, "Acheter : " .. Format.argent(Economie.prixOeuf(etat)), Ui.VERT, function()
+		local b = Ui.bouton(carte, "Acheter : " .. Format.argent(Economie.prixOeuf(etat)), if (Ui.joueur:GetAttribute("Argent") or 0) >= Economie.prixOeuf(etat) then Ui.VERT else Ui.GRIS, function()
 			Ui.envoyer("acheterOeuf")
 		end)
 		b.Position = UDim2.new(0, 10, 1, -52)
@@ -285,62 +287,87 @@ function Fenetres.stand()
 	end, false, Ui.ORANGE, "oeuf")
 end
 
--- Haltères et canons : celui qu'on a, le suivant à acheter, puis un aperçu des prochains.
-local APERCU = 4
+-- Haltères et canons : deux onglets, une rangée de cartes à faire défiler (celui qu'on a, puis les suivants).
+local APERCU = 12
+local RAYONS = {
+	{ nom = "Haltères", icone = "force", couleur = Ui.TURQUOISE, attribut = "haltere", liste = Progression.HALTERES, modele = Modeles.haltere, demande = "acheterHaltere", effet = function(h)
+		return "+" .. Format.nombre(h.gain) .. " XP"
+	end },
+	{ nom = "Canons", icone = "oeuf", couleur = Ui.VIOLET, attribut = "canon", liste = Progression.CANONS, modele = Modeles.canon, demande = "acheterCanon", effet = function(k)
+		return "Chance ×" .. Format.chance(k.chance)
+	end },
+}
+local rayon = 1
 
-local function rayon(c: Instance, ordre: number, titre: string, icone: string, couleur: Color3, liste, rang: number, effet: (any) -> string, demande: string)
-	local carte = Ui.carte(c, couleur, 580, 116)
-	carte.Size = UDim2.new(1, 0, 0, 116)
-	carte.LayoutOrder = ordre
-	local cadre = Ui.nouveau("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(6, 28), Size = UDim2.fromOffset(60, 60), ZIndex = 2 }, carte)
-	Ui.icone(cadre, icone, 56)
-	local function ligne(texte: string, taille: number, y: number, teinte: Color3?)
-		etiquette(carte, texte, taille, UDim2.fromOffset(74, y), UDim2.new(0.56, -74, 0, taille + 6), teinte).TextXAlignment = Enum.TextXAlignment.Left
-	end
-	local actuel, suivant = liste[rang], liste[rang + 1]
-	ligne(titre .. " " .. rang .. " / " .. #liste, 15, 8)
-	ligne(actuel.nom, 22, 28, Ui.OR)
-	ligne(effet(actuel), 17, 56)
-	if not suivant then
-		ligne("Le meilleur du monde !", 17, 82, Ui.OR)
+-- Haltère ou canon en 3D ; icône si le modèle manque.
+local function vitrine(parent: Instance, r, rang: number)
+	local cadre = Ui.nouveau("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(6, 48), Size = UDim2.new(1, -12, 1, -148), ZIndex = 2 }, parent)
+	local morceaux = r.modele(rang)
+	if not morceaux then
+		Ui.icone(cadre, r.icone, 96)
 		return
 	end
-	ligne("Suivant : " .. effet(suivant), 17, 82, rgb(140, 255, 100))
-	local assez = (Ui.joueur:GetAttribute("Argent") or 0) >= suivant.prix
-	local b = Ui.bouton(carte, suivant.nom .. "\n" .. Format.argent(suivant.prix), if assez then Ui.VERT else Ui.GRIS, function()
-		Ui.envoyer(demande)
-	end)
-	b.AnchorPoint = Vector2.new(1, 0.5)
-	b.Position = UDim2.new(1, -10, 0.5, 0)
-	b.Size = UDim2.new(0.42, -10, 0, 84)
-	b.TextSize = 22
-	b.ZIndex = 2
-	for k = 2, APERCU + 1 do
-		local prochain = liste[rang + k]
-		if prochain then
-			local bande = Ui.carte(c, Ui.CASE, 580, 34, true)
-			bande.Size = UDim2.new(1, 0, 0, 34)
-			bande.LayoutOrder = ordre + k
-			etiquette(bande, prochain.nom, 17, UDim2.fromOffset(10, 6), UDim2.new(0.42, 0, 0, 22)).TextXAlignment = Enum.TextXAlignment.Left
-			etiquette(bande, effet(prochain), 16, UDim2.new(0.44, 0, 0, 6), UDim2.new(0.3, 0, 0, 22), rgb(140, 255, 100))
-			etiquette(bande, Format.argent(prochain.prix), 17, UDim2.new(0.74, 0, 0, 6), UDim2.new(0.26, -10, 0, 22)).TextXAlignment = Enum.TextXAlignment.Right
-		end
+	local v = Ui.nouveau("ViewportFrame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Ambient = rgb(185, 185, 195), LightDirection = Vector3.new(-1, -2, 1) }, cadre)
+	local modele = Ui.nouveau("Model", {}, v)
+	for _, p in morceaux do
+		p.piece.CFrame = p.cf
+		p.piece.Parent = modele
 	end
+	local centre, boite = modele:GetBoundingBox()
+	local camera = Ui.nouveau("Camera", { FieldOfView = 30 }, v)
+	camera.CFrame = CFrame.lookAt(centre.Position + Vector3.new(0.55, 0.4, -1).Unit * boite.Magnitude * 1.3, centre.Position)
+	v.CurrentCamera = camera
 end
 
-function Fenetres.boutique()
-	Ui.ouvrir("Haltères et canons", function(c)
+-- n : ouvre directement ce rayon (étals du marché).
+function Fenetres.boutique(n: number?)
+	rayon = n or rayon
+	Ui.ouvrir("Boutique", function(c)
 		local etat = Ui.etat
 		if not etat then
 			return
 		end
-		rayon(c, 1, "Haltère", "force", Ui.TURQUOISE, Progression.HALTERES, etat.haltere, function(h)
-			return "+" .. Format.nombre(h.gain) .. " XP par levée"
-		end, "acheterHaltere")
-		rayon(c, 20, "Canon", "oeuf", Ui.VIOLET, Progression.CANONS, etat.canon, function(k)
-			return "Chance ×" .. (if k.chance < 1000 then (string.format("%.2f", k.chance):gsub("%.", ",")) else Format.nombre(k.chance))
-		end, "acheterCanon")
-	end, false, Ui.TURQUOISE, "boutique")
+		local onglets = Ui.rangee(c, 46)
+		onglets.LayoutOrder = 1
+		for i, r in RAYONS do
+			local b = Ui.bouton(onglets, r.nom, if i == rayon then r.couleur else Ui.CASE, function()
+				rayon = i
+				Ui.rafraichir()
+			end)
+			b.LayoutOrder = i
+			b.TextSize = 22
+		end
+		local r = RAYONS[rayon]
+		local rang = etat[r.attribut]
+		local argent = Ui.joueur:GetAttribute("Argent") or 0
+		local rangee = Ui.nouveau("ScrollingFrame", { BackgroundTransparency = 1, BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, 286), CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.X, ScrollBarThickness = 10, ScrollBarImageColor3 = Color3.new(1, 1, 1), ScrollingDirection = Enum.ScrollingDirection.X, LayoutOrder = 2 }, c)
+		Ui.nouveau("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 12), SortOrder = Enum.SortOrder.LayoutOrder }, rangee)
+		Ui.nouveau("UIPadding", { PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4), PaddingTop = UDim.new(0, 4) }, rangee)
+		for i = rang, math.min(rang + APERCU, #r.liste) do
+			local objet = r.liste[i]
+			local carte = Ui.carte(rangee, if i == rang then Ui.GRIS else Color3.fromHSV((0.55 + i * 0.09) % 1, 0.72, 1), 178, 262)
+			carte.LayoutOrder = i
+			etiquette(carte, objet.nom, 20, UDim2.fromOffset(6, 5), UDim2.new(1, -12, 0, 24))
+			etiquette(carte, i .. " / " .. #r.liste, 13, UDim2.fromOffset(6, 29), UDim2.new(1, -12, 0, 16))
+			vitrine(carte, r, i)
+			local bulle = Ui.nouveau("Frame", { BackgroundColor3 = Color3.new(), BackgroundTransparency = 0.45, BorderSizePixel = 0, Position = UDim2.new(0, 8, 1, -96), Size = UDim2.new(1, -16, 0, 28), ZIndex = 3 }, carte)
+			Ui.coin(bulle, 14)
+			etiquette(bulle, r.effet(objet), 17, UDim2.fromOffset(6, 3), UDim2.new(1, -12, 1, -6))
+			-- on achète dans l'ordre : seul le suivant est à vendre
+			local assez = i == rang + 1 and argent >= objet.prix
+			local b = Ui.bouton(carte, if i == rang then "ÉQUIPÉ" else Format.argent(objet.prix), if assez then Ui.VERT else Ui.GRIS, function()
+				if i == rang + 1 then
+					Ui.envoyer(r.demande)
+				elseif i > rang then
+					Ui.message("Achète d'abord : " .. r.liste[rang + 1].nom)
+				end
+			end)
+			b.Position = UDim2.new(0, 8, 1, -60)
+			b.Size = UDim2.new(1, -16, 0, 52)
+			b.TextSize = 24
+			b.ZIndex = 3
+		end
+	end, false, Ui.ORANGE, "boutique")
 end
 
 -- Toutes les zones, de la plus loin atteinte à la dernière : ce qui vient donne envie de s'entraîner.
@@ -350,7 +377,7 @@ function Fenetres.zones()
 		Ui.texte(c, ("Ton canon traverse les zones, jusqu'à la plus loin possible : %d sur %d"):format(max, Progression.NB_ZONES), 17).LayoutOrder = 0
 		for i, zone in ZONES do
 			local ouverte = i <= max
-			local ligne = Ui.carte(c, if ouverte then zone.couleur:Lerp(Color3.new(), 0.25) else Ui.CASE, 540, 44, true)
+			local ligne = Ui.carte(c, if ouverte then zone.couleur:Lerp(Color3.new(), 0.25) else Ui.CASE, 540, 44)
 			ligne.Size = UDim2.new(1, 0, 0, 44)
 			ligne.LayoutOrder = if i >= max then i else 1000 - i -- celles déjà passées en bas
 			etiquette(ligne, zone.emoji, 26, UDim2.fromOffset(6, 7), UDim2.fromOffset(34, 30))

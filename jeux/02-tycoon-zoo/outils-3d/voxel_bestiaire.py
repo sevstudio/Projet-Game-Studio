@@ -1,11 +1,12 @@
 """
-Rôle    : les 194 nouvelles espèces de shared/Especes.luau en voxels -> assets/bestiaire1.glb, bestiaire2.glb…
-          (moins de 19 Mo chacun), assets/bestiaire.json (tailles, triangles, pack) et les planches
-          assets/apercu_bestiaire_<n>.png. Les œufs : voxel_bestiaire_oeufs.py -> assets/bestiaire_oeufs.glb.
-          Réutilise voxel.py (grille, maillage), voxel_especes.py et voxel_nouveaux.py (outils, palette).
+Rôle    : les 210 espèces de shared/Especes.luau en voxels, avec la passe HD (voxel_hd.py) ->
+          assets/bestiaire_hd<part>_<n>.glb (moins de 19 Mo chacun), assets/bestiaire.json (tailles, triangles,
+          peau, pack), assets/textures/animal_*.png (peaux et matières). Œufs : voxel_bestiaire_oeufs.py.
+          Réutilise voxel.py (grille), voxel_especes.py et voxel_nouveaux.py (outils, palette).
           Usage, dans un Blender à part (aucune fenêtre, aucun .blend) :
-            blender --background --factory-startup --python voxel_bestiaire.py -- photos <dossier> [ids ou zones 1-10]
-            blender --background --factory-startup --python voxel_bestiaire.py -- packs <dossier>
+            blender --background --factory-startup --python voxel_bestiaire.py -- <mode> <dossier> ...
+              photos <dossier> [ids ou zones 1-10] ; matieres <dossier> <ids> ; atlas -
+              packs <dossier> <part> <nombre de parts>, en parallèle, puis bilan <dossier>
           Repères et conventions : ceux de voxel.py (parties <id>_corps, _tete, _patte1..4, _aileG/D, _queue).
 Origine : ÉCRIT
 Auteur  : Romain Lesur
@@ -14,7 +15,7 @@ Date    : 2026-12-30
 import json, pathlib, re, sys, traceback
 import bpy
 import numpy as np
-from mathutils import Matrix
+from mathutils import Matrix, Vector
 
 ICI = pathlib.Path(__file__).resolve().parent
 N = {"__file__": str(ICI / "voxel_nouveaux.py")}
@@ -22,6 +23,8 @@ exec(compile((ICI / "voxel_nouveaux.py").read_text(encoding="utf-8"), N["__file_
 V, E = N["V"], N["E"]
 ASSETS = V["ASSETS"]
 SCENE = "Bestiaire"
+HD = {"__file__": str(ICI / "voxel_hd.py")}
+exec(compile((ICI / "voxel_hd.py").read_text(encoding="utf-8"), HD["__file__"], "exec"), HD)
 
 # à la suite de la palette existante (les index des anciennes couleurs ne bougent pas) ; 85 couleurs au plus
 NEUVES = {
@@ -79,14 +82,12 @@ def scene():
 def construire(sc, ident, haut, mat):
     vox = V["Vox"]()
     FORMES[ident](vox)
-    # seuls les tons de base sont mouchetés : les formes peuvent déjà avoir choisi un ton (« or- »)
-    vox.moucheter()
-    faux = {c[1] for c in vox.c.values()} - V["TONS"].keys()  # une couleur None ferait boucler maillage()
+    faux = {c[1] for c in vox.c.values()} - V["TONS"].keys()
     assert not faux, (ident, faux)
-    return vox, *V["construire_objets"](sc, ident, vox, haut, mat)
+    return vox, *HD["construire_objets"](sc, ident, vox, haut, mat, V, bpy, Vector)
 
 
-def photos(dossier, choix=None, res=360):
+def photos(dossier, choix=None, res=360, matiere=None):
     dossier = pathlib.Path(dossier)
     dossier.mkdir(parents=True, exist_ok=True)
     bilan = {}
@@ -94,7 +95,7 @@ def photos(dossier, choix=None, res=360):
         if ident not in FORMES or (choix and not choix(ident, zone)):
             continue
         sc = scene()
-        mat, img = V["materiau_palette"]()
+        mat, img = HD["materiau"](matiere or HD["peau"](ident), V, bpy)
         try:
             vox, racine, objets, infos = construire(sc, ident, haut, mat)
         except Exception:
@@ -126,42 +127,55 @@ def planche(dossier, chemin, choix, colonnes=6, t=360):
     V["ecrire"](fond, chemin)
 
 
-def packs(limite=17.5e6):
-    """Remplit les GLB l'un après l'autre ; un modèle ne coûte que ~75 octets par triangle."""
-    groupes, courant, poids = [], [], 0
-    infos_json = {}
-    for ident, nom, zone, rang, haut in LISTE:
-        if ident in ANCIENNES:
-            continue
-        sc = scene()
-        mat, _ = V["materiau_palette"]()
-        vox, racine, objets, infos = construire(sc, ident, haut, mat)
+def packs(dossier, part, sur, limite=21e6):
+    """Part `part` sur `sur` des espèces -> bestiaire_hd<part>_<n>.glb, sans image (les textures sont à part : mode
+    « atlas »). Parts en parallèle, puis « bilan ». Aucun rendu ici : sept rendus à la fois saturent la carte graphique."""
+    dossier = pathlib.Path(dossier)
+    dossier.mkdir(parents=True, exist_ok=True)
+    sc = scene()
+    vide = bpy.data.materials.new("Peau")
+    vide.use_nodes = True
+    tex = vide.node_tree.nodes.new("ShaderNodeTexImage")
+    tex.image = bpy.data.images.new("peau", 8, 8)
+    vide.node_tree.links.new(tex.outputs["Color"], next(n for n in vide.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Base Color"])
+    fini, poids, n, bilan = [], 0, 1, {}
+
+    def sortir():
+        nonlocal fini, poids, n
+        exporter(sc, ASSETS / f"bestiaire_hd{part}_{n}.glb", [o for groupe in fini for o in groupe])
+        for groupe in fini:
+            for o in groupe:
+                bpy.data.objects.remove(o)
+        fini, poids, n = [], 0, n + 1
+
+    for ident, nom, zone, rang, haut in LISTE[(part - 1) * len(LISTE) // sur:part * len(LISTE) // sur]:
+        vox, racine, objets, infos = construire(sc, ident, haut, vide)
+        for o in objets:
+            o.location = (-o.location.x, -o.location.y, o.location.z)  # demi-tour, comme voxel.exporter
+            o.data.transform(Matrix.Diagonal((-1, -1, 1, 1)))
         tris = sum(i["triangles"] for i in infos.values())
-        octets = tris * 78 + 4000
-        if poids + octets > limite:
-            groupes.append(courant)
-            courant, poids = [], 0
-        courant.append((ident, haut))
-        poids += octets
-        infos_json[ident] = dict(nom=nom, zone=zone, rang=rang, triangles=tris, parties=infos)
-    groupes.append(courant)
-    for n, groupe in enumerate(groupes, 1):
-        sc = scene()
-        mat, _ = V["materiau_palette"]()
-        for k, (ident, haut) in enumerate(groupe):
-            _, racine, objets, _ = construire(sc, ident, haut, mat)
-            for o in objets:  # demi-tour, comme voxel.exporter
-                o.location = (-o.location.x, -o.location.y, o.location.z)
-                o.data.transform(Matrix.Diagonal((-1, -1, 1, 1)))
-            racine.location = (k % 8 * 30, k // 8 * 30, 0)
-            infos_json[ident]["pack"] = f"bestiaire{n}.glb"
-        exporter(sc, ASSETS / f"bestiaire{n}.glb")
-    (ASSETS / "bestiaire.json").write_text(json.dumps(infos_json, indent=1, ensure_ascii=False), encoding="utf-8")
+        if poids + tris * 78 > limite:
+            sortir()
+        racine.location = (len(fini) % 8 * 30, len(fini) // 8 * 30, 0)
+        fini.append([racine, *objets])
+        poids += tris * 78 + 4000
+        bilan[ident] = dict(nom=nom, zone=zone, rang=rang, peau=HD["peau"](ident), triangles=tris, pack=f"bestiaire_hd{part}_{n}.glb", parties=infos)
+    sortir()
+    (dossier / f"bilan{part}.json").write_text(json.dumps(bilan, ensure_ascii=False), encoding="utf-8")
 
 
-def exporter(sc, chemin):
+def ecrire_atlas():
+    """assets/textures/animal_<peau ou matière>.png : à envoyer en « Image », identifiants dans shared/Variantes.luau."""
+    (ASSETS / "textures").mkdir(exist_ok=True)
+    for nom in (*HD["PEAUX"], *HD["RAMPES"], "arcenciel"):
+        a = np.ones((1024, 1024, 4), np.float32)
+        a[..., :3] = HD["atlas"](nom, V)[::-1]
+        V["ecrire"](a, ASSETS / "textures" / f"animal_{nom}.png")
+
+
+def exporter(sc, chemin, objets):
     for o in sc.collection.objects:
-        o.select_set(True)
+        o.select_set(o in objets)
     bpy.ops.export_scene.gltf(filepath=str(chemin), export_format="GLB", use_selection=True, use_active_scene=True, export_yup=True, export_animations=False)
     print("PACK", chemin.name, round(chemin.stat().st_size / 1e6, 2), "Mo", flush=True)
 
@@ -177,7 +191,18 @@ if __name__ == "__main__" and "--" in sys.argv:
     quoi, dossier, *mots = sys.argv[sys.argv.index("--") + 1:]
     if quoi == "photos":
         photos(dossier, selection(mots))
+    elif quoi == "matieres":  # les six matières rares : <dossier>/<matiere>/<id>.png
+        for m_ in HD["RAMPES"].keys() | {"arcenciel"}:
+            photos(pathlib.Path(dossier) / m_, selection(mots), matiere=m_)
     elif quoi == "planche":
         planche(dossier, pathlib.Path(mots[0]), selection(mots[1:]))
     elif quoi == "packs":
-        packs()
+        packs(dossier, int(mots[0]), int(mots[1]))
+    elif quoi == "atlas":
+        ecrire_atlas()
+    elif quoi == "bilan":
+        tout = {}
+        for f in sorted(pathlib.Path(dossier).glob("bilan*.json"), key=lambda f: int(f.stem[5:])):
+            tout |= json.loads(f.read_text(encoding="utf-8"))
+        assert list(tout) == [e[0] for e in LISTE], len(tout)
+        (ASSETS / "bestiaire.json").write_text(json.dumps(tout, indent=1, ensure_ascii=False), encoding="utf-8")

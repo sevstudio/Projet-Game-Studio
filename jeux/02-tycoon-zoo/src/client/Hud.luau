@@ -1,8 +1,8 @@
 --[[
-	Rôle    : HUD : boutons-icônes et argent à gauche (« +X $ » bien visibles), force (niveau et xp) en
-	          bas au centre, gros bouton LANCER ! en bas à droite, ARRÊTER au-dessus de l'xp pendant
-	          l'entraînement, objectif court en haut, billets de la vente au milieu de l'écran.
-	          Centre de l'écran libre ; caché pendant la chasse et les cinématiques.
+	Rôle    : HUD, disposé comme la veille « œuf dans l'espace » : boutons à gauche, force et argent en
+	          bas à gauche, gros bouton CANON en bas au centre (remplacé par l'xp et ARRÊTER pendant
+	          l'entraînement), Œufs et Zoo ronds à droite, bannière du prochain achat en haut, billets
+	          de la vente au milieu. Centre libre ; caché pendant la chasse et les cinématiques.
 	Origine : ÉCRIT
 	Auteur  : Romain Lesur
 	Date    : 2026-12-30
@@ -22,6 +22,7 @@ local Hud = {}
 
 local joueur = Ui.joueur
 local VERT_ARGENT = Color3.fromRGB(130, 255, 90)
+local petit = false -- écran de téléphone
 local CASES = 10 -- cases de l'inventaire (Inventaire.luau les remplit)
 
 -- Tout le HUD dans un seul cadre transparent : un seul réglage de visibilité.
@@ -32,108 +33,126 @@ local function pile(parent: Instance, ecart: number, vertical: Enum.VerticalAlig
 	Ui.nouveau("UIListLayout", { Padding = UDim.new(0, ecart), VerticalAlignment = vertical, HorizontalAlignment = horizontal, SortOrder = Enum.SortOrder.LayoutOrder }, parent)
 end
 
----------------------------------------------------------------------------- Boutons à gauche
+---------------------------------------------------------------------------- Boutons des côtés
 
-local TAILLE = 62 -- ≥ 44 px
+local TAILLE, TAILLE_PETIT = 78, 54 -- ≥ 44 px
 
--- De haut en bas : boutons, argent, prochains achats. Centré à gauche (en haut sur téléphone).
-local gauche = Ui.nouveau("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(10, 6), Size = UDim2.new(0, 230, 1, -12) }, hud)
-pile(gauche, 6, Enum.VerticalAlignment.Center, Enum.HorizontalAlignment.Left)
-local rangement = gauche:FindFirstChildOfClass("UIListLayout") :: UIListLayout
-local boutons = Ui.nouveau("Frame", { BackgroundTransparency = 1, Size = UDim2.fromOffset(TAILLE * 2 + 10, TAILLE * 2 + 12), LayoutOrder = 1 }, gauche)
-Ui.nouveau("UIGridLayout", { CellSize = UDim2.fromOffset(TAILLE, TAILLE), CellPadding = UDim2.fromOffset(10, 12), SortOrder = Enum.SortOrder.LayoutOrder }, boutons)
+local gauche = Ui.nouveau("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0, 0.5) }, hud)
+pile(gauche, 12, Enum.VerticalAlignment.Center, Enum.HorizontalAlignment.Left)
+local droite = Ui.nouveau("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0.5) }, hud)
+pile(droite, 26, Enum.VerticalAlignment.Center, Enum.HorizontalAlignment.Right)
 
-local function tuile(parent: Instance, ordre: number, icone: string, libelle: string, couleur: Color3, surClic: () -> ()): TextButton
-	local b = Ui.nouveau("TextButton", { Text = "", BackgroundColor3 = couleur, BorderSizePixel = 0, LayoutOrder = ordre, Size = UDim2.fromOffset(TAILLE, TAILLE) }, parent)
-	Ui.coin(b, 12)
-	Ui.contour(b)
-	Ui.plots(b, TAILLE, TAILLE, 15)
-	local image = Ui.icone(b, icone, TAILLE - 14)
-	image.Position = UDim2.fromScale(0.5, 0.42)
-	local t = Ui.texte(b, libelle, 15)
+local tuiles = {}
+
+-- Carré à gauche (nom sur l'icône) ou rond à droite (nom dessous).
+local function tuile(parent: Instance, ordre: number, icone: string, libelle: string, couleur: Color3, surClic: () -> (), rond: boolean?): TextButton
+	local b = Ui.nouveau("TextButton", { Text = "", BackgroundColor3 = couleur, BorderSizePixel = 0, LayoutOrder = ordre }, parent)
+	Ui.nouveau("UICorner", { CornerRadius = UDim.new(if rond then 0.5 else 0.16, 0) }, b)
+	Ui.contour(b, 3.5)
+	Ui.degrade(b, 0.8)
+	-- liseré clair à l'intérieur du contour noir
+	local lisere = Ui.nouveau("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(4, 4), Size = UDim2.new(1, -8, 1, -8) }, b)
+	Ui.nouveau("UICorner", { CornerRadius = UDim.new(if rond then 0.5 else 0.13, 0) }, lisere)
+	Ui.contour(lisere, 2, Color3.new(1, 1, 1)).Transparency = 0.55
+	local image = Ui.icone(b, icone, TAILLE)
+	image.Size = UDim2.fromScale(0.86, 0.86)
+	image.Position = UDim2.fromScale(0.5, if rond then 0.5 else 0.42)
+	local t = Ui.texte(b, libelle, 18)
 	t.AutomaticSize = Enum.AutomaticSize.None
-	t.AnchorPoint = Vector2.new(0.5, 1)
-	t.Position = UDim2.new(0.5, 0, 1, 3)
-	t.Size = UDim2.new(1, 12, 0, 18)
+	t.AnchorPoint = Vector2.new(0.5, 0)
+	t.Position = UDim2.new(0.5, 0, if rond then 1 else 0.74, if rond then 2 else 0)
+	t.Size = UDim2.new(1, 22, 0.28, 0)
+	t.TextScaled = true
 	t.ZIndex = 20
+	Ui.nouveau("UITextSizeConstraint", { MaxTextSize = 18 }, t)
 	Ui.animer(b)
 	b.Activated:Connect(function()
 		Ui.son("CLIC", 1)
 		surClic()
 	end)
+	table.insert(tuiles, b)
 	return b
 end
 
-tuile(boutons, 1, "boutique", "Boutique", Ui.TURQUOISE, Fenetres.boutique)
-tuile(boutons, 2, "index", "Index", Ui.VIOLET, Fenetres.index)
-local cadeau = tuile(boutons, 3, "cadeau", "Cadeau", Ui.ROSE, function()
+tuile(gauche, 1, "boutique", "Boutique", Ui.ROSE, Fenetres.boutique)
+tuile(gauche, 2, "index", "Index", Ui.BLEU, Fenetres.index)
+local cadeau = tuile(gauche, 3, "cadeau", "Cadeau", Ui.ORANGE, function()
 	if Ui.etat and Ui.etat.quotidienne then
 		Ui.envoyer("quotidienne")
 	else
 		Ui.message("Cadeau déjà pris : reviens demain !")
 	end
 end)
-tuile(boutons, 4, "oeuf", "Œufs", Ui.ORANGE, Fenetres.stand)
-local patte = tuile(hud, 1, "patte", "Zoo", Ui.VERT, Fenetres.zoo)
-patte.AnchorPoint = Vector2.new(1, 0)
+tuile(droite, 1, "oeuf", "Œufs", Ui.VIOLET, Fenetres.stand, true)
+tuile(droite, 2, "patte", "Zoo", Ui.TURQUOISE, Fenetres.zoo, true)
 
 local pastille = Ui.texte(cadeau, "!", 18)
 pastille.AutomaticSize = Enum.AutomaticSize.None
-pastille.Position = UDim2.new(1, -16, 0, -6)
-pastille.Size = UDim2.fromOffset(22, 22)
+pastille.Position = UDim2.new(1, -17, 0, -9)
+pastille.Size = UDim2.fromOffset(26, 26)
 pastille.BackgroundTransparency = 0
 pastille.BackgroundColor3 = Ui.ROUGE
 pastille.ZIndex = 21
 pastille.Visible = false
-Ui.coin(pastille, 11)
+Ui.coin(pastille, 13)
 Ui.contour(pastille, 2)
 
 ------------------------------------------------------------------------------- Bas de l'écran
 
--- De haut en bas : ARRÊTER ou animal tenu (Inventaire), force, cases. Largeur : celle des cases.
+-- De haut en bas : animal tenu (Inventaire), CANON ou ARRÊTER, xp, cases. Largeur : celle des cases.
 local bas = Ui.nouveau("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -8), AutomaticSize = Enum.AutomaticSize.Y }, hud)
 pile(bas, 7, Enum.VerticalAlignment.Bottom, Enum.HorizontalAlignment.Center)
--- actions sur l'animal tenu et vente (Inventaire), entre la colonne de gauche et LANCER !
+-- actions sur l'animal tenu et vente (Inventaire)
 Hud.actions = Ui.nouveau("Frame", { BackgroundTransparency = 1, AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = 1 }, bas)
-Hud.cases = Ui.nouveau("Frame", { BackgroundTransparency = 1, LayoutOrder = 3 }, bas)
+Hud.cases = Ui.nouveau("Frame", { BackgroundTransparency = 1, LayoutOrder = 4 }, bas)
 
-local force = Ui.nouveau("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 30), LayoutOrder = 2 }, bas)
-local fond, regler = Ui.barre(force, Ui.BLEU, 24)
-fond.Position = UDim2.fromOffset(20, 3)
-fond.Size = UDim2.new(1, -20, 0, 24)
+local force = Ui.nouveau("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 36), LayoutOrder = 3 }, bas)
+local fond, regler = Ui.barre(force, Color3.fromRGB(110, 205, 255), 28)
+fond.Position = UDim2.fromOffset(24, 4)
+fond.Size = UDim2.new(1, -24, 0, 28)
 local xpTexte = fond:FindFirstChildOfClass("TextLabel") :: TextLabel
 xpTexte.TextXAlignment = Enum.TextXAlignment.Right
 xpTexte.Size = UDim2.new(1, -10, 1, 0)
-local medaillon = Ui.nouveau("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0, 0.5), Size = UDim2.fromOffset(42, 42), BackgroundColor3 = Ui.TURQUOISE, BorderSizePixel = 0, ZIndex = 3 }, force)
-Ui.coin(medaillon, 21)
+local medaillon = Ui.nouveau("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0, 0.5), Size = UDim2.fromOffset(50, 50), BackgroundColor3 = Ui.BLEU, BorderSizePixel = 0, ZIndex = 3 }, force)
+Ui.coin(medaillon, 25)
 Ui.contour(medaillon)
-local haltere = Ui.icone(medaillon, "force", 32)
+Ui.degrade(medaillon, 0.6)
+local haltere = Ui.icone(medaillon, "force", 40)
 local function surBarre(taille: number, couleur: Color3?, position: UDim2, dimension: UDim2): TextLabel
 	local t = Ui.texte(force, "", taille, couleur)
 	t.AutomaticSize = Enum.AutomaticSize.None
 	t.Position, t.Size, t.ZIndex = position, dimension, 4
 	return t
 end
-local niveau = surBarre(17, nil, UDim2.fromOffset(50, 3), UDim2.new(0.5, -50, 0, 24))
+local niveau = surBarre(17, nil, UDim2.fromOffset(58, 4), UDim2.new(0.5, -58, 0, 28))
 niveau.TextXAlignment = Enum.TextXAlignment.Left
-local prochaine = surBarre(15, Ui.OR, UDim2.new(0.5, -90, 0, 3), UDim2.fromOffset(180, 24)) -- « Zone 4 au niveau 27 »
+local prochaine = surBarre(15, Ui.OR, UDim2.new(0.5, -90, 0, 4), UDim2.fromOffset(180, 28)) -- « Zone 4 au niveau 27 »
 -- toucher la barre ouvre la liste des zones
 Ui.nouveau("TextButton", { Text = "", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 5 }, force).Activated:Connect(function()
 	Ui.son("CLIC", 1)
 	Fenetres.zones()
 end)
 
-local arreter = Ui.bouton(bas, "ARRÊTER", Ui.ROUGE, function()
+local arreter = Ui.bouton(bas, "ARRÊTER", Color3.fromRGB(255, 62, 104), function()
 	Ui.envoyer("arreterHaltere")
 end)
-arreter.Size = UDim2.fromOffset(160, 50)
-arreter.TextSize = 24
-arreter.LayoutOrder = 1
+arreter.Size = UDim2.fromOffset(190, 58)
+arreter.TextSize = 26
+arreter.LayoutOrder = 2
 
-local lancer = Ui.bouton(hud, "LANCER !", Ui.ORANGE, function()
+-- Gros bouton orange, l'œuf dépasse à gauche.
+local lancer = Ui.bouton(bas, "CANON", Ui.ORANGE, function()
 	Ui.envoyer("lancer")
 end)
-lancer.AnchorPoint = Vector2.new(1, 1)
+lancer.LayoutOrder = 2
+local texteLancer = lancer:FindFirstChildOfClass("TextLabel") :: TextLabel
+texteLancer.Position = UDim2.fromScale(0.27, 0.06)
+texteLancer.Size = UDim2.fromScale(0.68, 0.76)
+local oeufLancer = Ui.icone(lancer, "oeuf", 90)
+oeufLancer.Size = UDim2.fromScale(1.36, 1.36)
+oeufLancer.Position = UDim2.fromScale(0.11, 0.42)
+oeufLancer.ZIndex = 3
+Ui.nouveau("UIAspectRatioConstraint", {}, oeufLancer)
 
 ------------------------------------------------------------------------------- Objectif court
 
@@ -143,77 +162,102 @@ local OBJECTIFS = {
 	achat = "Achète un haltère ou un canon",
 	cerceau = "Passe dans les cerceaux",
 }
-local objectif = Ui.texte(hud, "", 16, Ui.OR)
+local objectif = Ui.texte(hud, "", 19)
 objectif.AnchorPoint = Vector2.new(0.5, 0)
 objectif.Position = UDim2.new(0.5, 0, 0, 8)
 objectif.Size = UDim2.new(0.5, 0, 0, 20)
 
------------------------------------------------------------------------------ Prochains achats
+----------------------------------------------------------------------------- Prochain achat
 
--- Carte « suivant » : grise tant que l'argent manque, verte dès qu'on peut acheter d'un toucher.
-local suivants = {}
-local achats = Ui.nouveau("Frame", { BackgroundTransparency = 1, Size = UDim2.fromOffset(168, 98), LayoutOrder = 3 }, gauche)
-pile(achats, 6, Enum.VerticalAlignment.Top, Enum.HorizontalAlignment.Left)
-local petit = false -- écran de téléphone : seules les cartes achetables s'affichent
-local function carteSuivant(rang: number, icone: string, attribut: string, liste, demande: string)
-	local b = Ui.nouveau("TextButton", { Text = "", BorderSizePixel = 0, BackgroundColor3 = Ui.CASE, LayoutOrder = rang, Size = UDim2.fromOffset(168, 46) }, achats)
-	Ui.coin(b)
-	Ui.contour(b)
-	Ui.icone(b, icone, 34).Position = UDim2.new(0, 22, 0.5, 0)
-	local function ligne(taille: number, y: number, couleur: Color3?): TextLabel
-		local t = Ui.texte(b, "", taille, couleur)
-		t.AutomaticSize = Enum.AutomaticSize.None
-		t.Position = UDim2.fromOffset(44, y)
-		t.Size = UDim2.new(1, -48, 0, taille + 4)
-		t.TextScaled = true
-		t.TextXAlignment = Enum.TextXAlignment.Left
-		return t
-	end
-	Ui.animer(b)
-	b.Activated:Connect(function()
-		Ui.son("CLIC", 1)
-		Ui.envoyer(demande)
-	end)
-	table.insert(suivants, { b = b, nom = ligne(15, 3), prix = ligne(17, 22), attribut = attribut, liste = liste, assez = false })
+-- Bannière bleue en haut : le premier haltère ou canon qu'on peut payer, acheté d'un toucher.
+local ACHATS = {
+	{ icone = "force", attribut = "Haltere", liste = Progression.HALTERES, demande = "acheterHaltere", effet = function(h)
+		return "+" .. Format.nombre(h.gain) .. " XP par levée"
+	end },
+	{ icone = "oeuf", attribut = "Canon", liste = Progression.CANONS, demande = "acheterCanon", effet = function(k)
+		return "Chance ×" .. Format.chance(k.chance)
+	end },
+}
+local banniere = Ui.carte(hud, Ui.BLEU, 400, 62)
+banniere.AnchorPoint = Vector2.new(0.5, 0)
+banniere.Position = UDim2.new(0.5, 0, 0, 36)
+banniere.Visible = false
+local icones = {}
+for i, a in ACHATS do
+	icones[i] = Ui.icone(banniere, a.icone, 66)
+	icones[i].Position = UDim2.new(0, 34, 0.5, -2)
+	icones[i].Rotation = -8
 end
-carteSuivant(1, "force", "Haltere", Progression.HALTERES, "acheterHaltere")
-carteSuivant(2, "oeuf", "Canon", Progression.CANONS, "acheterCanon")
+local function ligneAchat(taille: number, y: number, couleur: Color3?): TextLabel
+	local t = Ui.texte(banniere, "", taille, couleur)
+	t.AutomaticSize = Enum.AutomaticSize.None
+	t.Position, t.Size = UDim2.fromOffset(74, y), UDim2.new(1, -210, 0, taille + 6)
+	t.TextScaled = true
+	t.TextXAlignment = Enum.TextXAlignment.Left
+	return t
+end
+local nomAchat, effetAchat = ligneAchat(18, 6), ligneAchat(19, 31, Ui.OR)
+local propose: number? = nil
+local acheter = Ui.bouton(banniere, "", Ui.VERT, function()
+	if propose then
+		Ui.envoyer(ACHATS[propose].demande)
+	end
+end)
+acheter.AnchorPoint = Vector2.new(1, 0.5)
+acheter.Position = UDim2.new(1, -8, 0.5, 0)
+acheter.Size = UDim2.fromOffset(122, 48)
+acheter.TextSize = 17
+acheter.ZIndex = 3
 
-local function majSuivants()
-	for _, s in suivants do
-		local suivant = s.liste[(joueur:GetAttribute(s.attribut) or 1) + 1]
-		local assez = suivant ~= nil and (joueur:GetAttribute("Argent") or 0) >= suivant.prix
-		s.b.Visible = suivant ~= nil and (assez or not petit)
-		if suivant then
-			s.nom.Text = suivant.nom
-			s.prix.Text = Format.argent(suivant.prix)
-			s.b.BackgroundColor3 = if assez then Ui.VERT else Ui.CASE
-			if assez and not s.assez then
-				Ui.rebond(s.b, 1.25)
-			end
+local function majAchat()
+	local avant = propose
+	propose = nil
+	for i, a in ACHATS do
+		local suivant = a.liste[(joueur:GetAttribute(a.attribut) or 1) + 1]
+		if not propose and suivant and (joueur:GetAttribute("Argent") or 0) >= suivant.prix then
+			propose = i
+			nomAchat.Text = suivant.nom
+			effetAchat.Text = a.effet(suivant)
+			acheter.Text = "Acheter\n" .. Format.argent(suivant.prix)
 		end
-		s.assez = assez
+	end
+	for i, icone in icones do
+		icone.Visible = i == propose
+	end
+	banniere.Visible = propose ~= nil
+	if propose and propose ~= avant then
+		Ui.rebond(banniere, 0.6)
 	end
 end
 for _, nom in { "Argent", "Haltere", "Canon" } do
-	joueur:GetAttributeChangedSignal(nom):Connect(majSuivants)
+	joueur:GetAttributeChangedSignal(nom):Connect(majAchat)
 end
+majAchat()
 
 ------------------------------------------------------------------------------------- Argent
 
-local HAUT_BOURSE = 26 -- vide au-dessus du montant : les « +X $ » y naissent
-local bourse = Ui.nouveau("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, HAUT_BOURSE + 54), LayoutOrder = 2, ZIndex = 3 }, gauche)
-local liasse = Ui.nouveau("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(0, HAUT_BOURSE), Size = UDim2.fromOffset(48, 48) }, bourse)
-Ui.icone(liasse, "argent", 46)
-local argent = Ui.texte(bourse, "0 $", 32, VERT_ARGENT)
-argent.AutomaticSize = Enum.AutomaticSize.None
-argent.Position = UDim2.fromOffset(56, HAUT_BOURSE - 2)
-argent.Size = UDim2.new(1, -56, 0, 34)
-argent.TextXAlignment = Enum.TextXAlignment.Left
-local revenu = Ui.texte(bourse, "", 16)
-revenu.Position = UDim2.fromOffset(56, HAUT_BOURSE + 31)
-revenu.Size = UDim2.new(1, -56, 0, 18)
-revenu.TextXAlignment = Enum.TextXAlignment.Left
+-- En bas à gauche : force, argent, revenu. Vide au-dessus : les « +X $ » y naissent.
+local HAUT_BOURSE = 34
+local bourse = Ui.nouveau("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 12, 1, -10), Size = UDim2.fromOffset(250, HAUT_BOURSE + 74), ZIndex = 3 }, hud)
+local echelleBourse = Ui.nouveau("UIScale", {}, bourse)
+local function stat(rang: number, icone: string, taille: number, couleur: Color3): (TextLabel, Frame)
+	local y = ({ -4, HAUT_BOURSE, HAUT_BOURSE + 44 })[rang]
+	local cadre = Ui.nouveau("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(0, y), Size = UDim2.fromOffset(38, taille + 10) }, bourse)
+	Ui.icone(cadre, icone, taille + 12)
+	local t = Ui.texte(bourse, "", taille, couleur)
+	t.AutomaticSize = Enum.AutomaticSize.None
+	t.Position, t.Size = UDim2.fromOffset(46, y), UDim2.new(1, -46, 0, taille + 10)
+	t.TextXAlignment = Enum.TextXAlignment.Left
+	return t, cadre
+end
+local forceTexte, forceCadre = stat(1, "force", 24, Ui.ORANGE)
+local argent, liasse = stat(2, "argent", 32, VERT_ARGENT)
+local revenu = stat(3, "patte", 20, Ui.OR)
+-- toucher la force ouvre la liste des zones
+Ui.nouveau("TextButton", { Text = "", BackgroundTransparency = 1, Position = forceCadre.Position, Size = UDim2.fromOffset(150, 36), ZIndex = 5 }, bourse).Activated:Connect(function()
+	Ui.son("CLIC", 1)
+	Fenetres.zones()
+end)
 
 -- « +X $ » : gros et brillant pour un vrai gain, plus discret pour le revenu de chaque seconde.
 local function plus(montant: number)
@@ -222,7 +266,7 @@ local function plus(montant: number)
 	end
 	local grand = montant > 3 * (joueur:GetAttribute("Revenu") or 0)
 	local t = Ui.texte(bourse, "+" .. Format.argent(montant), if grand then 38 else 27, if grand then Ui.OR else VERT_ARGENT)
-	t.Position = UDim2.fromOffset(56, HAUT_BOURSE - (if grand then 38 else 28))
+	t.Position = UDim2.fromOffset(150, HAUT_BOURSE - (if grand then 34 else 20)) -- à droite de la force
 	t.TextXAlignment = Enum.TextXAlignment.Left
 	t.ZIndex = 30
 	Ui.rebond(t, 0.3)
@@ -367,26 +411,28 @@ local function placer()
 	local ecran = Ui.gui.AbsoluteSize
 	local tactile = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 	petit = ecran.Y < 480
-	-- place gardée de chaque côté des cases : bouton de saut au tactile, LANCER ! sinon
-	local marge = if not tactile then 226 elseif petit then 100 else 184
+	-- place gardée de chaque côté des cases : argent à gauche, bouton de saut au tactile à droite
+	local marge = if petit then 170 else 270
 	local case = math.clamp((ecran.X - 2 * marge) // CASES - 4, 30, 58)
 	local largeur = CASES * (case + 4) - 4
-	bas.Size = UDim2.fromOffset(math.max(largeur, 400), 0)
+	bas.Size = UDim2.fromOffset(math.max(largeur, if petit then 330 else 440), 0)
 	Hud.actions.Size = UDim2.fromOffset(if petit then 330 else math.clamp(ecran.X - 440, 330, 470), 0)
 	prochaine.Visible = largeur > 440 -- sinon elle couvre le niveau
 	Hud.cases.Size = UDim2.fromOffset(largeur, case)
-	-- au tactile, au-dessus du bouton de saut
-	lancer.Position = UDim2.new(1, -10, 1, if not tactile then -10 elseif petit then -98 else -216)
-	lancer.Size = if petit then UDim2.fromOffset(156, 58) else UDim2.fromOffset(200, 76)
-	lancer.TextSize = if petit then 26 else 34
-	rangement.VerticalAlignment = if petit then Enum.VerticalAlignment.Top else Enum.VerticalAlignment.Center
-	rangement.Padding = UDim.new(0, if petit then 0 else 10)
-	-- téléphone : pas la place à gauche, les achats possibles vont à côté du bouton Zoo
-	achats.Parent = if petit then hud else gauche
-	achats.AnchorPoint = Vector2.new(if petit then 1 else 0, 0)
-	achats.Position = UDim2.new(1, -TAILLE - 22, 0, 34)
-	patte.Position = if petit then UDim2.new(1, -10, 0, 6) else UDim2.new(1, -10, 0.42, -TAILLE / 2)
-	majSuivants()
+	lancer.Size = if petit then UDim2.fromOffset(170, 50) else UDim2.fromOffset(270, 78)
+	lancer.TextSize = if petit then 26 else 40
+	arreter.Size = if petit then UDim2.fromOffset(150, 44) else UDim2.fromOffset(190, 58)
+	local cote = if petit then TAILLE_PETIT else TAILLE
+	for _, b in tuiles do
+		b.Size = UDim2.fromOffset(cote, cote)
+	end
+	-- sur téléphone, les deux colonnes montent : l'argent et le bouton de saut sont dessous
+	gauche.Position = UDim2.new(0, 12, if petit then 0.36 else 0.42, 0)
+	gauche.Size = UDim2.fromOffset(cote, cote * 3 + 24)
+	droite.Position = UDim2.new(1, -14, if petit and tactile then 0.3 else 0.42, 0)
+	droite.Size = UDim2.fromOffset(cote, cote * 2 + 26)
+	echelleBourse.Scale = if petit then 0.7 else 1
+	banniere.Size = UDim2.fromOffset(if petit then 340 else 400, 62)
 end
 Ui.gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(placer)
 UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(placer)
@@ -409,6 +455,7 @@ RunService.RenderStepped:Connect(function(dt)
 	end
 	argent.Text = Format.argent(montre)
 	revenu.Text = "+" .. Format.nombre(joueur:GetAttribute("Revenu") or 0) .. " $/s"
+	forceTexte.Text = Format.nombre(joueur:GetAttribute("Force") or 0)
 
 	local n = joueur:GetAttribute("Force") or 0
 	local xp, besoin = joueur:GetAttribute("ForceXp") or 0, joueur:GetAttribute("ForceBesoin") or 0
@@ -423,11 +470,12 @@ RunService.RenderStepped:Connect(function(dt)
 		else ""
 	objectif.Visible = not entraine -- se superposait à la pancarte de l'haltère
 	arreter.Visible = entraine
+	force.Visible = entraine -- comme la référence : la barre d'xp prend la place du canon
 	lancer.Visible = not entraine and Ui.etat ~= nil and Ui.etat.premierOeuf
 	local y = if entraine and not Ui.reduit() then math.abs(math.sin(os.clock() * 7)) * -7 else 0
 	haltere.Position = UDim2.new(0.5, 0, 0.5, y)
 	if niveauVu and n > niveauVu then
-		Ui.rebond(force, 1.15) -- son et gerbe : Entrainement.client
+		Ui.rebond(if entraine then force else forceCadre, 1.15) -- son et gerbe : Entrainement.client
 	end
 	niveauVu = n
 end)

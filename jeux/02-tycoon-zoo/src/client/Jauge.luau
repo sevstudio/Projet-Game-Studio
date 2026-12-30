@@ -45,7 +45,7 @@ Ui.nouveau("UISizeConstraint", { MaxSize = Vector2.new(520, 160), MinSize = Vect
 local bandeau = Ui.nouveau("Frame", { Size = UDim2.new(1, 0, 0, 40), BackgroundColor3 = Ui.ORANGE, BorderSizePixel = 0 }, cadre)
 Ui.coin(bandeau)
 Ui.contour(bandeau, 4)
-Ui.plots(bandeau, 520, 40, 14)
+Ui.degrade(bandeau, 0.72)
 local titre = Ui.texte(bandeau, "", 24)
 titre.AutomaticSize = Enum.AutomaticSize.None
 titre.Position = UDim2.fromOffset(8, 2)
@@ -56,7 +56,7 @@ Ui.nouveau("UITextSizeConstraint", { MaxTextSize = 26 }, titre)
 local barre = Ui.nouveau("Frame", { Position = UDim2.fromOffset(6, 52), Size = UDim2.new(1, -12, 0, 36), BackgroundColor3 = rgb(196, 40, 56), BorderSizePixel = 0 }, cadre)
 Ui.coin(barre)
 Ui.contour(barre, 4)
-Ui.plots(barre, 520, 36, 18)
+Ui.degrade(barre, 0.72)
 local function zone(couleur, z)
 	return Ui.nouveau("Frame", { AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = couleur, BorderSizePixel = 0, ZIndex = z }, barre)
 end

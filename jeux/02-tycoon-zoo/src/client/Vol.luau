@@ -192,7 +192,7 @@ local function construireCerceaux(s, data)
 		end
 		local coeur = Scene.bloc(s, V(rayon * 1.72, rayon * 1.72, 0.2), CFrame.identity, couleur, 0.86, true)
 		local gui = Ui.nouveau("BillboardGui", { Size = UDim2.fromScale(9, 4), LightInfluence = 0, MaxDistance = 900 }, coeur)
-		local t = Ui.nouveau("TextLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Font = Enum.Font.FredokaOne, TextScaled = true, Text = "+" .. math.floor(c.bonus * 100 + 0.5) .. " %", TextColor3 = BLANC }, gui)
+		local t = Ui.nouveau("TextLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Font = Enum.Font.MontserratBlack, TextScaled = true, Text = "+" .. math.floor(c.bonus * 100 + 0.5) .. " %", TextColor3 = BLANC }, gui)
 		Ui.nouveau("UIStroke", { Thickness = 3, Color = NOIR }, t)
 		local bases = {}
 		for k, p in cubes do

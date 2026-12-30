@@ -27,6 +27,7 @@ Limite : 8 demandes par seconde et par joueur. `diriger` a sa propre limite : 20
 | `placer` | id, enclos 0/1/2 | animal possédé ; capacité (0 : dix cases) ; pas en chasse |
 | `placerMeilleurs` | | pas en chasse ; les autres tiennent dans les dix cases |
 | `acheterHaltere` / `acheterCanon` | | le suivant dans la liste ; argent ; pas en chasse |
+| `x2` | | pendant l'entraînement et tant que l'offre `X2Offre` court : XP doublée `X2_DUREE` s |
 | `arreterHaltere` | | repose l'haltère ; on reprend en ressortant puis en revenant sur le tapis |
 | `remplacerZone` | enclos, décor | enclos ouvert ; pas en chasse ; décor débloqué ; cases libres ; prix |
 | `acheterOeuf` | | à 16 studs au plus d'un volume `Boutique` ; inventaire ; prix ; pas en chasse. Œuf de la zone atteinte |
@@ -39,6 +40,9 @@ marche sur les boutons de son propre terrain (un achat par passage).
 ## Repères de la carte (CollectionService, bloc ou modèle, posés par `shared/Monde`)
 - `AllerCanon` : marcher dessus = `lancer` (un départ par passage).
 - `ZoneVente` : volume où `vendre` est accepté (8 studs de marge en hauteur, aucune sur les côtés).
+- `ZoneRayon` : cercle devant un étal, attribut `Rayon` (1 haltères, 2 canons). Client seulement (`Marche.client`) :
+  ouvre la boutique sur ce rayon en entrant, la ferme en sortant. Aucun achat n'en dépend.
+- `Vendeur` : personnage d'un étal, animé par `Marche.client`.
 - `Boutique` : `acheterOeuf` est accepté à 16 studs au plus. La fenêtre s'ouvre par le bouton « Œufs » du HUD.
 
 ## `ReplicatedStorage.PasserVol` (client → serveur)
@@ -114,18 +118,22 @@ Enfants directs de `workspace.Zoo<terrain>` :
 - `PlaceHaltere` : repère invisible, tag `PlaceHaltere`, attributs `Terrain`, `Haltere`. Son CFrame = centre de la
   barre posée sur son support ; l'axe long de la barre suit X. Le client y pose `ModelesZoo.haltere_<i>` (ou son
   repli en blocs), le cache quand le propriétaire s'entraîne et le met dans ses mains.
+- `VitrineCanon` : repère à droite de l'entrée du zoo, mêmes attributs que `PlaceCanon`. Cliquable par son propriétaire
+  (`client/Canon`) : même demande `lancer`, mêmes vérifications.
 - `PlaceCanon` : repère invisible, tag `PlaceCanon`, attributs `Terrain`, `Canon`. CFrame = `Carte.canon(terrain)`, au
   sol, regard = sens du tir (-Z).
 
 Entraînement : aucune demande. Quand la racine du propriétaire est sur le tapis (vivant, hors chasse), une levée dure
 `Reglages.DUREE_LEVEE` et rapporte `ForceGain` xp **à la fin de la levée**. Phase de l'animation :
-`((GetServerTimeNow() - EntraineDebut) / DUREE_LEVEE) % 1`.
+`((GetServerTimeNow() - EntraineDebut) / DUREE_LEVEE) % 1` (le temps écoulé dans un ×2 compte double : l'haltère accélère).
+×2 : le serveur pose `X2Offre` (heure limite) toutes les `X2_ATTENTE` s, puis `X2Fin` si le joueur touche le rond.
 
 ## Attributs du joueur
 `Argent`, `Revenu`, `Force` (niveau), `ForceXp`, `ForceBesoin`, `ForceGain` (xp par levée), `Haltere`, `Canon`,
 `Zone` (la plus loin atteinte), `Entraine`, `EntraineDebut`, `Terrain` (1 à 4), `EnChasse`, **`EnMain`** (« e;t;m » ou « »),
 `ObjectifGenre`, `ObjectifFait`, `ObjectifTotal`, `ObjectifPrix`.
-Boutons (tag `BoutonAchat`) : `Achat`, `Prix`, `Bloque`. Animaux (tag `Animal`) : `Id`, `Min`, `Max`.
+Boutons (tag `BoutonAchat`, galet rond, achat à 5,2 studs du centre) : `Achat`, `Nom`, `Prix`, `Bloque`. La carte au-dessus
+(nom et prix) est dessinée par `client/Decor` ; un clic dessus envoie `acheterHaltere` ou `acheterCanon`. Animaux (tag `Animal`) : `Id`, `Min`, `Max`.
 Supprimés des zoos : stand à œufs, point de vente, invite du canon.
 
 ## Objectifs courts

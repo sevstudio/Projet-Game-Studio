@@ -1,6 +1,7 @@
 --[[
-	Rôle    : boîte à outils de l'interface : style « blocs à plots » (bandeau de couleur, contour
-	          noir), boutons, icônes, fenêtre unique, messages, miniatures 3D, sons, état.
+	Rôle    : boîte à outils de l'interface : couleurs vives en dégradé, gros contour noir, fenêtres
+	          bleu nuit au bandeau qui dépasse (d'après la veille « œuf dans l'espace » du coffre),
+	          boutons, icônes, fenêtre unique, messages, miniatures 3D, sons, état.
 	Origine : ÉCRIT
 	Auteur  : Romain Lesur
 	Date    : 2026-12-30
@@ -32,17 +33,17 @@ Ui.etat = nil :: any -- dernier « etat » envoyé par le serveur
 Ui.enChasse = false -- tenu par Main d'après les événements de chasse
 Ui.bas = 100 -- pixels pris en bas au centre par les cases, l'xp et le panneau au-dessus (tenu par Hud à chaque image)
 
-Ui.FOND = rgb(47, 49, 56) -- corps des fenêtres
-Ui.CASE = rgb(64, 67, 77)
+Ui.FOND = rgb(38, 36, 58) -- corps des fenêtres
+Ui.CASE = rgb(66, 64, 96)
 Ui.NOIR = rgb(14, 14, 18)
-Ui.VERT = rgb(76, 200, 46)
-Ui.BLEU = rgb(36, 140, 240)
+Ui.VERT = rgb(98, 226, 40)
+Ui.BLEU = rgb(46, 150, 255)
 Ui.ROUGE = rgb(226, 40, 52)
-Ui.ORANGE = rgb(255, 146, 20)
+Ui.ORANGE = rgb(255, 170, 30)
 Ui.VIOLET = rgb(160, 60, 235)
 Ui.TURQUOISE = rgb(20, 180, 170)
 Ui.ROSE = rgb(235, 70, 150)
-Ui.GRIS = rgb(108, 112, 126)
+Ui.GRIS = rgb(140, 142, 160)
 Ui.OR = rgb(255, 206, 40)
 
 function Ui.envoyer(nom: string, a: any, b: any)
@@ -89,24 +90,19 @@ function Ui.contour(o: Instance, epaisseur: number?, couleur: Color3?)
 	return Ui.nouveau("UIStroke", { Thickness = epaisseur or 3, Color = couleur or Ui.NOIR, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, o)
 end
 
--- Plots sur un bandeau ou une carte : petites pastilles claires (ou la tuile de Images.plot).
--- largeur / hauteur = surface maximale à couvrir, le reste est coupé.
-function Ui.plots(parent: Instance, largeur: number, hauteur: number, pas: number?)
-	local p = pas or 18
-	local zone = Ui.nouveau("Frame", { Name = "Plots", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ClipsDescendants = true, ZIndex = 0 }, parent)
-	if Images.plot then
-		Ui.nouveau("ImageLabel", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Image = Images.plot, ImageTransparency = 0.6, ScaleType = Enum.ScaleType.Tile, TileSize = UDim2.fromOffset(p, p) }, zone)
-		return
+-- Dégradé clair en haut, sombre en bas. Il multiplie la couleur de fond : elle peut changer ensuite.
+-- tranche : part sombre en bas, qui donne l'épaisseur d'un bouton.
+function Ui.degrade(o: Instance, sombre: number?, tranche: number?)
+	local bas = Color3.new():Lerp(Color3.new(1, 1, 1), sombre or 0.72)
+	local points = { ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)) }
+	if tranche then
+		table.insert(points, ColorSequenceKeypoint.new(1 - tranche, bas))
+		table.insert(points, ColorSequenceKeypoint.new(1 - tranche + 0.01, rgb(125, 125, 125)))
+		table.insert(points, ColorSequenceKeypoint.new(1, rgb(125, 125, 125)))
+	else
+		table.insert(points, ColorSequenceKeypoint.new(1, bas))
 	end
-	local d = p * 0.6
-	for x = p * 0.3, largeur - d, p do
-		for y = p * 0.3, hauteur - d, p do
-			local ombre = Ui.nouveau("Frame", { Position = UDim2.fromOffset(x, y + 2), Size = UDim2.fromOffset(d, d), BackgroundColor3 = Color3.new(), BackgroundTransparency = 0.86, BorderSizePixel = 0 }, zone)
-			Ui.coin(ombre, 20)
-			local rond = Ui.nouveau("Frame", { Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(d, d), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.84, BorderSizePixel = 0 }, zone)
-			Ui.coin(rond, 20)
-		end
-	end
+	Ui.nouveau("UIGradient", { Rotation = 90, Color = ColorSequence.new(points) }, o)
 end
 
 Ui.gui = Ui.nouveau("ScreenGui", {
@@ -120,7 +116,7 @@ Ui.gui = Ui.nouveau("ScreenGui", {
 function Ui.texte(parent: Instance, texte: string, taille: number, couleur: Color3?): TextLabel
 	local t = Ui.nouveau("TextLabel", {
 		BackgroundTransparency = 1,
-		Font = Enum.Font.FredokaOne,
+		Font = Enum.Font.MontserratBlack,
 		Text = texte,
 		TextSize = taille,
 		TextColor3 = couleur or Color3.new(1, 1, 1),
@@ -175,25 +171,25 @@ function Ui.animer(b: GuiButton)
 	end)
 end
 
--- Bouton en bloc : face de couleur, tranche plus sombre en bas, contour noir. Le texte vit dans un
--- enfant (au-dessus du décor) qui suit les propriétés du bouton.
+-- Bouton : face en dégradé, tranche sombre en bas, reflet, contour noir. Le texte vit dans un enfant
+-- (au-dessus du décor) qui suit les propriétés du bouton.
 function Ui.bouton(parent: Instance, texte: string, couleur: Color3, surClic: () -> ()): TextButton
 	local b = Ui.nouveau("TextButton", {
 		BackgroundColor3 = couleur,
 		BorderSizePixel = 0,
 		AutoButtonColor = true,
-		Font = Enum.Font.FredokaOne,
+		Font = Enum.Font.MontserratBlack,
 		Text = texte,
 		TextSize = 18,
 		TextTransparency = 1,
 		Size = UDim2.new(0, 120, 0, 48),
 	}, parent)
-	Ui.coin(b)
+	Ui.coin(b, 12)
 	Ui.contour(b)
-	local tranche = Ui.nouveau("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 7), BackgroundColor3 = couleur:Lerp(Color3.new(), 0.35), BorderSizePixel = 0 }, b)
-	Ui.coin(tranche, 6)
-	Ui.nouveau("Frame", { Position = UDim2.fromOffset(6, 3), Size = UDim2.new(1, -12, 0, 4), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.6, BorderSizePixel = 0 }, b)
-	local t = Ui.nouveau("TextLabel", { BackgroundTransparency = 1, Position = UDim2.fromOffset(4, 2), Size = UDim2.new(1, -8, 1, -8), Font = Enum.Font.FredokaOne, Text = texte, TextColor3 = Color3.new(1, 1, 1), TextScaled = true, ZIndex = 2 }, b)
+	Ui.degrade(b, 0.88, 0.13)
+	local lueur = Ui.nouveau("Frame", { Position = UDim2.fromOffset(5, 3), Size = UDim2.new(1, -10, 0.34, 0), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.72, BorderSizePixel = 0 }, b)
+	Ui.coin(lueur, 9)
+	local t = Ui.nouveau("TextLabel", { BackgroundTransparency = 1, Position = UDim2.fromOffset(4, 2), Size = UDim2.new(1, -8, 1, -8), Font = Enum.Font.MontserratBlack, Text = texte, TextColor3 = Color3.new(1, 1, 1), TextScaled = true, ZIndex = 2 }, b)
 	local limite = Ui.nouveau("UITextSizeConstraint", { MaxTextSize = 18 }, t)
 	Ui.nouveau("UIStroke", { Thickness = 2.2, Color = Ui.NOIR }, t)
 	b:GetPropertyChangedSignal("Text"):Connect(function()
@@ -210,15 +206,12 @@ function Ui.bouton(parent: Instance, texte: string, couleur: Color3, surClic: ()
 	return b
 end
 
--- Carte colorée (rareté, biome…) avec plots et contour noir. taille = surface maximale en pixels.
--- uni : petite carte répétée, sans les plots dessinés un à un (des milliers d'instances).
-function Ui.carte(parent: Instance, couleur: Color3, largeur: number, hauteur: number, uni: boolean?): Frame
+-- Carte colorée (rareté, biome…) en dégradé, contour noir.
+function Ui.carte(parent: Instance, couleur: Color3, largeur: number, hauteur: number): Frame
 	local f = Ui.nouveau("Frame", { BackgroundColor3 = couleur, BorderSizePixel = 0, Size = UDim2.fromOffset(largeur, hauteur) }, parent)
-	Ui.coin(f)
+	Ui.coin(f, 10)
 	Ui.contour(f)
-	if Images.plot or not uni then
-		Ui.plots(f, largeur, hauteur, 20)
-	end
+	Ui.degrade(f, 0.66)
 	return f
 end
 
@@ -229,6 +222,7 @@ function Ui.barre(parent: Instance, couleur: Color3, hauteur: number): (Frame, (
 	Ui.contour(fond)
 	local plein = Ui.nouveau("Frame", { BackgroundColor3 = couleur, BorderSizePixel = 0, Size = UDim2.fromScale(0, 1) }, fond)
 	Ui.coin(plein, 7)
+	Ui.degrade(plein, 0.8)
 	Ui.nouveau("Frame", { Position = UDim2.new(0, 0, 0, 2), Size = UDim2.new(1, 0, 0.3, 0), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.65, BorderSizePixel = 0 }, plein)
 	local t = Ui.texte(fond, "", math.floor(hauteur * 0.75))
 	t.AutomaticSize = Enum.AutomaticSize.None
@@ -381,9 +375,12 @@ local voile: TextButton? = nil -- assombrit le jeu derrière la fenêtre ; le to
 local contenu: ScrollingFrame? = nil
 local remplissage: ((ScrollingFrame) -> ())? = nil
 local fermable = true
+local titreOuvert: string? = nil
+local LARGEUR, HAUTEUR = 660, 460 -- au plus
 
-function Ui.ouverte(): boolean
-	return fenetre ~= nil
+-- Titre de la fenêtre ouverte, nil sinon.
+function Ui.ouverte(): string?
+	return if fenetre then titreOuvert else nil
 end
 
 function Ui.fermer(force: boolean?)
@@ -445,6 +442,7 @@ function Ui.ouvrir(titre: string, remplir: (ScrollingFrame) -> (), bloquante: bo
 	end
 	Ui.fermer(true)
 	fermable = not bloquante
+	titreOuvert = titre
 	local teinte = couleur or Ui.BLEU
 	-- déborde du cadre pour couvrir aussi la barre du haut
 	local v = Ui.nouveau("TextButton", { Text = "", AutoButtonColor = false, Selectable = false, Position = UDim2.fromOffset(-200, -200), Size = UDim2.new(1, 400, 1, 400), BackgroundColor3 = Color3.new(), BackgroundTransparency = 0.45, BorderSizePixel = 0, ZIndex = 4 }, Ui.gui)
@@ -460,25 +458,27 @@ function Ui.ouvrir(titre: string, remplir: (ScrollingFrame) -> (), bloquante: bo
 		Active = true,
 		ZIndex = 5,
 	}, Ui.gui)
-	Ui.nouveau("UISizeConstraint", { MaxSize = Vector2.new(580, 420) }, f)
-	local corps = Ui.nouveau("Frame", { Position = UDim2.fromOffset(12, 30), Size = UDim2.new(1, -24, 1, -34), BackgroundColor3 = Ui.FOND, BorderSizePixel = 0 }, f)
-	Ui.coin(corps)
+	Ui.nouveau("UISizeConstraint", { MaxSize = Vector2.new(LARGEUR, HAUTEUR) }, f)
+	-- le bandeau dépasse du corps de chaque côté
+	local corps = Ui.nouveau("Frame", { Position = UDim2.fromOffset(20, 30), Size = UDim2.new(1, -40, 1, -34), BackgroundColor3 = Ui.FOND, BorderSizePixel = 0 }, f)
+	Ui.coin(corps, 10)
 	Ui.contour(corps, 4)
-	local bandeau = Ui.nouveau("Frame", { Size = UDim2.new(1, 0, 0, 52), BackgroundColor3 = teinte, BorderSizePixel = 0, ZIndex = 2 }, f)
-	Ui.coin(bandeau)
+	Ui.degrade(corps, 0.6)
+	local bandeau = Ui.nouveau("Frame", { Size = UDim2.new(1, 0, 0, 56), BackgroundColor3 = teinte, BorderSizePixel = 0, ZIndex = 2 }, f)
+	Ui.coin(bandeau, 6)
 	Ui.contour(bandeau, 4)
-	Ui.plots(bandeau, 600, 52, 17)
-	Ui.nouveau("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 7), BackgroundColor3 = teinte:Lerp(Color3.new(), 0.35), BorderSizePixel = 0 }, bandeau)
-	local t = Ui.texte(bandeau, titre, 30)
+	Ui.degrade(bandeau, 0.85, 0.1)
+	Ui.nouveau("Frame", { Position = UDim2.fromOffset(4, 3), Size = UDim2.new(1, -8, 0, 3), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.5, BorderSizePixel = 0 }, bandeau)
+	local t = Ui.texte(bandeau, titre, 32)
 	t.AutomaticSize = Enum.AutomaticSize.None
-	t.Position = UDim2.fromOffset(if icone then 68 else 18, 0)
-	t.Size = UDim2.new(1, if icone then -124 else -74, 1, -4)
+	t.Position = UDim2.fromOffset(if icone then 78 else 18, 0)
+	t.Size = UDim2.new(1, if icone then -138 else -78, 1, -4)
 	t.TextScaled = true
 	t.TextXAlignment = Enum.TextXAlignment.Left
-	Ui.nouveau("UITextSizeConstraint", { MaxTextSize = 30 }, t)
+	Ui.nouveau("UITextSizeConstraint", { MaxTextSize = 32 }, t)
 	if icone then -- grosse icône qui dépasse du bandeau
-		local cadre = Ui.nouveau("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(2, -7), Size = UDim2.fromOffset(62, 62), Rotation = -8, ZIndex = 3 }, bandeau)
-		Ui.icone(cadre, icone, 60)
+		local cadre = Ui.nouveau("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(-10, -16), Size = UDim2.fromOffset(82, 82), Rotation = -10, ZIndex = 3 }, bandeau)
+		Ui.icone(cadre, icone, 80)
 	end
 	if fermable then
 		local x = Ui.bouton(bandeau, "X", Ui.ROUGE, function()
@@ -486,15 +486,15 @@ function Ui.ouvrir(titre: string, remplir: (ScrollingFrame) -> (), bloquante: bo
 		end)
 		x.Size = UDim2.fromOffset(44, 44)
 		x.AnchorPoint = Vector2.new(1, 0.5)
-		x.Position = UDim2.new(1, -5, 0.5, 0)
+		x.Position = UDim2.new(1, -8, 0.5, 0)
 		x.TextSize = 28
 		x.ZIndex = 3
 	end
 	local c = Ui.nouveau("ScrollingFrame", {
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
-		Position = UDim2.fromOffset(20, 60),
-		Size = UDim2.new(1, -40, 1, -70),
+		Position = UDim2.fromOffset(30, 66),
+		Size = UDim2.new(1, -60, 1, -76),
 		CanvasSize = UDim2.new(),
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
 		ScrollBarThickness = 8,
@@ -508,9 +508,9 @@ function Ui.ouvrir(titre: string, remplir: (ScrollingFrame) -> (), bloquante: bo
 	-- hauteur ajustée au contenu (les longues listes défilent)
 	local function ajuster()
 		local echelle = f:FindFirstChildOfClass("UIScale")
-		local hauteur = liste.AbsoluteContentSize.Y / (if echelle then echelle.Scale else 1) + 86
+		local hauteur = liste.AbsoluteContentSize.Y / (if echelle then echelle.Scale else 1) + 92
 		local place = Ui.gui.AbsoluteSize.Y
-		hauteur = math.min(hauteur, 420, place * 0.96)
+		hauteur = math.min(hauteur, HAUTEUR, place * 0.96)
 		f.Size = UDim2.new(0.92, 0, 0, hauteur)
 		-- au milieu de l'écran entier, pas seulement de la zone sous la barre du haut
 		f.Position = UDim2.new(0.5, 0, 0.5, -math.min(Ui.gui.AbsolutePosition.Y / 2, (place - hauteur) / 2))
@@ -531,7 +531,7 @@ end
 local pile = Ui.nouveau("Frame", {
 	BackgroundTransparency = 1,
 	AnchorPoint = Vector2.new(0.5, 0),
-	Position = UDim2.new(0.5, 0, 0, 36), -- sous l'objectif
+	Position = UDim2.new(0.5, 0, 0, 104), -- sous l'objectif et la bannière d'achat
 	Size = UDim2.new(0.6, 0, 0, 130),
 	ZIndex = 20,
 }, Ui.gui)
@@ -562,8 +562,8 @@ function Ui.message(texte: string)
 	t.AutomaticSize = Enum.AutomaticSize.XY
 	t.Size = UDim2.fromOffset(0, 0)
 	t.BackgroundTransparency = 0
-	t.BackgroundColor3 = if texte:find("+", 1, true) then rgb(40, 130, 40) else Ui.FOND
-	Ui.coin(t, 20)
+	t.BackgroundColor3 = if texte:find("+", 1, true) then rgb(60, 190, 40) else Ui.FOND
+	Ui.coin(t, 7)
 	Ui.contour(t)
 	Ui.nouveau("UISizeConstraint", { MaxSize = Vector2.new(440, 90) }, t)
 	Ui.nouveau("UIPadding", { PaddingTop = UDim.new(0, 5), PaddingBottom = UDim.new(0, 5), PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 14) }, t)

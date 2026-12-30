@@ -19,7 +19,7 @@ local BLANC = rgb(255, 255, 255)
 
 local MATERIAUX = {
 	argent = Enum.Material.Metal, ["or"] = Enum.Material.Metal, emeraude = Enum.Material.Glass,
-	saphir = Enum.Material.Glass, rubis = Enum.Material.Glass, arcenciel = Enum.Material.Neon,
+	saphir = Enum.Material.Glass, rubis = Enum.Material.Glass, arcenciel = Enum.Material.SmoothPlastic,
 }
 
 -- Œufs : hauteur par palier et teinte d'accent par famille (voxel_bestiaire_oeufs.py).
@@ -126,14 +126,15 @@ function Creature.creer(espece: string, echelle: number, cf: CFrame, parent: Ins
 		cube(0.5, 0.5, 0.8, 0, 1.6, 1.6, couleur:Lerp(BLANC, 0.4), "Queue")
 	end
 
-	-- Matière rare : on retire la texture et on teinte, sauf la tête (le visage reste lisible).
+	-- Matière rare : le même animal, tête comprise, avec l'image de la matière (même dépliage que les peaux).
 	local materiau = MATERIAUX[matiere or "normal"]
 	if materiau then
 		for _, p in modele:GetChildren() do
-			if p ~= racine and p.Name ~= "Tete" and p.Name ~= "Oeil" then
-				if p:IsA("MeshPart") then
-					p.TextureID = ""
-				end
+			if p:IsA("MeshPart") then
+				p.TextureID = Variantes.MATIERES[matiere :: string].image
+				p.Material = materiau
+				p.Reflectance = 0.08
+			elseif p ~= racine and p.Name ~= "Oeil" then
 				p.Color = Variantes.MATIERES[matiere :: string].couleur
 				p.Material = materiau
 			end

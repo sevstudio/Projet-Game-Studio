@@ -3,7 +3,7 @@
 	          canons, Boutique, et la piste des 70 zones (sol, arche, lointain ; le détail est posé
 	          autour du joueur par client/DecorZones). Depuis la barre de commande :
 	          require(game.ReplicatedStorage.Shared.Monde).construire()
-	          Repères (CollectionService) : AllerCanon, ZoneVente, Boutique, MurCanon.
+	          Repères (CollectionService) : AllerCanon, ZoneVente, ZoneRayon, Boutique, Vendeur, MurCanon.
 	Origine : ÉCRIT
 	Auteur  : Romain Lesur
 	Date    : 2026-12-30
@@ -18,6 +18,7 @@ local Blocs = require(Shared.Blocs)
 local Piste = require(Shared.Piste)
 local Zones = require(Shared.Zones)
 local Recettes = require(Shared.DecorRecettes) :: any
+local Village = require(Shared.VillageMesures) :: any
 
 local C = Voxel.C
 local rgb = Color3.fromRGB
@@ -25,7 +26,7 @@ local V = Vector3.new
 
 local Monde = {}
 
-Monde.VERSION = 3 -- à augmenter quand le décor fixe change : une place enregistrée avant sera reconstruite
+Monde.VERSION = 6 -- à augmenter quand le décor fixe change : une place enregistrée avant sera reconstruite
 
 Monde.LARGEUR = 90
 Monde.LONGUEUR = 160
@@ -98,6 +99,16 @@ local function arbre(d: Instance, p: Vector3, i: number, k: number, rng: Random)
 	Blocs.poser(d, Recettes.place[id], CFrame.new(p) * CFrame.Angles(0, rng:NextInteger(0, 3) * math.pi / 2, 0), k, { id = id, ombre = true })
 end
 
+local function lampadaire(d: Instance, p: Vector3)
+	Blocs.village(d, "v_lampadaire", CFrame.new(p))
+end
+
+-- cf = au sol, le banc regarde vers -Z.
+local function banc(d: Instance, cf: CFrame)
+	Blocs.village(d, "v_banc", cf * CFrame.Angles(0, math.pi, 0))
+	Blocs.mur(d, V(7, 1.9, 2), cf * CFrame.new(0, 0.95, 0))
+end
+
 local function eclairage()
 	Lighting.ClockTime = 14
 	Lighting.GeographicLatitude = 25
@@ -137,23 +148,18 @@ local function sols(d: Instance)
 	Voxel.brique(d, "Sol", V(1100, 6, MUR - Piste.DEBUT_Z), V(0, -3.2, (MUR + Piste.DEBUT_Z) / 2), rgb(86, 208, 54))
 end
 
-local function falaises(d: Instance, rng: Random)
-	for _, cote in { -1, 1 } do
-		Voxel.falaise(d, V(cote * (BORD + 15), 0, FOND), V(cote * (BORD + 15), 0, MUR), V(-cote, 0, 0), 62, JOUR, C.herbe, rng)
-		-- seconde chaîne, plus haute, jusqu'à la piste
-		for i = 0, 5 do
-			local h = rng:NextInteger(100, 175)
-			local p = V(cote * rng:NextNumber(450, 500), 0, 380 - i * 138)
-			Voxel.brique(d, "Mont", V(110, h, 130), p + V(0, h / 2, 0), JOUR[1]).CastShadow = false
-			Voxel.deco(d, "Mont", V(80, 26, 90), p + V(-cote * 8, h + 13, 0), JOUR[3])
-			Voxel.deco(d, "Sommet", V(56, 10, 62), p + V(-cote * 10, h + 31, 0), C.blanc)
+-- Montagnes, falaises et cascade : meshes en coordonnées du monde (outils-3d/voxel_village.py).
+local function montagnes(d: Instance, rng: Random)
+	for id in Village.meshes do
+		if id:sub(1, 5) == "mont_" then
+			Blocs.village(d, id, CFrame.identity, false)
 		end
 	end
-	Voxel.falaise(d, V(-BORD, 0, FOND + 15), V(BORD, 0, FOND + 15), V(0, 0, -1), 78, JOUR, C.herbe, rng)
-	for x = -360, 360, 90 do
-		local h = rng:NextInteger(120, 180)
-		Voxel.brique(d, "Mont", V(95, h, 60), V(x, h / 2, FOND + 110), JOUR[1]).CastShadow = false
-		Voxel.deco(d, "Sommet", V(70, 14, 44), V(x, h + 7, FOND + 108), C.blanc)
+	for _, m in Village.murs do
+		Blocs.mur(d, V(m[3], 90, m[4]), CFrame.new(m[1], 45, m[2]))
+	end
+	for i, a in Village.arbres do
+		arbre(d, V(a[1], a[2], a[3]), i, rng:NextNumber(0.9, 1.5), rng)
 	end
 end
 
@@ -210,16 +216,16 @@ local function terrain(d: Instance, i: number, rng: Random)
 	end
 	Voxel.barriere(m, o + V(-45, 0, Monde.LONGUEUR), o + V(45, 0, Monde.LONGUEUR), C.blanc)
 	for _, z in { 12, 68 } do
-		Voxel.lampadaire(m, o + V(-8, 0, z))
-		Voxel.lampadaire(m, o + V(5.5, 0, z))
+		lampadaire(m, o + V(-8, 0, z))
+		lampadaire(m, o + V(5.5, 0, z))
 	end
 	-- parc des visiteurs, à droite de l'allée
 	local p = o + V(28, 0, 53)
 	Voxel.mare(m, p, 9, 9, C.gris, rng)
 	Voxel.brique(m, "Colonne", V(2, 4, 2), p + V(0, 2, 0), C.blanc)
 	Voxel.oeuf(m, p + V(0, 4, 0), C.blanc, C.cyan, 0.8, true)
-	Voxel.banc(m, CFrame.new(p + V(-11, 0, 0)) * CFrame.Angles(0, -math.pi / 2, 0))
-	Voxel.banc(m, CFrame.new(p + V(0, 0, 11)))
+	banc(m, CFrame.new(p + V(-11, 0, 0)) * CFrame.Angles(0, -math.pi / 2, 0))
+	banc(m, CFrame.new(p + V(0, 0, 11)))
 	arbre(m, p + V(12, 0, 9), 3, 0.7, rng)
 	arbre(m, p + V(12, 0, -9), 3, 0.6, rng)
 	for k = -2, 2 do
@@ -232,29 +238,62 @@ end
 
 ---------------------------------------------------------------------------- Rue et place
 
--- Grande Boutique unique, face aux zoos : on y vend ce qu'on tient en main.
+-- Le marché : trois étals, un vendeur derrière chaque comptoir, un cercle lumineux où se placer.
+-- « oeufs » : on y vend l'animal tenu en main (le serveur lit ZoneVente). Les deux autres ouvrent leur rayon.
+local ETALS = {
+	{ id = "oeufs", texte = "VENDRE" },
+	{ id = "halteres", texte = "HALTÈRES", rayon = 1 },
+	{ id = "canons", texte = "CANONS", rayon = 2 },
+}
+
+local function vendeur(m: Instance, id: string, cf: CFrame)
+	local pack = game:GetService("ReplicatedStorage"):FindFirstChild("ModelesZoo")
+	local source = pack and pack:FindFirstChild("vendeur_" .. id)
+	if not source then
+		warn("[Monde] vendeur absent de ModelesZoo : " .. id)
+		return
+	end
+	local rig = source:Clone()
+	local humain = rig:FindFirstChildOfClass("Humanoid")
+	local racine = rig:FindFirstChild("HumanoidRootPart") :: BasePart
+	local anime = rig:FindFirstChild("Animate")
+	if anime then -- le client (client/Marche) joue ces animations
+		for _, nom in { "idle", "wave" } do
+			local a = anime:FindFirstChild(nom) and anime[nom]:FindFirstChildOfClass("Animation")
+			rig:SetAttribute(nom, a and a.AnimationId)
+		end
+		anime:Destroy()
+	end
+	humain.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+	racine.Anchored = true
+	rig:PivotTo(cf * CFrame.new(0, humain.HipHeight + racine.Size.Y / 2, 0) * CFrame.Angles(0, math.pi, 0))
+	CollectionService:AddTag(rig, "Vendeur")
+	rig.Parent = m
+end
+
 local function boutique(d: Instance, p: Vector3)
 	local m = Voxel.modele(d, "Boutique", p)
-	place3d(m, "p_boutique", p, 0, 1)
-	local function texte(taille: Vector3, position: any, ecrit: string, couleur: Color3, face: Enum.NormalId)
-		local t = Voxel.deco(m, "Texte", taille, position, C.noir)
-		t.Transparency, t.TopSurface = 1, Enum.SurfaceType.Smooth
-		titre(t, face, ecrit, if face == Enum.NormalId.Top then taille.X else taille.Y, couleur)
+	Blocs.village(m, "v_mur", CFrame.new(p + V(0, 0, -9)))
+	Blocs.mur(m, V(77, 16, 3), CFrame.new(p + V(0, 8, -9)))
+	for i, e in ETALS do
+		local cf = CFrame.new(p + V((i - 2) * 26, 0, 0))
+		Blocs.village(m, "v_etal_" .. e.id, cf)
+		Blocs.mur(m, V(17, 12, 10.4), cf * CFrame.new(0, 6, -0.3))
+		Construction.ecrire(Blocs.texte(m, V(13.4, 3.2, 1.1), cf * CFrame.new(0, 14, 4.4)), Enum.NormalId.Back, e.texte)
+		vendeur(m, e.id, cf * CFrame.new(0, 2.2, 1.5))
+		-- cercle lumineux : disque cyan et couronne basse
+		local c = cf * CFrame.new(0, 0, 13.6)
+		local disque = Voxel.neon(m, "Cercle", V(0.2, 13, 13), c * CFrame.new(0, 0.42, 0) * CFrame.Angles(0, 0, math.pi / 2), C.cyan)
+		disque.Shape, disque.Transparency = Enum.PartType.Cylinder, 0.65
+		for k = 0, 23 do
+			Voxel.neon(m, "Couronne", V(1.8, 1.1, 0.35), c * CFrame.Angles(0, k * math.pi / 12, 0) * CFrame.new(0, 0.9, 6.6), C.cyan).Transparency = 0.25
+		end
+		local zone = Voxel.deco(m, if e.rayon then "ZoneRayon" else "ZoneVente", V(14, 16, 14), c * CFrame.new(0, 8, 0), C.cyan)
+		zone.Transparency = 1
+		zone:SetAttribute("Rayon", e.rayon)
+		CollectionService:AddTag(zone, zone.Name)
 	end
-	texte(V(48, 11, 0.4), p + V(0, 33.5, 11.2), "🛒 BOUTIQUE", C.jaune, Enum.NormalId.Back)
-	-- le volume où l'on vend, et son tapis bien visible
-	local c = p + V(0, 0, 31)
-	Voxel.deco(m, "Tapis", V(40, 0.5, 20), c + V(0, 0.25, 0), C.jaune)
-	Voxel.deco(m, "Tapis", V(37, 0.5, 17), c + V(0, 0.35, 0), C.feuilleClaire)
-	texte(V(12, 0.4, 34), CFrame.new(c + V(0, 0.45, 0)) * LISIBLE, "VENDRE", C.blanc, Enum.NormalId.Top)
-	local zone = Voxel.deco(m, "ZoneVente", V(40, 16, 20), c + V(0, 8, 0), C.jaune)
-	zone.Transparency = 1
-	CollectionService:AddTag(zone, "ZoneVente")
 	CollectionService:AddTag(m, "Boutique")
-	for _, x in { -21, 21 } do
-		Voxel.neon(m, "Borne", V(1.4, 3, 1.4), c + V(x, 1.5, 10), C.jaune)
-		Voxel.neon(m, "Borne", V(1.4, 3, 1.4), c + V(x, 1.5, -10), C.jaune)
-	end
 end
 
 local function stand(d: Instance, id: string, p: Vector3, angle: number)
@@ -269,34 +308,37 @@ end
 
 local function rue(d: Instance, rng: Random)
 	local m = Voxel.modele(d, "Rue")
-	Voxel.brique(m, "Route", V(660, 0.4, 20), V(0, 0, -33), C.route)
-	Voxel.brique(m, "Trottoir", V(660, 0.5, 23), V(0, 0, -11.5), rgb(196, 200, 216))
+	Voxel.brique(m, "Route", V(660, 0.4, 14), V(0, 0, -36), C.route)
+	Voxel.brique(m, "Trottoir", V(660, 0.5, 29), V(0, 0, -14.5), rgb(196, 200, 216))
 	Voxel.brique(m, "Trottoir", V(660, 0.5, 9), V(0, 0, -47.5), rgb(196, 200, 216))
 	for x = -312, 312, 24 do
-		Voxel.deco(m, "Ligne", V(10, 0.1, 1.2), V(x, 0.26, -33), C.jaune)
+		Voxel.deco(m, "Ligne", V(10, 0.1, 1.2), V(x, 0.26, -36), C.jaune)
 	end
 	for _, x in { -135, -45, 45, 135 } do
 		for k = -4, 4, 2 do
-			Voxel.deco(m, "Passage", V(9, 0.1, 1.8), V(x, 0.28, -33 + k * 2), C.blanc)
+			Voxel.deco(m, "Passage", V(9, 0.1, 1.5), V(x, 0.28, -36 + k * 1.4), C.blanc)
 		end
 	end
 	for x = -300, 300, 50 do
 		if x ~= 0 then -- vue libre sur la plateforme et la piste
-			Voxel.lampadaire(m, V(x + 6, 0.2, -46))
+			lampadaire(m, V(x + 6, 0.2, -46))
 		end
 		if math.abs(x) > 180 then
-			Voxel.lampadaire(m, V(x, 0.2, -20))
+			lampadaire(m, V(x, 0.2, -20))
 		end
 	end
 	-- arche d'entrée du quartier à chaque bout de la rue
 	for _, x in { -190, 190 } do
+		Blocs.village(m, "v_arche", CFrame.new(x, 0.2, -25) * CFrame.Angles(0, if x < 0 then math.pi / 2 else -math.pi / 2, 0))
 		for _, z in { -46, -4 } do
-			Voxel.brique(m, "Pilier", V(4, 22, 4), V(x, 11, z), C.violet)
-			Voxel.neon(m, "Boule", V(3, 3, 3), V(x, 23.5, z), C.jaune)
+			Blocs.mur(m, V(5, 22, 5), CFrame.new(x, 11, z))
 		end
-		local f = Voxel.panneau(m, CFrame.new(x, 20, -25) * CFrame.Angles(0, math.pi / 2, 0), 36, 6, C.bleu)
+		local f = Blocs.texte(m, V(35, 5.4, 1.2), CFrame.new(x, 20.2, -25) * CFrame.Angles(0, math.pi / 2, 0))
 		Construction.ecrire(f, Enum.NormalId.Front, "QUARTIER DES ZOOS")
 		Construction.ecrire(f, Enum.NormalId.Back, "QUARTIER DES ZOOS")
+	end
+	for _, x in { -180, -90, 0, 90, 180 } do -- entre les zoos
+		Blocs.village(m, "v_bac", CFrame.new(x, 0.25, -5))
 	end
 
 	-- place : dallage en damier, la vue vers les canons et la piste reste libre au milieu
@@ -312,24 +354,22 @@ local function rue(d: Instance, rng: Random)
 		end
 	end
 
-	boutique(d, V(-105, 0.2, -92))
+	boutique(d, V(-105, 0.25, -93))
 
 	-- fontaine à l'œuf géant, en face de la boutique
 	local c = V(105, 0.2, -86)
-	Voxel.mare(place, c, 26, 22, C.blanc, rng)
-	for k, t in { { 9, 3 }, { 6, 3 }, { 3.6, 3 } } do
-		Voxel.brique(place, "Etage", V(t[1], t[2], t[1]), c + V(0, (k - 1) * 3 + 1.5, 0), if k % 2 == 0 then C.cyan else C.blanc)
-	end
-	Voxel.oeuf(place, c + V(0, 10, 0), C.orPur, C.blanc, 2.6, true)
+	Blocs.village(place, "v_fontaine", CFrame.new(c))
+	Blocs.mur(place, V(25, 6, 25), CFrame.new(c + V(0, 3, 0)))
+	Voxel.oeuf(place, c + V(0, 10.6, 0), C.orPur, C.blanc, 2.6, true)
 	for k = 0, 3 do
 		local a = k * math.pi / 2
-		local q = c + V(math.cos(a) * 8, 0, math.sin(a) * 8)
+		local q = c + V(math.cos(a) * 10, 2, math.sin(a) * 10)
 		for h = 1, 4 do
 			Voxel.anime(Voxel.deco(place, "Jet", V(0.9, 0.9, 0.9), q + V(-math.cos(a) * h * 0.7, 1 + h * 1.3 - h * h * 0.15, -math.sin(a) * h * 0.7), C.eauClaire), "Flotte", h, { Ampleur = 0.5 })
 		end
 	end
-	for _, x in { 82, 128 } do
-		Voxel.banc(place, CFrame.new(x, 0.2, -86) * CFrame.Angles(0, if x > 105 then math.pi / 2 else -math.pi / 2, 0))
+	for _, x in { 84, 126 } do
+		banc(place, CFrame.new(x, 0.2, -86) * CFrame.Angles(0, if x > 105 then math.pi / 2 else -math.pi / 2, 0))
 		arbre(place, V(x, 0.2, -104), 3, 1, rng)
 	end
 	for _, x in { -61, 61, 160 } do
@@ -344,7 +384,7 @@ local function rue(d: Instance, rng: Random)
 	stand(place, "p_glace", V(48, 0.2, -98), -0.5)
 	stand(place, "p_barbe", V(-48, 0.2, -72), 0.8)
 	stand(place, "p_ballons", V(48, 0.2, -72), -0.8)
-	stand(place, "p_citron", V(-150, 0.2, -96), 0.3)
+	stand(place, "p_citron", V(-160, 0.2, -92), 0.3)
 	stand(place, "p_souvenir", V(148, 0.2, -66), -0.4)
 	stand(place, "p_hotdog", V(-190, 0.2, -62), 0.4)
 	stand(place, "p_donut", V(190, 0.2, -62), -0.4)
@@ -371,14 +411,10 @@ local function rue(d: Instance, rng: Random)
 
 	-- panneau de classement, à droite, tourné vers le départ
 	local cadre = CFrame.new(76, 0, -124) * CFrame.Angles(0, -0.55, 0)
-	local classement = Voxel.deco(d, "Classement", V(30, 14, 1), cadre * CFrame.new(0, 12, 0), C.noir)
+	Blocs.village(d, "v_panneau_classement", cadre)
+	local classement = Blocs.texte(d, V(28.6, 13, 1.2), cadre * CFrame.new(0, 12, 0))
+	classement.Name = "Classement"
 	Construction.ecrire(classement, Enum.NormalId.Back, "Classement des zoos")
-	for _, x in { -12, 12 } do
-		Voxel.brique(d, "Pied", V(2, 6, 2), cadre * CFrame.new(x, 2.5, 0), C.bois)
-	end
-	for _, b in { { 0, 19.6, 32, 1.2 }, { 0, 4.4, 32, 1.2 }, { -15.6, 12, 1.2, 14 }, { 15.6, 12, 1.2, 14 } } do
-		Voxel.deco(d, "Cadre", V(b[3], b[4], 1.6), cadre * CFrame.new(b[1], b[2], 0), C.orPur)
-	end
 
 	local quartier = Voxel.modele(d, "Maisons")
 	for k, m in { { -240, -112, 0 }, { -205, -116, 0 }, { 215, -114, 0 }, { 252, -112, 0 }, { -222, 60, math.pi / 2 }, { 222, 60, -math.pi / 2 } } do
@@ -425,8 +461,9 @@ end
 local function alentours(d: Instance, rng: Random)
 	-- derrière les zoos : collines, cascade et lac
 	local fond = Voxel.modele(d, "Arriere")
-	Voxel.brique(fond, "Paroi", V(44, 74, 14), V(0, 37, FOND - 1), JOUR[1])
-	Voxel.cascade(fond, V(0, 74, FOND - 9), V(0, 0, -1), 36, 74, rng)
+	Blocs.village(fond, "v_cascade", CFrame.new(0, 0.4, 0), false)
+	Voxel.ecume(fond, V(0, 58, FOND + 0.6), V(0, 0, -1), 38, 58, rng)
+	Voxel.ecume(fond, V(0, 113, FOND + 32.6), V(0, 0, -1), 38, 52, rng)
 	Voxel.mare(fond, V(0, 0, FOND - 55), 70, 44, C.gris, rng)
 	for _, x in { -290, -225, -155, -90, 90, 155, 225, 290 } do
 		colline(fond, V(x, 0, rng:NextNumber(232, 250)), rng:NextNumber(36, 52), rng:NextInteger(2, 4), rng)
@@ -575,7 +612,7 @@ function Monde.construire()
 	carte.Name = "Carte" -- vide : client/Animaux l'attend encore
 
 	sols(d)
-	falaises(d, rng)
+	montagnes(d, rng)
 	rue(d, rng)
 	for i = 1, 4 do
 		terrain(d, i, rng)
@@ -586,10 +623,9 @@ function Monde.construire()
 	local depart = Instance.new("SpawnLocation")
 	depart.Anchored = true
 	depart.Size = V(12, 1, 12)
-	depart.Position = V(0, 0.3, -32)
-	depart.Color = C.jaune
-	depart.Material = Enum.Material.Plastic
-	depart.TopSurface = Enum.SurfaceType.Studs
+	depart.Position = V(0, 0.4, -36)
+	depart.Transparency = 1
+	Blocs.village(d, "v_medaillon", CFrame.new(0, 0.25, -36))
 	depart.Duration = 0
 	depart.Parent = d
 

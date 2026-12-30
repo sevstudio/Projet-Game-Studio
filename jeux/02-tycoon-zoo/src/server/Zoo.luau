@@ -18,6 +18,7 @@ local Progression = require(Shared.Progression)
 local Variantes = require(Shared.Variantes)
 local Construction = require(Shared.Construction)
 local Voxel = require(Shared.Voxel)
+local Blocs = require(Shared.Blocs)
 local Creature = require(Shared.Creature)
 local Carte = require(script.Parent.Carte)
 
@@ -28,20 +29,32 @@ local V = Vector3.new
 local Zoo = {}
 
 -- Positions locales (par rapport à l'origine du terrain).
--- Devant le zoo, sur le trottoir : l'haltère à gauche de l'entrée, le canon à droite.
-local COIN_HALTERE = Vector3.new(-26, 0, -12)
-local BOUTON_HALTERE = Vector3.new(-39, 0, -12)
-local BOUTON_CANON = Vector3.new(37, 0, -12)
+-- Devant le zoo, sur le trottoir : l'haltère à gauche de l'entrée, le canon en vitrine à droite.
+-- Le bouton d'amélioration de chacun est juste devant lui, côté rue.
+local VITRINE_CANON = Vector3.new(26, 0, -9)
+local COIN_HALTERE = Vector3.new(-26, 0, -9.5)
+local BOUTON_HALTERE = Vector3.new(-26, 0, -22.5)
+local BOUTON_CANON = Vector3.new(26, 0, -22.5)
 local BOUTON_AFFICHE = Vector3.new(16, 0, 36)
+local DOS = CFrame.Angles(0, math.pi, 0) -- les modèles du quartier regardent vers +Z, la rue est vers -Z
 local ZONES = {
 	{ x1 = -42, x2 = -6, z1 = 74, z2 = 150, bouton = Vector3.new(-14, 0, 66) },
 	{ x1 = 6, x2 = 42, z1 = 74, z2 = 150, bouton = Vector3.new(14, 0, 66) },
 }
 
 local function bouton(dossier, position: Vector3, achat: string, nom: string, prix: number)
-	Voxel.deco(dossier, "SocleBouton", V(8.6, 0.5, 8.6), position + V(0, 0.35, 0), C.noir)
-	local p = Voxel.neon(dossier, "Bouton", V(7, 0.8, 7), position + V(0, 0.6, 0), rgb(70, 230, 110))
+	-- gros galet bombé dans un anneau ; le client le passe au vert quand on peut payer
+	for k, l in { 11.6, 10.6 } do
+		local anneau = Voxel.deco(dossier, "SocleBouton", V(0.5, l, l), CFrame.new(position + V(0, 0.2 + k * 0.15, 0)) * CFrame.Angles(0, 0, math.pi / 2), if k == 1 then C.noir else C.blanc)
+		anneau.Shape = Enum.PartType.Cylinder
+	end
+	local p = Voxel.deco(dossier, "Bouton", V(9.4, 2.2, 9.4), position + V(0, 0.75, 0), rgb(140, 144, 156))
+	p.Material = Enum.Material.SmoothPlastic
+	local forme = Instance.new("SpecialMesh")
+	forme.MeshType = Enum.MeshType.Sphere
+	forme.Parent = p
 	p:SetAttribute("Achat", achat)
+	p:SetAttribute("Nom", nom)
 	p:SetAttribute("Prix", prix)
 	p:SetAttribute("Bloque", false)
 	local label = Construction.etiquette(p, nom .. "\n" .. Format.argent(prix), 5, 60) -- le client agrandit la portée du seul achat visé
@@ -214,10 +227,8 @@ local function chantier(dossier, o: Vector3, zone, numero: number)
 	Voxel.deco(m, "Grue", V(18, 1.6, 1.6), c + V(3, 22, 30), C.jaune)
 	Voxel.deco(m, "Cable", V(0.3, 9, 0.3), c + V(-5, 17, 30), C.noir)
 	Voxel.anime(Voxel.deco(m, "Charge", V(3.5, 3, 3.5), c + V(-5, 11, 30), C.rouge), "Flotte", numero, { Ampleur = 1.4 })
-	local f = Voxel.panneau(m, CFrame.new(c + V(0, 6, 8)), 14, 6, C.noir)
-	for _, x in { -6, 6 } do
-		Voxel.deco(m, "Pied", V(1, 3, 1), c + V(x, 1.5, 8), C.bois)
-	end
+	Blocs.village(m, "v_panneau_chantier", CFrame.new(c + V(0, 0, 8)) * DOS)
+	local f = Blocs.texte(m, V(13.4, 5.4, 1.5), CFrame.new(c + V(0, 6, 8)))
 	Construction.ecrire(f, Enum.NormalId.Front, "Enclos " .. numero .. "\nà construire")
 end
 
@@ -236,30 +247,29 @@ end
 local function coinHaltere(dossier, o: Vector3, i: number, rang: number)
 	local c = o + COIN_HALTERE
 	-- la surface d'effet : BasePart directe du zoo (contrat : nom, tag, attributs)
-	local tapis = Voxel.brique(dossier, "ZoneForce", V(16, 0.4, 14), c + V(0, 0.4, 0), rgb(44, 46, 60))
+	local tapis = Voxel.brique(dossier, "ZoneForce", V(11, 0.4, 11), c + V(0, 0.4, 0), rgb(110, 220, 66))
 	tapis:SetAttribute("Terrain", i)
 	tapis:SetAttribute("Haltere", rang)
 	CollectionService:AddTag(tapis, "ZoneForce")
+	tapis.Transparency = 1 -- la zone reste carrée pour le serveur, on voit un disque
+	local disque = Voxel.deco(dossier, "Disque", V(0.3, 12.4, 12.4), CFrame.new(c + V(0, 0.4, 0)) * CFrame.Angles(0, 0, math.pi / 2), rgb(120, 235, 80))
+	disque.Shape, disque.Material, disque.Transparency = Enum.PartType.Cylinder, Enum.Material.SmoothPlastic, 0.7
 
 	local m = Voxel.modele(dossier, "CoinHaltere", c)
-	for _, b in { { 0, 7.3, 17.4, 0.8 }, { 0, -7.3, 17.4, 0.8 }, { 8.3, 0, 0.8, 14 }, { -8.3, 0, 0.8, 14 } } do
-		Voxel.neon(m, "Bord", V(b[3], 0.5, b[4]), c + V(b[1], 0.5, b[2]), C.jaune)
+	for k = 0, 35 do -- anneau blanc, un trait sur deux
+		local a = k * math.pi / 18
+		if k % 2 == 0 then
+			Voxel.neon(m, "Bord", V(1.5, 0.2, 0.5), CFrame.new(c + V(math.sin(a) * 6.4, 0.55, math.cos(a) * 6.4)) * CFrame.Angles(0, a, 0), C.blanc).Transparency = 0.35
+		end
 	end
-	Voxel.deco(m, "Cible", V(6, 0.1, 6), c + V(0, 0.65, -2), C.jaune)
-	Voxel.deco(m, "Cible", V(4.6, 0.1, 4.6), c + V(0, 0.7, -2), rgb(70, 74, 96))
-	-- support où repose la barre : le client pose le modèle dessus
-	for _, x in { -2, 2 } do
-		Voxel.deco(m, "Support", V(0.7, 2.4, 1.4), c + V(x, 1.7, 3), C.grisFonce)
-		Voxel.deco(m, "Berceau", V(0.9, 0.7, 0.4), c + V(x, 3.1, 2.5), C.rouge)
-		Voxel.deco(m, "Berceau", V(0.9, 0.7, 0.4), c + V(x, 3.1, 3.5), C.rouge)
-	end
-	repere(dossier, "PlaceHaltere", CFrame.new(c + V(0, 3.2, 3)), i, "Haltere", rang)
+	-- la barre flotte au milieu (animée par le client)
+	repere(dossier, "PlaceHaltere", CFrame.new(c + V(0, 6.2, 0)), i, "Haltere", rang)
 
 	local h = Progression.HALTERES[rang]
-	local f = Voxel.panneau(m, CFrame.new(c + V(0, 10, 6.2)), 15, 3.6, C.noir)
-	for _, x in { -6.6, 6.6 } do
-		Voxel.deco(m, "Mat", V(0.7, 8.4, 0.7), c + V(x, 4.4, 6.2), C.noir)
-	end
+	-- petit panneau à côté de la zone, tourné vers le joueur qui arrive
+	local pied = CFrame.new(c + V(9.6, 0.25, 1.5)) * CFrame.Angles(0, 0.3, 0)
+	Blocs.village(m, "v_panneau_haltere", pied * DOS)
+	local f = Blocs.texte(m, V(6, 2, 1.5), pied * CFrame.new(0, 3.75, 0))
 	Construction.ecrire(f, Enum.NormalId.Front, h.nom .. "\n+" .. Format.nombre(h.gain) .. " XP par levée", C.jaune)
 end
 
@@ -268,63 +278,26 @@ end
 -- Rend l'étiquette de l'enseigne (son texte change sans reconstruire la façade).
 local function facade(dossier, o: Vector3, niveau: number): TextLabel
 	local rang = if niveau >= 7 then 5 elseif niveau >= 5 then 4 elseif niveau >= 3 then 3 elseif niveau >= 1 then 2 else 1
-	local mur = ({ rgb(176, 116, 66), rgb(236, 90, 70), rgb(140, 80, 200), rgb(52, 110, 230), rgb(255, 194, 30) })[rang]
-	local liseret = ({ C.boisFonce, C.creme, C.cyan, C.blanc, C.rouge })[rang]
-	local bas = 3 + rang
-	local haut = ({ 12, 13, 15, 18, 20 })[rang]
-	local c = o + V(0, 0, 0.5)
+	local bas, haut = ({ 5, 5, 6, 7, 8 })[rang], ({ 12, 13, 15, 18, 20 })[rang] -- mêmes hauteurs que facade() de voxel_village.py
+	local c = o + V(0, 0.2, 0.5)
 	local m = Voxel.modele(dossier, "Facade", c)
-
-	for _, x in { -27.5, 27.5 } do
-		Voxel.brique(m, "Mur", V(34, bas, 1.6), c + V(x, bas / 2, 0), mur)
-		Voxel.deco(m, "Liseret", V(34, 0.7, 2), c + V(x, bas + 0.35, 0), liseret)
-		for k = -2, 2 do
-			Voxel.deco(m, "Creneau", V(3, 1.8, 1.8), c + V(x + k * 7.5, bas + 1.5, 0), mur)
+	Blocs.village(m, "v_facade" .. rang, CFrame.new(c) * DOS)
+	for _, cote in { -1, 1 } do
+		Blocs.mur(m, V(34, bas, 2.4), CFrame.new(c + V(cote * 27.5, bas / 2, 0)))
+		Blocs.mur(m, V(4, haut, 4), CFrame.new(c + V(cote * 11, haut / 2, 0)))
+		if rang >= 4 then
+			Blocs.mur(m, V(6.4, haut, 6.4), CFrame.new(c + V(cote * 42, haut / 2, 0)))
 		end
 	end
-	for _, x in { -11, 11 } do
-		Voxel.brique(m, "Colonne", V(3.4, haut, 3.4), c + V(x, haut / 2, 0), mur)
-		for _, y in { 0.6, haut * 0.6, haut } do
-			Voxel.deco(m, "Bague", V(4.4, 1.2, 4.4), c + V(x, y, 0), liseret)
-		end
-		if rang >= 3 then
-			Voxel.oeuf(m, c + V(x, haut + 0.6, 0), C.blanc, mur, 0.9, true)
-		else
-			Voxel.neon(m, "Boule", V(2, 2, 2), c + V(x, haut + 1.6, 0), C.jaune)
-		end
-	end
-	local enseigne = Voxel.panneau(m, CFrame.new(c + V(0, haut - 1.5, 0)), 18, 5.4, C.noir)
-	local texte = Construction.ecrire(enseigne, Enum.NormalId.Front, "")
-
+	local texte = Construction.ecrire(Blocs.texte(m, V(17.4, 5, 2.5), CFrame.new(c + V(0, haut - 1.5, 0))), Enum.NormalId.Front, "")
 	if rang >= 2 then
+		local teinte = ({ C.rose, C.rose, C.cyan, C.jaune, C.rouge })[rang]
 		for _, x in { -36, -22, 22, 36 } do
-			Voxel.drapeau(m, c + V(x, bas, 0), 7 + rang, if rang >= 5 then C.rouge else liseret:Lerp(C.rose, 0.5))
-		end
-	end
-	if rang >= 3 then
-		for x = -9, 9, 3 do
-			Voxel.neon(m, "Lumiere", V(1, 1, 1), c + V(x, haut + 2.4, 0), if x % 2 == 0 then C.jaune else C.rose)
-		end
-	end
-	if rang >= 4 then
-		for _, x in { -42, 42 } do
-			Voxel.brique(m, "Tour", V(6, haut, 6), c + V(x, haut / 2, 0), mur)
-			Voxel.deco(m, "Fenetre", V(2, 3, 0.4), c + V(x, haut - 4, -3.1), C.jaune)
-			for k = 0, 2 do
-				Voxel.deco(m, "Toit", V(7.6 - k * 2.4, 2, 7.6 - k * 2.4), c + V(x, haut + 1 + k * 2, 0), if rang >= 5 then C.rouge else C.violet)
-			end
+			Voxel.drapeau(m, c + V(x, bas, 0), 7 + rang, teinte)
 		end
 	end
 	if rang >= 5 then
-		for k, couleur in { C.rouge, C.orange, C.jaune, C.herbeClaire, C.bleu, C.violet } do
-			local y, l = haut + 9 - k * 0.9, 13 - k
-			Voxel.neon(m, "Arc", V(l * 2 - 4, 0.9, 0.9), c + V(0, y, 0), couleur)
-			for _, x in { -1, 1 } do
-				Voxel.neon(m, "Arc", V(0.9, y - haut, 0.9), c + V(x * (l - 1.5), (y + haut) / 2, 0), couleur)
-			end
-		end
 		for _, x in { -14, 14 } do
-			Voxel.brique(m, "Socle", V(6, 3, 6), c + V(x, 1.5, -5), C.blanc)
 			Creature.creer("dragon", 0.8, CFrame.new(c + V(x, 3, -5)), m)
 		end
 	end
@@ -407,6 +380,7 @@ function Zoo.construire(dossier: Folder, i: number, profil, proprietaire: Player
 	end)
 	partie(dossier, parties, "canon", profil.canon, function(d)
 		repere(d, "PlaceCanon", Carte.canon(i), i, "Canon", profil.canon)
+		repere(d, "VitrineCanon", CFrame.new(o + VITRINE_CANON), i, "Canon", profil.canon) -- à côté du zoo, pour frimer
 	end)
 	for achat, b in { haltere = { BOUTON_HALTERE, Progression.HALTERES }, canon = { BOUTON_CANON, Progression.CANONS } } do
 		local suivant = b[2][profil[achat] + 1]
@@ -431,10 +405,8 @@ function Zoo.construire(dossier: Folder, i: number, profil, proprietaire: Player
 			end
 			biome(d, o, zone, theme, Random.new(i * 10 + z))
 			local p = o + Vector3.new(milieu.X, 0, zone.z2 - 1)
-			local f = Voxel.panneau(d, CFrame.new(p + Vector3.new(0, 11, 0)), 14, 4.6, C.noir)
-			for _, x in { -6, 6 } do
-				Voxel.deco(d, "Pied", Vector3.new(1, 9, 1), p + Vector3.new(x, 4.5, 0), C.boisFonce)
-			end
+			Blocs.village(d, "v_panneau_enclos", CFrame.new(p) * DOS)
+			local f = Blocs.texte(d, Vector3.new(13.4, 4.2, 1.5), CFrame.new(p + Vector3.new(0, 11, 0)))
 			return Construction.ecrire(f, Enum.NormalId.Front, "")
 		end)
 		if panneau then

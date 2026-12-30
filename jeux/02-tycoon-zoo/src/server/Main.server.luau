@@ -426,6 +426,10 @@ function demandes.acheterCanon(player)
 	end
 end
 
+function demandes.x2(player)
+	Entrainement.x2(player, sessions[player])
+end
+
 function demandes.arreterHaltere(player)
 	Entrainement.arreter(player, sessions[player])
 end
@@ -508,6 +512,10 @@ local function versSonZoo(player: Player, personnage: Model)
 	local s = sessions[player]
 	if not s then
 		return
+	end
+	local humain = personnage:WaitForChild("Humanoid", 5) :: Humanoid?
+	if humain then
+		humain.WalkSpeed = Reglages.VITESSE_MARCHE
 	end
 	-- un court délai : le moteur place encore le personnage sur le point de départ
 	task.delay(0.2, function()
@@ -646,7 +654,7 @@ task.spawn(function()
 				for _, b in dossiers[s.terrain]:GetChildren() do
 					if b.Name == "Bouton" then
 						local d = r.Position - b.Position
-						if math.abs(d.X) <= 3.8 and math.abs(d.Z) <= 3.8 and math.abs(d.Y) < 7 then
+						if Vector2.new(d.X, d.Z).Magnitude <= 5.2 and math.abs(d.Y) < 7 then
 							touche = b:GetAttribute("Achat")
 							break
 						end

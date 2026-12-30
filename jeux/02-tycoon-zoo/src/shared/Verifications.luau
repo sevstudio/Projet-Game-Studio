@@ -38,14 +38,14 @@ return function()
 	-- progression
 	egal(Progression.xpNiveau(0), 20, "premier niveau : 20 xp")
 	-- mêmes valeurs que « python outils-economie/simulation.py controle »
-	egal(Progression.xpNiveau(100), 7154, "simulation : xp du niveau 100")
-	assert(math.abs(Progression.xpNiveau(690) / 4524581695102 - 1) < 1e-9, "simulation : xp du niveau 690")
+	egal(Progression.xpNiveau(100), 7488, "simulation : xp du niveau 100")
+	assert(math.abs(Progression.xpNiveau(690) / 5051184354463 - 1) < 1e-9, "simulation : xp du niveau 690")
 	assert(math.abs(Progression.HALTERES[50].prix / 2.879524e29 - 1) < 0.05, "simulation : prix de l'haltère 50")
 	assert(math.abs(Progression.HALTERES[100].prix / 4.003517e53 - 1) < 0.05, "simulation : prix de l'haltère 100")
 	egal(#Progression.HALTERES, 100, "cent haltères")
 	egal(#Progression.CANONS, 100, "cent canons")
 	egal(Progression.HALTERES[1].prix, 0, "premier haltère offert")
-	egal(Progression.HALTERES[2].prix, 40, "deuxième haltère")
+	egal(Progression.HALTERES[2].prix, 20, "deuxième haltère")
 	for i = 2, 100 do
 		for _, t in { Progression.HALTERES, Progression.CANONS } do
 			assert(t[i].prix > t[i - 1].prix and t[i].prix < math.huge, "prix toujours plus hauts et finis")

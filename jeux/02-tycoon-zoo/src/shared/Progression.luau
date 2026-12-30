@@ -45,7 +45,7 @@ local function rond(n: number): number
 end
 
 local function prix(base: number, i: number): number
-	return if i == 1 then 0 else rond(base * Reglages.PRIX_CROISSANCE ^ (i - 2) * (i - 1) ^ Reglages.PRIX_PUISSANCE)
+	return if i == 1 then 0 else rond(base * Reglages.PRIX_CROISSANCE ^ (i - 2) * (i - 1) ^ Reglages.PRIX_PUISSANCE * (Reglages.PRIX_DEBUT[i - 1] or 1))
 end
 
 Progression.HALTERES = {}

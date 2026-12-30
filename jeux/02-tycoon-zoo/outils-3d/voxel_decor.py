@@ -319,10 +319,11 @@ def voxeliser(liste, u, teintes):
     return g, grille
 
 
-def quads(g, grille, sol):
-    """Faces visibles fusionnées : [(4 coins, couleur)]. sol : les faces posées par terre sont omises."""
+def quads(g, grille, sol, vide=None):
+    """Faces visibles fusionnées : [(4 coins, couleur)]. sol : les faces posées par terre sont omises.
+    vide : voisinage déjà connu (grille + 1 case autour), pour un morceau d'un plus grand relief."""
     sortie = []
-    vide = np.pad(grille, 1) == 0
+    vide = np.pad(grille, 1) == 0 if vide is None else vide
     for axe in range(3):
         u, v = (axe + 1) % 3, (axe + 2) % 3
         G = np.moveaxis(grille, (axe, u, v), (0, 1, 2))

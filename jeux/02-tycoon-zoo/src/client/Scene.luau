@@ -322,7 +322,7 @@ function Scene.gros(s, texte: string, taille: number, couleur: Color3, position:
 		Position = position,
 		Size = UDim2.new(0.9, 0, 0, taille + 10),
 		BackgroundTransparency = 1,
-		Font = Enum.Font.FredokaOne,
+		Font = Enum.Font.MontserratBlack,
 		Text = texte,
 		TextScaled = true, -- rétrécit sur les petits écrans
 		TextColor3 = couleur,
@@ -415,7 +415,7 @@ function Scene.boutonPasser(s, action: () -> ())
 	end
 	local zone = Ui.nouveau("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", ZIndex = 5, Selectable = false }, s.gui)
 	zone.Activated:Connect(demande)
-	local bouton = Ui.nouveau("TextButton", { Name = "Passer", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(0.97, 0, 0.9, 0), Size = UDim2.fromOffset(130, 44), BackgroundColor3 = Color3.fromRGB(40, 42, 55), BackgroundTransparency = 0.25, Font = Enum.Font.FredokaOne, Text = "PASSER ▶▶", TextSize = 18, TextColor3 = BLANC, ZIndex = 6 }, s.gui)
+	local bouton = Ui.nouveau("TextButton", { Name = "Passer", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(0.97, 0, 0.9, 0), Size = UDim2.fromOffset(130, 44), BackgroundColor3 = Color3.fromRGB(40, 42, 55), BackgroundTransparency = 0.25, Font = Enum.Font.MontserratBlack, Text = "PASSER ▶▶", TextSize = 18, TextColor3 = BLANC, ZIndex = 6 }, s.gui)
 	Ui.coin(bouton, 22)
 	Ui.contour(bouton, 3)
 	bouton.Activated:Connect(demande)

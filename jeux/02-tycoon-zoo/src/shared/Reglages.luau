@@ -45,13 +45,20 @@ return {
 	XP_BASE = 20, -- premier niveau : deux levées du premier haltère
 	XP_CROISSANCE = 1.027, -- xp du niveau n = BASE × CROISSANCE^n × (1 + n / DEMI)^PUISSANCE
 	XP_DEMI = 47,
-	XP_PUISSANCE = 2.82,
+	XP_PUISSANCE = 2.86,
+	VITESSE_MARCHE = 28, -- studs par seconde (16 par défaut dans Roblox)
 	DUREE_LEVEE = 1, -- secondes ; l'xp tombe à la fin de chaque levée
 	HALTERE_GAIN = 10, -- xp par levée du premier haltère
 	HALTERE_CROISSANCE = 1.2,
 	HALTERE_PRIX = 40, -- prix du deuxième
 	CANON_CHANCE = 1.08, -- chaque canon : chance × 1,08
 	CANON_PRIX = 150,
+	-- Rabais des premiers achats (objets 2 à 10, haltères et canons) : sans lui le 3e haltère demandait 4 minutes.
+	PRIX_DEBUT = { 0.5, 0.12, 0.15, 0.2, 0.3, 0.4, 0.55, 0.7, 0.85 },
+	-- Rond « ×2 » pendant l'entraînement : gratuit, les levées vont deux fois plus vite un instant.
+	X2_ATTENTE = 15, -- il revient toutes les 15 s
+	X2_OFFRE = 6, -- secondes pour le toucher
+	X2_DUREE = 2,
 	PRIX_CROISSANCE = 2.9, -- objet i : base × CROISSANCE^(i-2) × (i-1)^PUISSANCE
 	PRIX_PUISSANCE = 3.35,
 	FORCE_PAR_ZONE = 10, -- niveaux de force entre deux zones

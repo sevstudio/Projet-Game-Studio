@@ -14,6 +14,7 @@ local ProximityPromptService = game:GetService("ProximityPromptService")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local Monde = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Monde"))
+local Format = require(game:GetService("ReplicatedStorage").Shared.Format)
 local Ui = require(script.Parent.Ui)
 require(script.Parent.DecorZones) -- se met en route tout seul : la piste est visible dès l'arrivée
 
@@ -103,20 +104,27 @@ local function apparaitre(p: BasePart)
 	TweenService:Create(p, TweenInfo.new(0.55, Enum.EasingStyle.Back, Enum.EasingDirection.Out, 0, false, math.random() * 0.25), { Size = taille, CFrame = cf }):Play()
 end
 
+-- Pas de ScaleTo : une pièce qui arrive du serveur pendant l'animation serait agrandie avec le reste.
 local function grandir(m: Model)
+	local pivot, pieces = m:GetPivot().Position, {}
+	for _, p in m:GetDescendants() do
+		if p:IsA("BasePart") then
+			pieces[p] = { cf = p.CFrame, taille = p.Size }
+		end
+	end
+	local function echelle(k: number)
+		for p, o in pieces do
+			p.Size = o.taille * k
+			p.CFrame = o.cf - (o.cf.Position - pivot) * (1 - k)
+		end
+	end
 	local v = Instance.new("NumberValue")
 	v.Value = 0.2
-	m:ScaleTo(0.2)
-	v.Changed:Connect(function(x)
-		if m.Parent then
-			m:ScaleTo(x)
-		end
-	end)
+	echelle(0.2)
+	v.Changed:Connect(echelle)
 	local t = TweenService:Create(v, TweenInfo.new(0.55, Enum.EasingStyle.Back), { Value = 1 })
 	t.Completed:Once(function()
-		if m.Parent then
-			m:ScaleTo(1)
-		end
+		echelle(1)
 		v:Destroy()
 	end)
 	t:Play()
@@ -217,13 +225,61 @@ local surbrillance = Ui.nouveau("Highlight", { DepthMode = Enum.HighlightDepthMo
 local colonne = piece({ Name = "Colonne", Size = Vector3.new(1.2, 60, 1.2), Color = Ui.OR, Material = Enum.Material.Neon, Transparency = 1 })
 local guiDevant: BillboardGui? = nil
 
+-- Carte « amélioration » au-dessus de chaque bouton de son zoo : grosse pilule, nom et prix.
+-- Haltère et canon s'achètent aussi en la touchant.
+local ACHAT = {
+	haltere = { icone = "force", demande = "acheterHaltere" },
+	canon = { icone = "oeuf", demande = "acheterCanon" },
+	affiche = { icone = "argent" },
+	palier = { icone = "patte" },
+}
+local cartes: { [Instance]: { gui: BillboardGui, fond: TextButton } } = {}
+
+local function carteDe(b: BasePart)
+	if cartes[b] then
+		return cartes[b]
+	end
+	local genre = ACHAT[b:GetAttribute("Achat")]
+	local gui = Ui.nouveau("BillboardGui", { Name = "CarteAchat", Adornee = b, Active = true, ResetOnSpawn = false, Size = UDim2.fromOffset(216, 66), StudsOffsetWorldSpace = Vector3.new(0, 3, 0), MaxDistance = 55, LightInfluence = 0 }, joueur.PlayerGui)
+	local fond = Ui.bouton(gui, "", Ui.GRIS, function()
+		if genre.demande then
+			Ui.envoyer(genre.demande)
+		else
+			Ui.message("Marche sur le bouton pour acheter")
+		end
+	end)
+	fond.AnchorPoint, fond.Position, fond.Size = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5), UDim2.new(1, -14, 1, -12)
+	for _, coin in fond:GetDescendants() do
+		if coin:IsA("UICorner") then
+			coin.CornerRadius = UDim.new(1, 0)
+		end
+	end
+	Ui.icone(fond, genre.icone, 48).Position = UDim2.new(0, 31, 0.5, -3)
+	local lignes = (b:GetAttribute("Nom") :: string)
+	for k, l in { { lignes, 16, 5 }, { Format.argent(b:GetAttribute("Prix")), 20, 25 } } do
+		local t = Ui.texte(fond, l[1] :: string, l[2] :: number)
+		t.AutomaticSize = Enum.AutomaticSize.None
+		t.Position, t.Size = UDim2.fromOffset(59, l[3] :: number), UDim2.new(1, -76, 0, (l[2] :: number) + 4)
+		t.TextScaled, t.TextWrapped = true, k == 1
+		t.TextXAlignment = Enum.TextXAlignment.Left
+	end
+	cartes[b] = { gui = gui, fond = fond }
+	return cartes[b]
+end
+CollectionService:GetInstanceRemovedSignal("BoutonAchat"):Connect(function(b)
+	if cartes[b] then
+		cartes[b].gui:Destroy()
+		cartes[b] = nil
+	end
+end)
+
 local bandeau = Ui.nouveau("TextLabel", {
 	AnchorPoint = Vector2.new(0.5, 1),
 	Size = UDim2.new(0.5, 0, 0, 52),
 	BackgroundColor3 = Ui.FOND,
 	BackgroundTransparency = 0.1,
 	BorderSizePixel = 0,
-	Font = Enum.Font.FredokaOne,
+	Font = Enum.Font.MontserratBlack,
 	TextSize = 18,
 	TextWrapped = true,
 	TextColor3 = Color3.new(1, 1, 1),
@@ -245,10 +301,10 @@ local function moinsCher(zoo: Instance, argent: number, achat: string?): BasePar
 end
 
 local function mettreEnAvant(b: BasePart?)
-	local gui = b and b:FindFirstChildOfClass("BillboardGui")
+	local gui = b and carteDe(b).gui
 	if guiDevant and guiDevant ~= gui then
 		guiDevant.AlwaysOnTop = false
-		guiDevant.MaxDistance = 60
+		guiDevant.MaxDistance = 55
 	end
 	guiDevant = gui
 	if gui then
@@ -275,10 +331,21 @@ local function guider()
 	for _, b in CollectionService:GetTagged("BoutonAchat") do
 		local gui = b:FindFirstChildOfClass("BillboardGui")
 		if gui then
-			gui.Enabled = not enChasse
+			gui.Enabled = not enChasse and b.Parent ~= zoo -- dans son zoo : la carte à la place
 		end
 	end
 	local argent = joueur:GetAttribute("Argent") or 0
+	-- gris tant que l'argent manque, vert dès qu'on peut payer
+	for _, b in CollectionService:GetTagged("BoutonAchat") do
+		if b.Parent == zoo then
+			local prix = b:GetAttribute("Prix")
+			local assez = not b:GetAttribute("Bloque") and prix >= 0 and prix <= argent
+			b.Color = if assez then Color3.fromRGB(70, 230, 60) else Color3.fromRGB(150, 153, 168)
+			local carte = carteDe(b :: BasePart)
+			carte.fond.BackgroundColor3 = if assez then Ui.VERT else Ui.GRIS
+			carte.gui.Enabled = not enChasse
+		end
+	end
 	local prochain = if enChasse then nil else moinsCher(zoo, argent)
 	mettreEnAvant(prochain)
 

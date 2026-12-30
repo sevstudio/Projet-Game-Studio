@@ -163,7 +163,7 @@ Ui.contour(corps)
 local bandeau = Ui.nouveau("Frame", { Size = UDim2.new(1, 0, 0, 34), BackgroundColor3 = Ui.VERT, BorderSizePixel = 0, ZIndex = 2 }, vente)
 Ui.coin(bandeau)
 Ui.contour(bandeau)
-Ui.plots(bandeau, 470, 34, 17)
+Ui.degrade(bandeau, 0.72)
 local titre = Ui.texte(bandeau, "POINT DE VENTE", 22)
 titre.AutomaticSize = Enum.AutomaticSize.None
 titre.Size = UDim2.fromScale(1, 1)
@@ -185,7 +185,7 @@ local surPoser: (() -> ())? = nil
 
 local function vider(cadre: Instance)
 	for _, o in cadre:GetChildren() do
-		if o:IsA("GuiObject") and o.Name ~= "Plots" then
+		if o:IsA("GuiObject") then
 			o:Destroy()
 		end
 	end

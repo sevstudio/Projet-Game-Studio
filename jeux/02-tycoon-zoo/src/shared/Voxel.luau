@@ -194,39 +194,6 @@ function Voxel.buisson(parent: Instance, p: Vector3, k: number, couleur: Color3?
 	Voxel.deco(parent, "Buisson", Vector3.new(2.4, 1.6, 2.4) * k, p + Vector3.new(0.8 * k, 3 * k, -0.4 * k), c:Lerp(C.herbeClaire, 0.45))
 end
 
--- Falaise en terrasses à strates entre a et b. « dedans » = direction (unitaire) vers la zone de jeu.
-function Voxel.falaise(parent: Instance, a: Vector3, b: Vector3, dedans: Vector3, hauteur: number, strates: { Color3 }, chapeau: Color3, rng: Random)
-	local m = Voxel.modele(parent, "Falaise")
-	local longueur = (b - a).Magnitude
-	local n = math.max(1, math.ceil(longueur / 56))
-	local pas = longueur / n
-	local sens = (b - a).Unit
-	for i = 1, n do
-		local milieu = a + sens * (i - 0.5) * pas
-		local h = math.floor(hauteur * rng:NextNumber(0.72, 1.18))
-		local function bloc(nom, hautBas, haut, avance, epaisseur, couleur, deco)
-			local taille = Vector3.new(
-				math.abs(sens.X) * pas + math.abs(dedans.X) * epaisseur,
-				haut - hautBas,
-				math.abs(sens.Z) * pas + math.abs(dedans.Z) * epaisseur)
-			local f = if deco then Voxel.deco else Voxel.brique
-			f(m, nom, taille, milieu + dedans * avance + Vector3.new(0, (hautBas + haut) / 2, 0), couleur).CastShadow = false
-		end
-		bloc("Strate", 0, h * 0.34, 0, 30, strates[1])
-		bloc("Strate", h * 0.34, h * 0.68, -2, 26, strates[2])
-		bloc("Strate", h * 0.68, h, -4, 22, strates[3])
-		bloc("Chapeau", h, h + 2.4, -3.5, 24, chapeau, true)
-		-- terrasse basse devant une section sur deux
-		if i % 2 == 0 then
-			local t = math.floor(h * rng:NextNumber(0.2, 0.42))
-			bloc("Terrasse", 0, t, 19, 9, strates[3])
-			bloc("Chapeau", t, t + 1.6, 19.5, 10, chapeau, true)
-		else
-			Voxel.buisson(m, milieu + dedans * 8 + Vector3.new(0, h + 2.4, 0), rng:NextNumber(1.2, 2.2), chapeau:Lerp(C.noir, 0.2))
-		end
-	end
-end
-
 function Voxel.nuage(parent: Instance, p: Vector3, k: number, rng: Random)
 	local m = Voxel.modele(parent, "Nuage", p)
 	local phase = rng:NextNumber(0, 6)
@@ -244,20 +211,19 @@ function Voxel.eau(parent: Instance, taille: Vector3, p: Vector3): Part
 	return e
 end
 
--- Chute d'eau : « haut » = milieu du sommet, « face » = direction où elle regarde.
-function Voxel.cascade(parent: Instance, haut: Vector3, face: Vector3, largeur: number, hauteur: number, rng: Random)
-	local m = Voxel.modele(parent, "Cascade")
+-- Écume qui descend devant une chute d'eau : « haut » = milieu du sommet, « face » = direction où elle regarde.
+function Voxel.ecume(parent: Instance, haut: Vector3, face: Vector3, largeur: number, hauteur: number, rng: Random)
+	local m = Voxel.modele(parent, "Ecume")
 	local cf = CFrame.lookAlong(haut - Vector3.new(0, hauteur / 2, 0), face)
-	local nappe = Voxel.deco(m, "Eau", Vector3.new(largeur, hauteur, 1.2), cf, C.eau)
-	nappe.Transparency = 0.1
-	for i = 1, 8 do
-		local x = -largeur / 2 + largeur * (i - 0.5) / 8
-		local traits = Voxel.deco(m, "Ecume", Vector3.new(largeur / 11, rng:NextNumber(5, 11), 0.5), cf * CFrame.new(x, 0, -0.9), C.eauClaire)
+	for i = 1, 14 do
+		local x = -largeur / 2 + largeur * (i - 0.5) / 14
+		local traits = Voxel.deco(m, "Ecume", Vector3.new(1.4, rng:NextNumber(4, 10), 0.4), cf * CFrame.new(x, 0, -0.4), if i % 3 == 0 then C.blanc else C.eauClaire)
+		traits.Transparency = 0.15
 		Voxel.anime(traits, "Cascade", rng:NextNumber(), { Course = hauteur - 10 })
 	end
-	local pied = haut - Vector3.new(0, hauteur, 0) + face * 3
-	for i = -2, 2 do
-		local bulle = Voxel.deco(m, "Ecume", Vector3.new(3.5, 2.5, 3.5), pied + cf.RightVector * i * largeur / 5 + Vector3.new(0, 1, 0), C.blanc)
+	local pied = haut - Vector3.new(0, hauteur, 0) + face * 5
+	for i = -4, 4 do
+		local bulle = Voxel.deco(m, "Ecume", Vector3.new(3.5, 2.5, 3.5), pied + cf.RightVector * i * largeur / 9 + Vector3.new(0, 1, 0), C.blanc)
 		Voxel.anime(bulle, "Flotte", i * 1.3, { Ampleur = 0.7 })
 	end
 end
@@ -292,23 +258,6 @@ function Voxel.barriere(parent: Instance, a: Vector3, b: Vector3, couleur: Color
 	end
 end
 
-function Voxel.lampadaire(parent: Instance, p: Vector3)
-	local m = Voxel.modele(parent, "Lampadaire", p)
-	Voxel.brique(m, "Mat", Vector3.new(0.9, 10, 0.9), p + Vector3.new(0, 5, 0), C.noir)
-	Voxel.deco(m, "Bras", Vector3.new(3, 0.6, 0.6), p + Vector3.new(1.2, 10, 0), C.noir)
-	Voxel.neon(m, "Lanterne", Vector3.new(1.6, 1.8, 1.6), p + Vector3.new(2.4, 8.6, 0), C.jaune)
-	Voxel.deco(m, "Chapeau", Vector3.new(2.2, 0.4, 2.2), p + Vector3.new(2.4, 9.7, 0), C.noir)
-end
-
--- cf = au sol, le banc regarde vers -Z.
-function Voxel.banc(parent: Instance, cf: CFrame)
-	Voxel.brique(parent, "Assise", Vector3.new(7, 0.6, 2), cf * CFrame.new(0, 1.6, 0), C.bois)
-	Voxel.deco(parent, "Dossier", Vector3.new(7, 1.8, 0.5), cf * CFrame.new(0, 3, 1), C.bois)
-	for _, x in { -3, 3 } do
-		Voxel.deco(parent, "Pied", Vector3.new(0.6, 1.4, 1.8), cf * CFrame.new(x, 0.7, 0), C.noir)
-	end
-end
-
 function Voxel.drapeau(parent: Instance, p: Vector3, h: number, couleur: Color3)
 	Voxel.deco(parent, "Mat", Vector3.new(0.6, h, 0.6), p + Vector3.new(0, h / 2, 0), C.gris)
 	Voxel.neon(parent, "Pomme", Vector3.new(1, 1, 1), p + Vector3.new(0, h + 0.5, 0), C.jaune)
@@ -316,16 +265,6 @@ function Voxel.drapeau(parent: Instance, p: Vector3, h: number, couleur: Color3)
 		local d = Voxel.deco(parent, "Drapeau", Vector3.new(1.6, 3.2 - i * 0.4, 0.3), p + Vector3.new(i * 1.6 - 0.5, h - 1.8, 0), couleur)
 		Voxel.anime(d, "Drapeau", -i * 0.9, { Ampleur = i * 0.22 })
 	end
-end
-
--- Panneau sur pieds ; rend le texte (face avant = -Z de cf, et face arrière).
-function Voxel.panneau(parent: Instance, cf: CFrame, l: number, h: number, couleur: Color3): Part
-	local fond = Voxel.deco(parent, "Panneau", Vector3.new(l, h, 1), cf, couleur)
-	fond.TopSurface = Enum.SurfaceType.Smooth
-	for _, c in { { 0, h / 2 + 0.5, l + 2, 1 }, { 0, -h / 2 - 0.5, l + 2, 1 }, { l / 2 + 0.5, 0, 1, h }, { -l / 2 - 0.5, 0, 1, h } } do
-		Voxel.deco(parent, "Cadre", Vector3.new(c[3], c[4], 1.6), cf * CFrame.new(c[1], c[2], 0), C.bois)
-	end
-	return fond
 end
 
 ------------------------------------------------------------------------------ Œufs, nids

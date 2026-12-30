@@ -16,7 +16,6 @@ local Images: { [string]: string? } = {
 	patte = "rbxassetid://98757850660565",
 	force = "rbxassetid://101958600329017",
 	boutique = "rbxassetid://120021162933898",
-	plot = nil, -- tuile répétée (un plot) pour les bandeaux et les cartes
 }
 
 return Images

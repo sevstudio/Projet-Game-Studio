@@ -1,5 +1,5 @@
 --[[
-	Rôle    : coin haltère. L'haltère de chaque zoo repose sur son support ; quand le propriétaire
+	Rôle    : coin haltère. L'haltère de chaque zoo flotte au-dessus de sa zone ; quand le propriétaire
 	          s'entraîne (attribut Entraine), il la soulève en rythme avec le serveur : « +XP » au
 	          sommet, fête à chaque niveau. Barre d'xp et bouton ARRÊTER : Hud. Aucun ID d'animation.
 	Origine : ÉCRIT
@@ -22,7 +22,7 @@ local Modeles = require(script.Parent:WaitForChild("Modeles"))
 
 local joueur = Ui.joueur
 local rgb, V = Color3.fromRGB, Vector3.new
-local OR, CYAN = rgb(255, 214, 60), rgb(110, 232, 255)
+local OR, CYAN, VIOLET = rgb(255, 214, 60), rgb(110, 232, 255), rgb(196, 80, 255)
 
 local dossier = Instance.new("Folder")
 dossier.Name = "HalteresLocaux"
@@ -126,7 +126,11 @@ end
 -- Avancement dans le geste, et nombre de levées finies. La barre arrive en haut à la seconde où le
 -- serveur donne l'xp : la première levée part du sol, les suivantes bouclent.
 local function geste(player: Player): (number, number)
-	local levees = math.max(0, workspace:GetServerTimeNow() - (player:GetAttribute("EntraineDebut") or 0)) / Reglages.DUREE_LEVEE
+	local t, debut = workspace:GetServerTimeNow(), player:GetAttribute("EntraineDebut") or 0
+	-- pendant le ×2 le geste va deux fois plus vite (2 s = un nombre entier de levées : pas de saut ensuite)
+	local fin = player:GetAttribute("X2Fin") or 0
+	local bonus = if fin > debut then math.clamp(t - (fin - Reglages.X2_DUREE), 0, Reglages.X2_DUREE) else 0
+	local levees = math.max(0, t - debut + bonus) / Reglages.DUREE_LEVEE
 	local haut = Poses.LEVEE_HAUT
 	return if levees < 1 then levees * haut else (levees - 1 + haut) % 1, math.floor(levees)
 end
@@ -172,10 +176,11 @@ RunService.PreSimulation:Connect(function()
 	end
 end)
 
--- Après la physique : la barre suit les mains, ou repose sur son support.
+-- Après la physique : la barre suit les mains, ou flotte en tournant doucement.
 RunService.PreRender:Connect(function()
+	local t = if Ui.reduit() then 0 else os.clock()
 	for place, h in halteres do
-		local cf = (place :: BasePart).CFrame
+		local cf = (place :: BasePart).CFrame * CFrame.new(0, math.sin(t * 2) * 0.45, 0) * CFrame.Angles(0, t * 0.9, math.sin(t * 1.3) * 0.08)
 		for player, a in actifs do
 			if player:GetAttribute("Terrain") == place:GetAttribute("Terrain") and a.racine.Parent then
 				local d, g = (a.droite.CFrame * a.paume).Position, (a.gauche.CFrame * a.paume).Position
@@ -197,7 +202,8 @@ end)
 local function gagner(r: BasePart)
 	local calme = Ui.reduit()
 	local gui = Ui.nouveau("BillboardGui", { Size = UDim2.fromOffset(240, 46), AlwaysOnTop = true, Adornee = r, StudsOffsetWorldSpace = V(if calme then 0 else math.random(-22, 22) / 10, 4.6, 0) }, joueur.PlayerGui)
-	local t = Ui.texte(gui, "+" .. Format.nombre(joueur:GetAttribute("ForceGain") or 1) .. " XP", 36, CYAN)
+	local double = workspace:GetServerTimeNow() <= (joueur:GetAttribute("X2Fin") or 0)
+	local t = Ui.texte(gui, "+" .. Format.nombre(joueur:GetAttribute("ForceGain") or 1) .. " XP", if double then 44 else 36, if double then VIOLET else CYAN)
 	t.AutomaticSize = Enum.AutomaticSize.None
 	t.Size = UDim2.fromScale(1, 1)
 	Debris:AddItem(gui, 0.95)
@@ -267,4 +273,72 @@ joueur:GetAttributeChangedSignal("Force"):Connect(function()
 		feter(nouvelle)
 	end
 	force = nouvelle
+end)
+
+------------------------------------------------------------------------- Le rond « ×2 »
+
+local rond = Ui.bouton(Ui.gui, "×2", VIOLET, function()
+	Ui.envoyer("x2")
+end)
+rond.AnchorPoint = Vector2.new(0.5, 1)
+rond.Size = UDim2.fromOffset(104, 104)
+rond.TextSize = 54
+rond.Visible = false
+for _, o in rond:GetChildren() do -- un vrai rond : sans le dégradé ni le reflet droit du bouton
+	if o:IsA("UICorner") then
+		o.CornerRadius = UDim.new(1, 0)
+	elseif o:IsA("Frame") or o:IsA("UIGradient") then
+		o:Destroy()
+	end
+end
+
+-- Effet brillant : bille dégradée, liseré blanc, reflets, halo qui s'étend et doigt qui tapote.
+local BLANC = Color3.new(1, 1, 1)
+rond.BackgroundColor3 = BLANC
+Ui.nouveau("UIGradient", { Rotation = 90, Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, rgb(240, 160, 255)),
+	ColorSequenceKeypoint.new(0.45, VIOLET),
+	ColorSequenceKeypoint.new(1, rgb(108, 24, 190)),
+}) }, rond)
+Ui.reflet(rond, UDim2.fromScale(0.16, 0.06), UDim2.fromScale(0.68, 0.34), 90, 0.85)
+Ui.reflet(rond, UDim2.fromScale(0.32, 0.82), UDim2.fromScale(0.36, 0.1), -90, 0.5)
+
+local function cercle(nom: string, marge: number, epaisseur: number): UIStroke
+	local f = Ui.nouveau("Frame", { Name = nom, BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, marge, 1, marge) }, rond)
+	Ui.coin(f, 200)
+	return Ui.contour(f, epaisseur, BLANC)
+end
+cercle("Lisere", -10, 3).Transparency = 0.35
+local halo = cercle("Halo", 0, 5)
+
+local doigt = Ui.nouveau("TextLabel", { BackgroundTransparency = 1, Size = UDim2.fromOffset(66, 66), Text = "👆", TextScaled = true, Rotation = -28, ZIndex = 8 }, rond)
+
+local reste = Ui.texte(Ui.gui, "", 28, VIOLET)
+reste.AnchorPoint = Vector2.new(0.5, 1)
+
+RunService.Heartbeat:Connect(function()
+	local t = workspace:GetServerTimeNow()
+	local entraine = joueur:GetAttribute("Entraine") == true
+	local offre = entraine and t < (joueur:GetAttribute("X2Offre") or 0)
+	local fin = (joueur:GetAttribute("X2Fin") or 0) - t
+	if offre and not rond.Visible then
+		Ui.rebond(rond, 0.3)
+		Ui.son("REUSSITE", 1, 0.3)
+	end
+	rond.Visible = offre
+	if offre then
+		-- mouvements coupés si le joueur a demandé moins d'animations
+		local a = if Ui.reduit() then 0 else os.clock()
+		local tape = math.abs(math.sin(a * 5))
+		doigt.Position = UDim2.new(0.56, tape * 9, 0.55, tape * 12)
+		local onde = a % 1
+		halo.Parent.Size = UDim2.new(1, onde * 34, 1, onde * 34)
+		halo.Transparency = onde
+	end
+	reste.Visible = entraine and fin > 0 and not offre
+	if reste.Visible then
+		reste.Text = "XP ×2 : " .. math.ceil(fin) .. " s"
+	end
+	rond.Position = UDim2.new(0.5, 150, 1, -Ui.bas - 80) -- à côté du joueur, au-dessus du bandeau du tutoriel
+	reste.Position = UDim2.new(0.5, 150, 1, -Ui.bas - 90) -- même place que le rond, jamais en même temps que lui
 end)

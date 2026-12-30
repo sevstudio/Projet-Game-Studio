@@ -205,7 +205,7 @@ local function maman(parent: Instance, zone: number, base: CFrame): (number) -> 
 	local gui = Ui.nouveau("BillboardGui", { Size = UDim2.fromScale(9, 9), StudsOffsetWorldSpace = V(0, 4.5, 0), LightInfluence = 0 }, ancre)
 	local z = {}
 	for i = 1, 3 do
-		z[i] = Ui.nouveau("TextLabel", { AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, Font = Enum.Font.FredokaOne, Text = "Z", TextScaled = true, TextColor3 = BLANC }, gui)
+		z[i] = Ui.nouveau("TextLabel", { AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, Font = Enum.Font.MontserratBlack, Text = "Z", TextScaled = true, TextColor3 = BLANC }, gui)
 		Ui.nouveau("UIStroke", { Thickness = 3, Color = rgb(40, 60, 120) }, z[i])
 	end
 	return function(t: number)

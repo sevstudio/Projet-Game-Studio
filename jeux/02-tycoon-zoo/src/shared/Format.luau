@@ -46,4 +46,9 @@ function Format.argent(n: number): string
 	return Format.nombre(math.floor(n)) .. " $" -- l'argent reste entier
 end
 
+-- Multiplicateur de chance : « 1,08 », puis abrégé.
+function Format.chance(n: number): string
+	return if n < 1000 then (string.format("%.2f", n):gsub("%.", ",")) else Format.nombre(n)
+end
+
 return Format

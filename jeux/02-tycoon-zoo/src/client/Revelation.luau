@@ -54,7 +54,7 @@ local function texte(parent: Instance, contenu: string, taille: number, couleur:
 	local t = Ui.nouveau("TextLabel", {
 		BackgroundTransparency = 1,
 		Size = UDim2.new(1, 0, 0, taille + 6),
-		Font = Enum.Font.FredokaOne,
+		Font = Enum.Font.MontserratBlack,
 		Text = contenu,
 		TextScaled = true,
 		TextColor3 = couleur,

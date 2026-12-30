@@ -41,6 +41,7 @@ def lire():
     p["RARETES"] = blocs("RARETES", rf"base = {n}, chance = {n}")
     p["OEUFS"] = blocs("OEUFS", rf"chance = {n}, pente = {n}, rang = {n}, variante = {n}")
     p["PALIERS"] = blocs("PALIERS", rf"prix = {n}, zone = {n}, places = {n}")
+    p["PRIX_DEBUT"] = [float(x) for x in re.search(r"PRIX_DEBUT = \{([^}]*)\}", texte)[1].split(",") if x.strip()]
     p["CERCEAUX"] = [b for _, b in blocs("CERCEAUX", rf"part = {n}, bonus = {n}")]
     variantes = (SHARED / "Variantes.luau").read_text(encoding="utf8")
     for nom, fin in (("TAILLES", "MATIERES = {"), ("MATIERES", "ORDRE_TAILLES")):
@@ -54,7 +55,8 @@ class Jeu:
     def __init__(self, p):
         self.p = p
         self.xp = [floor(p["XP_BASE"] * p["XP_CROISSANCE"] ** n * (1 + n / p["XP_DEMI"]) ** p["XP_PUISSANCE"]) for n in range(800)]
-        self.gain = [p["HALTERE_GAIN"] * p["HALTERE_CROISSANCE"] ** i for i in range(NB_OBJETS)]
+        x2 = 1 + p["X2_DUREE"] / p["X2_ATTENTE"]  # rond ×2 touché à chaque fois
+        self.gain = [p["HALTERE_GAIN"] * p["HALTERE_CROISSANCE"] ** i * x2 for i in range(NB_OBJETS)]
         self.halteres = [self.prix(p["HALTERE_PRIX"], i) for i in range(1, NB_OBJETS + 1)]
         self.canons = [self.prix(p["CANON_PRIX"], i) for i in range(1, NB_OBJETS + 1)]
         axes = [p[k] for k in ("RARETES", "TAILLES", "MATIERES")]
@@ -65,7 +67,11 @@ class Jeu:
         ]
 
     def prix(self, base, i):
-        return 0 if i == 1 else base * self.p["PRIX_CROISSANCE"] ** (i - 2) * (i - 1) ** self.p["PRIX_PUISSANCE"]
+        if i == 1:
+            return 0
+        debut = self.p["PRIX_DEBUT"]
+        rabais = debut[i - 2] if i - 2 < len(debut) else 1
+        return base * self.p["PRIX_CROISSANCE"] ** (i - 2) * (i - 1) ** self.p["PRIX_PUISSANCE"] * rabais
 
     def capacite(self, palier):
         places = [self.p["CAPACITE_DEPART"], 0]

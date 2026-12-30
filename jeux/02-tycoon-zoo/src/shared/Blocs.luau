@@ -10,7 +10,11 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Voxel = require(script.Parent.Voxel)
 local Modeles = require(script.Parent.DecorModeles) :: any
-local Mesures = require(script.Parent.DecorMesures) :: any
+local Mesures = table.clone(require(script.Parent.DecorMesures) :: any)
+local Village = require(script.Parent.VillageMesures) :: any
+for id, m in Village.meshes do
+	Mesures[id] = m
+end
 
 local Blocs = {}
 
@@ -108,6 +112,42 @@ local function meshes(id: string?): { [string]: MeshPart }?
 		end
 	end
 	return connus[id]
+end
+
+-- Modèle du quartier (outils-3d/voxel_village.py) : meshes et pièces lumineuses. cf = point au sol, face vers +Z.
+-- shortcut: pas de repli en blocs si le pack manque, seulement un avertissement ; le pack est dans la place.
+function Blocs.village(parent: Instance, id: string, cf: CFrame, ombre: boolean?): Model
+	local m = Voxel.modele(parent, id, cf.Position)
+	local pieces = meshes(id)
+	if not pieces then
+		warn("[Blocs] absent de ModelesZoo : " .. id)
+		return m
+	end
+	for partie, t in Mesures[id] do
+		local p = pieces[partie]:Clone()
+		p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery = true, false, false, false
+		p.CastShadow = ombre ~= false
+		p.Size = V(t[4], t[5], t[6])
+		p.CFrame = cf * CFrame.new(t[1], t[2], t[3]) * DEMI_TOUR
+		p.Parent = m
+	end
+	for _, l in Village.neon[id] or {} do
+		Voxel.neon(m, "Lueur", V(l[4], l[5], l[6]), cf * CFrame.new(l[1], l[2], l[3]), Color3.fromRGB(l[7], l[8], l[9]))
+	end
+	return m
+end
+
+-- Bloc invisible qu'on ne traverse pas.
+function Blocs.mur(parent: Instance, taille: Vector3, cf: CFrame)
+	local p = Voxel.brique(parent, "Mur", taille, cf, BLANC)
+	p.Transparency, p.CastShadow, p.CanQuery = 1, false, false
+end
+
+-- Texte posé devant une planche de mesh : la planche est dans le mesh, ceci n'est que l'écriture.
+function Blocs.texte(parent: Instance, taille: Vector3, cf: CFrame): Part
+	local p = Voxel.deco(parent, "Texte", taille, cf, NOIR)
+	p.Transparency, p.TopSurface = 1, Enum.SurfaceType.Smooth
+	return p
 end
 
 export type Options = {

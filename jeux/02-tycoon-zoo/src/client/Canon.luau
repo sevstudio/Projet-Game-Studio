@@ -176,6 +176,47 @@ for _, place in CollectionService:GetTagged("PlaceCanon") do
 	task.defer(exposer, place)
 end
 
+-- Second exemplaire à côté du zoo : on y montre son canon. Le sien se touche pour partir en chasse.
+local montres: { [Instance]: any } = {}
+local function montrer(place: Instance)
+	local numero = place:GetAttribute("Canon")
+	if place:IsA("BasePart") and numero and place:IsDescendantOf(workspace) and not montres[place] then
+		local canon = creer(numero, place.CFrame, dossier)
+		montres[place] = canon
+		if place:GetAttribute("Terrain") == Ui.joueur:GetAttribute("Terrain") then
+			local boite = Ui.nouveau("Part", { Name = "Clic", Anchored = true, CanCollide = false, CanTouch = false, Transparency = 1, Size = V(10, 9, 12), CFrame = place.CFrame * CFrame.new(0, 4.5, 0) }, canon.modele)
+			local halo = Ui.nouveau("Highlight", { FillTransparency = 0.75, FillColor = OR, OutlineColor = BLANC, Enabled = false }, canon.modele)
+			local clic = Ui.nouveau("ClickDetector", { MaxActivationDistance = 45 }, boite)
+			clic.MouseHoverEnter:Connect(function()
+				halo.Enabled = true
+			end)
+			clic.MouseHoverLeave:Connect(function()
+				halo.Enabled = false
+			end)
+			clic.MouseClick:Connect(function()
+				if not Ui.enChasse and Ui.etat and Ui.etat.premierOeuf then
+					Ui.son("CLIC", 1)
+					Ui.envoyer("lancer")
+				end
+			end)
+			local gui = Ui.nouveau("BillboardGui", { Size = UDim2.fromOffset(170, 40), StudsOffsetWorldSpace = V(0, 7, 0), MaxDistance = 60, LightInfluence = 0 }, boite)
+			Ui.texte(gui, "👆 CANON", 26, OR)
+		end
+	end
+end
+CollectionService:GetInstanceAddedSignal("VitrineCanon"):Connect(function(place)
+	task.defer(montrer, place)
+end)
+CollectionService:GetInstanceRemovedSignal("VitrineCanon"):Connect(function(place)
+	if montres[place] then
+		montres[place].detruire()
+		montres[place] = nil
+	end
+end)
+for _, place in CollectionService:GetTagged("VitrineCanon") do
+	task.defer(montrer, place)
+end
+
 ------------------------------------------------------------------------------ L'entrée
 
 -- Le canon de la chasse en cours : lu par Vol pour le tir.
