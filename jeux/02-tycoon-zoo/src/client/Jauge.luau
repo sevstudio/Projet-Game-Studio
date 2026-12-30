@@ -43,9 +43,8 @@ local cadre = Ui.nouveau("Frame", {
 Ui.nouveau("UISizeConstraint", { MaxSize = Vector2.new(520, 160), MinSize = Vector2.new(320, 160) }, cadre)
 
 local bandeau = Ui.nouveau("Frame", { Size = UDim2.new(1, 0, 0, 40), BackgroundColor3 = Ui.ORANGE, BorderSizePixel = 0 }, cadre)
-Ui.coin(bandeau)
 Ui.contour(bandeau, 4)
-Ui.degrade(bandeau, 0.72)
+Ui.relief(bandeau)
 local titre = Ui.texte(bandeau, "", 24)
 titre.AutomaticSize = Enum.AutomaticSize.None
 titre.Position = UDim2.fromOffset(8, 2)
@@ -54,9 +53,8 @@ titre.TextScaled = true
 Ui.nouveau("UITextSizeConstraint", { MaxTextSize = 26 }, titre)
 
 local barre = Ui.nouveau("Frame", { Position = UDim2.fromOffset(6, 52), Size = UDim2.new(1, -12, 0, 36), BackgroundColor3 = rgb(196, 40, 56), BorderSizePixel = 0 }, cadre)
-Ui.coin(barre)
 Ui.contour(barre, 4)
-Ui.degrade(barre, 0.72)
+Ui.relief(barre)
 local function zone(couleur, z)
 	return Ui.nouveau("Frame", { AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = couleur, BorderSizePixel = 0, ZIndex = z }, barre)
 end
@@ -64,7 +62,6 @@ local verte = zone(Ui.VERT, 1)
 local parfaite = zone(Ui.OR, 2)
 Ui.contour(parfaite, 2.5)
 local aiguille = Ui.nouveau("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(10, 52), BackgroundColor3 = BLANC, BorderSizePixel = 0, ZIndex = 3 }, barre)
-Ui.coin(aiguille, 4)
 Ui.contour(aiguille, 3)
 
 ------------------------------------------------------------------------ Jauge de lancer (tube)
@@ -74,7 +71,7 @@ local HAUT_TUBE = 400 -- taille de dessin ; un UIScale l'adapte à l'écran
 
 local ecran = Ui.nouveau("TextButton", { Name = "Lancer", Text = "", AutoButtonColor = false, Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Selectable = false, Visible = false, ZIndex = 8 }, Ui.gui)
 
-local colonne = Ui.nouveau("Frame", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -34, 0.46, 0), Size = UDim2.fromOffset(190, HAUT_TUBE + 20), BackgroundTransparency = 1 }, ecran)
+local colonne = Ui.nouveau("Frame", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(0.95, -70, 0.46, 0), Size = UDim2.fromOffset(190, HAUT_TUBE + 20), BackgroundTransparency = 1 }, ecran)
 local echelle = Ui.nouveau("UIScale", {}, colonne)
 local function ajuster()
 	-- 0,7 de la hauteur : la consigne reste dessous, même sur un téléphone couché

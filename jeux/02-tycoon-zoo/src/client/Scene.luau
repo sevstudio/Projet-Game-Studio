@@ -8,6 +8,7 @@
 	Date    : 2026-12-30
 ]]
 
+local Debris = game:GetService("Debris")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -305,6 +306,53 @@ function Scene.eclater(cubes: { Part }, centre: Vector3, facteur: number, duree:
 	end
 end
 
+-- Bouffée de particules (textures livrées avec Roblox), lisse et légère : une seule émission.
+local function bouffee(s, centre: Vector3, nombre: number, duree: number, proprietes)
+	if Ui.reduit() then
+		return
+	end
+	local ancre = Scene.bloc(s, Vector3.one, CFrame.new(centre), BLANC, 1)
+	local e = Ui.nouveau("ParticleEmitter", {
+		Enabled = false,
+		Lifetime = NumberRange.new(duree * 0.6, duree),
+		SpreadAngle = Vector2.new(180, 180),
+		LightEmission = 0.9,
+		LightInfluence = 0,
+	}, ancre)
+	for k, v in proprietes do
+		e[k] = v
+	end
+	e:Emit(nombre)
+	Debris:AddItem(ancre, duree + 0.2)
+end
+
+-- Nuage de lumière qui gonfle et se dissipe.
+function Scene.nuage(s, centre: Vector3, nombre: number, taille: number, couleur: Color3, duree: number, vitesse: number)
+	bouffee(s, centre, nombre, duree, {
+		Texture = "rbxasset://textures/particles/smoke_main.dds",
+		Color = ColorSequence.new(couleur),
+		Size = NumberSequence.new(taille * 0.4, taille),
+		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(0.4, 0.6), NumberSequenceKeypoint.new(1, 1) }),
+		Speed = NumberRange.new(vitesse * 0.4, vitesse),
+		Drag = 3,
+		Rotation = NumberRange.new(0, 360),
+		RotSpeed = NumberRange.new(-30, 30),
+	})
+end
+
+-- Étoiles qui scintillent et retombent doucement.
+function Scene.etoiles(s, centre: Vector3, nombre: number, couleur: Color3, duree: number)
+	bouffee(s, centre, nombre, duree, {
+		Texture = "rbxasset://textures/particles/sparkles_main.dds",
+		Color = ColorSequence.new(BLANC, couleur),
+		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.25, 1.3), NumberSequenceKeypoint.new(1, 0) }),
+		Speed = NumberRange.new(4, 13),
+		Drag = 2,
+		Acceleration = Vector3.new(0, -4, 0),
+		RotSpeed = NumberRange.new(-60, 60),
+	})
+end
+
 ---------------------------------------------------------------------------------- Écran
 
 function Scene.voile(s, couleur: Color3, transparence: number, duree: number)
@@ -416,7 +464,6 @@ function Scene.boutonPasser(s, action: () -> ())
 	local zone = Ui.nouveau("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", ZIndex = 5, Selectable = false }, s.gui)
 	zone.Activated:Connect(demande)
 	local bouton = Ui.nouveau("TextButton", { Name = "Passer", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(0.97, 0, 0.9, 0), Size = UDim2.fromOffset(130, 44), BackgroundColor3 = Color3.fromRGB(40, 42, 55), BackgroundTransparency = 0.25, Font = Enum.Font.MontserratBlack, Text = "PASSER ▶▶", TextSize = 18, TextColor3 = BLANC, ZIndex = 6 }, s.gui)
-	Ui.coin(bouton, 22)
 	Ui.contour(bouton, 3)
 	bouton.Activated:Connect(demande)
 	local contexte = Ui.nouveau("InputContext", { Name = "Passer" }, s.gui)

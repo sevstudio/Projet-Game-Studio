@@ -11,9 +11,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Voxel = require(script.Parent.Voxel)
 local Modeles = require(script.Parent.DecorModeles) :: any
 local Mesures = table.clone(require(script.Parent.DecorMesures) :: any)
-local Village = require(script.Parent.VillageMesures) :: any
-for id, m in Village.meshes do
-	Mesures[id] = m
+local Neons = {}
+for _, lot in { require(script.Parent.VillageMesures) :: any, require(script.Parent.EnclosMesures) :: any } do
+	for id, m in lot.meshes do
+		Mesures[id] = m
+	end
+	for id, n in lot.neon do
+		Neons[id] = n
+	end
 end
 
 local Blocs = {}
@@ -114,9 +119,11 @@ local function meshes(id: string?): { [string]: MeshPart }?
 	return connus[id]
 end
 
--- Modèle du quartier (outils-3d/voxel_village.py) : meshes et pièces lumineuses. cf = point au sol, face vers +Z.
+-- Modèle du quartier ou des enclos (outils-3d/voxel_village.py, voxel_enclos.py) : meshes et pièces lumineuses.
+-- cf = point au sol, face vers +Z. teintes = { [partie] = couleur } : pièces de la piste, aux couleurs de la zone.
 -- shortcut: pas de repli en blocs si le pack manque, seulement un avertissement ; le pack est dans la place.
-function Blocs.village(parent: Instance, id: string, cf: CFrame, ombre: boolean?): Model
+function Blocs.village(parent: Instance, id: string, cf: CFrame, ombre: boolean?, k: number?, teintes: { [string]: Color3 }?): Model
+	local e = k or 1
 	local m = Voxel.modele(parent, id, cf.Position)
 	local pieces = meshes(id)
 	if not pieces then
@@ -127,12 +134,18 @@ function Blocs.village(parent: Instance, id: string, cf: CFrame, ombre: boolean?
 		local p = pieces[partie]:Clone()
 		p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery = true, false, false, false
 		p.CastShadow = ombre ~= false
-		p.Size = V(t[4], t[5], t[6])
-		p.CFrame = cf * CFrame.new(t[1], t[2], t[3]) * DEMI_TOUR
+		p.Size = V(t[4], t[5], t[6]) * e
+		p.CFrame = cf * CFrame.new(t[1] * e, t[2] * e, t[3] * e) * DEMI_TOUR
+		if teintes then
+			p.TextureID, p.Color = "", teintes[partie]
+			if partie == "lueur" then
+				p.Material = Enum.Material.Neon
+			end
+		end
 		p.Parent = m
 	end
-	for _, l in Village.neon[id] or {} do
-		Voxel.neon(m, "Lueur", V(l[4], l[5], l[6]), cf * CFrame.new(l[1], l[2], l[3]), Color3.fromRGB(l[7], l[8], l[9]))
+	for _, l in Neons[id] or {} do
+		Voxel.neon(m, "Lueur", V(l[4], l[5], l[6]) * e, cf * CFrame.new(l[1] * e, l[2] * e, l[3] * e), Color3.fromRGB(l[7], l[8], l[9]))
 	end
 	return m
 end

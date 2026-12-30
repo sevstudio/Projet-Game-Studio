@@ -77,4 +77,33 @@ function Modeles.canon(i: number): Morceaux?
 	return liste
 end
 
+-- L'haltère ou le canon n° i en 3D, sur tout le cadre `parent`. nil si le modèle manque : au code
+-- appelant de montrer une icône.
+function Modeles.vue(parent: Instance, genre: string, i: number): ViewportFrame?
+	local morceaux = if genre == "haltere" then Modeles.haltere(i) else Modeles.canon(i)
+	if not morceaux then
+		return nil
+	end
+	local v = Instance.new("ViewportFrame")
+	v.BackgroundTransparency = 1
+	v.Size = UDim2.fromScale(1, 1)
+	v.Ambient = Color3.fromRGB(185, 185, 195)
+	v.LightDirection = Vector3.new(-1, -2, 1)
+	v.ZIndex = 2
+	local modele = Instance.new("Model")
+	for _, p in morceaux do
+		p.piece.CFrame = p.cf
+		p.piece.Parent = modele
+	end
+	modele.Parent = v
+	local centre, boite = modele:GetBoundingBox()
+	local camera = Instance.new("Camera")
+	camera.FieldOfView = 30
+	camera.CFrame = CFrame.lookAt(centre.Position + Vector3.new(0.55, 0.4, -1).Unit * boite.Magnitude * 1.3, centre.Position)
+	camera.Parent = v
+	v.CurrentCamera = camera
+	v.Parent = parent
+	return v
+end
+
 return Modeles

@@ -1,9 +1,10 @@
 --[[
 	Rôle    : après le vol. Atterrissage de super-héros (poing au sol, puis la tête se lève), marche vers la
-	          maman endormie, prise de l'œuf ; il éclôt, les silhouettes de la zone défilent avec leur
-	          « 1 sur N » et s'arrêtent sur l'animal que le SERVEUR a tiré ; il prend ses couleurs, puis
-	          sa taille et sa matière. Puis la caméra du retour au zoo. Tout est chez ce joueur
-	          seulement ; « passer » raccourcit (le serveur tient le temps).
+	          maman endormie, prise de l'œuf ; il éclôt dans un nid : secousses, fissures, calotte qui se
+	          soulève, lumière, nuage, et l'animal que le SERVEUR a tiré apparaît en boule, puis se
+	          redresse à sa vraie taille. Même éclosion pour un œuf ouvert hors chasse (deballer).
+	          Puis la caméra du retour au zoo. Tout est chez ce joueur seulement ; « passer »
+	          raccourcit (le serveur tient le temps).
 	Origine : ÉCRIT
 	Auteur  : Romain Lesur
 	Date    : 2026-12-30
@@ -11,15 +12,18 @@
 
 local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 local Shared = ReplicatedStorage.Shared
 local Reglages = require(Shared.Reglages)
 local Especes = require(Shared.Especes)
 local Economie = require(Shared.Economie)
 local Format = require(Shared.Format)
 local Creature = require(Shared.Creature) :: any
+local Blocs = require(Shared.Blocs)
 local Progression = require(Shared.Progression)
 local Variantes = require(Shared.Variantes)
 local Ui = require(script.Parent.Ui)
+local Audio = require(script.Parent.Audio)
 local Scene = require(script.Parent.Scene)
 local Poses = require(script.Parent.Poses)
 local Nid = require(script.Parent.Nid)
@@ -28,7 +32,7 @@ local Cinematique = {}
 
 local rgb, rad, angles, V = Color3.fromRGB, math.rad, CFrame.Angles, Vector3.new
 local lisse, part = Scene.lisse, Scene.part
-local BLANC, NOIR = Color3.new(1, 1, 1), Color3.new()
+local BLANC = Color3.new(1, 1, 1)
 local HAUT = Vector3.yAxis
 
 local OEUF = Reglages.OEUF_NID_ECHELLE -- 1 = 3,9 studs de haut
@@ -172,42 +176,195 @@ end
 
 ---------------------------------------------------------------------------------- Le tirage
 
--- Modèle posé debout, face à la caméra (+Z), mis à la hauteur voulue. Rend { modele, rel } :
--- PivotTo(point au sol * rel).
-local function figurant(s, espece: string, hauteur: number, taille: string?, matiere: string?)
-	local m = Creature.creer(espece, 1, CFrame.identity, s.dossier, taille, matiere)
-	for _, p in m:GetDescendants() do
-		if p:IsA("BasePart") then
-			p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch = true, false, false, false
-		end
-	end
-	local _, avant = m:GetBoundingBox()
-	-- un animal très large ne déborde pas sur son voisin
-	m:ScaleTo(m:GetScale() * hauteur / math.max(avant.Y, avant.X * 0.85))
-	local boite, dim = m:GetBoundingBox()
-	local pied = boite.Position - HAUT * (dim.Y / 2)
-	local pivot = CFrame.new(-pied) * m:GetPivot()
-	-- repère à donner à PivotTo quand le modèle a été agrandi de `k` : les pieds restent au sol
-	local function rel_(k: number): CFrame
-		return angles(0, math.pi, 0) * (pivot.Rotation + pivot.Position * k)
-	end
-	return { modele = m, rel_ = rel_, rel = rel_(1) }
-end
+local CREUX = 1 -- fond du nid où l'œuf éclôt (outils-3d/voxel_enclos.py, nid)
+local LUMIERE, DORE, VIOLET = rgb(255, 246, 200), rgb(255, 206, 70), rgb(118, 58, 220)
+local FETE = { DORE, rgb(255, 80, 90), rgb(80, 220, 110), rgb(80, 170, 255), rgb(235, 110, 255), BLANC }
+local COUPS = { 0.26, 0.42, 0.56, 0.7, 0.82 } -- secousses de l'œuf, en part de l'éclosion
 
-local function noircir(m: Model)
-	for _, p in m:GetDescendants() do
-		if p:IsA("BasePart") then
-			p.Color, p.Material, p.CastShadow = rgb(12, 11, 22), Enum.Material.SmoothPlastic, false
-			if p:IsA("MeshPart") then
-				p.TextureID = ""
+-- L'œuf éclôt pour de vrai, d'après 04-Veille/Reference-lancer-et-oeuf du coffre : il se fend, la calotte se
+-- soulève, la lumière sort, un nuage clair couvre tout puis se dissipe sur l'animal en boule dans le nid.
+-- fin = instant de l'éclatement ; depart = d'où vient l'œuf ; lever = l'animal se met debout dans le nid.
+-- Rend image(t) -> caméra relative (oeil, visée), et ranger() ; remplit s.animal, s.croissance et s.fini.
+local function eclore(s, data, scene: Vector3, fin: number, depart: Vector3, lever: boolean)
+	local espece = Especes.parId[data.e]
+	local rang, calme = espece.rang, Ui.reduit()
+	local taille = Variantes.TAILLES[data.t]
+	local fete = rang + (if data.t ~= "normal" then 1 else 0) + (if data.m ~= "normal" then 1 else 0) + (if data.t == "enorme" then 2 else 0)
+	local creux = scene + HAUT * CREUX
+	local nid = Blocs.village(s.dossier, "v_nid", CFrame.new(scene))
+	local oeuf = Nid.oeuf(s.dossier, espece.zone, data.oeuf, true)
+	-- sa matière arrive pendant l'œuf : sinon l'animal se révèle gris le temps du chargement
+	task.spawn(function()
+		local m = Creature.creer(data.e, 1, CFrame.identity, nil, data.t, data.m)
+		ContentProvider:PreloadAsync({ m })
+		m:Destroy()
+	end)
+	local coeur = Scene.bloc(s, V(2.6, 2.6, 2.6), CFrame.new(creux + HAUT * 2.4), LUMIERE, 1, true)
+	coeur.Shape = Enum.PartType.Ball
+	local lumiere = Ui.nouveau("PointLight", { Color = LUMIERE, Range = 22, Brightness = 0 }, coeur)
+	local blanc = Ui.nouveau("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = LUMIERE, BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 3 }, s.gui)
+	local bords = Scene.vignette(s, 0.62, VIOLET)
+	for _, b in bords do
+		b.BackgroundTransparency = 1
+	end
+
+	local compteur = if data.chance then Scene.gros(s, "", 62, BLANC, UDim2.fromScale(0.5, 0.17)) else nil
+	local final = if data.chance then Economie.unSur(data.chance, data) else 1
+	Audio.baisser(fin + 4)
+
+	local coups, pose_, ouvert, anneaux, pose = 0, false, nil, {}, nil
+	local dernier, pivot = -9, 1
+
+	local function naitre(t: number)
+		Nid.eclater(oeuf, 1.4)
+		coeur.Transparency = 1
+		local m = Creature.creer(data.e, 1, CFrame.identity, s.dossier, "normal", data.m)
+		for _, p in m:GetDescendants() do
+			if p:IsA("BasePart") then
+				p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch = true, false, false, false
 			end
-		elseif p:IsA("SurfaceAppearance") or p:IsA("Decal") then
-			p:Destroy()
+		end
+		local _, dim = m:GetBoundingBox()
+		m:ScaleTo(m:GetScale() * (4.4 + 0.3 * rang) / math.max(dim.Y, dim.X * 0.85))
+		local boite, apres = m:GetBoundingBox()
+		m:PivotTo(CFrame.new(-(boite.Position - HAUT * (apres.Y / 2))) * m:GetPivot())
+		pose = Nid.lever(m)
+		s.animal = pose
+		if compteur then
+			compteur:Destroy()
+			compteur = nil
+		end
+		Audio.jouer("COQUILLE_FIN", 1.2, 0.9)
+		Audio.jouer("SOUFFLE", 3, 0.8)
+		Audio.jouer("MAGIE", 4.5, 0.7)
+		if rang >= 2 or fete >= 3 then
+			Audio.jouer("HARPE", 6, 0.6)
+		end
+		if fete >= 3 then
+			Audio.jouer("FOULE", 4.6, 0.45)
+		end
+		for _, b in bords do
+			TweenService:Create(b, TweenInfo.new(0.9), { BackgroundTransparency = 0 }):Play()
+		end
+		-- deux fins cercles d'or autour de lui, un troisième qui s'étale au sol
+		for i, a in { { 4.6, 8, 0 }, { 5.4, 74, 12 }, { 7.5, 0, 0 } } do
+			local m_ = Blocs.village(s.dossier, "v_anneau", CFrame.identity, false, 1, { corps = DORE })
+			local p = m_:FindFirstChildWhichIsA("BasePart")
+			if p then
+				p.Material = Enum.Material.Neon
+				anneaux[i] = { p = p, rayon = a[1], cf = CFrame.new(if i == 3 then scene + HAUT * 0.7 else creux + HAUT * 2.2) * angles(math.rad(a[2]), 0, math.rad(a[3])), taille = p.Size }
+			end
+		end
+		if calme then
+			return
+		end
+		Scene.secouer(s, 0.35 + 0.15 * fete)
+		Scene.nuage(s, creux + HAUT * 1.6, 46, 9, LUMIERE, 1.8, 7)
+		Scene.etoiles(s, creux + HAUT * 2.6, 14 + 8 * fete, DORE, 1.6)
+		Scene.gerbe(s, creux + HAUT * 2, HAUT, 26 + 12 * fete, 15 + 2 * fete, 0.9, 0.42, FETE, 2.2)
+	end
+
+	return function(t: number): (Vector3, Vector3)
+		local k = math.clamp(t / fin, 0, 1)
+		-- 1. il se pose dans le nid
+		local arrivee = Scene.part(t, 0, 0.5)
+		if arrivee >= 1 and not pose_ then
+			pose_ = true
+			Audio.jouer("IMPACT", 1.2, 0.35, 1.3)
+			if not calme then
+				Scene.secouer(s, 0.25)
+				Scene.nuage(s, scene + HAUT * 0.5, 16, 4, BLANC, 0.9, 9)
+			end
+		end
+		if not pose then
+			-- 2. secousses : un cran de fissure à chaque coup, et l'œuf reprend son souffle entre deux
+			while coups < #COUPS and k >= COUPS[coups + 1] do
+				coups += 1
+				dernier, pivot = t, -pivot
+				Audio.jouer(if coups % 2 == 0 then "COQUILLE_2" else "COQUILLE_1", 1.4, 0.55 + 0.08 * coups, 1.15 - 0.05 * coups)
+				if coups == 3 then
+					Nid.fissurer(oeuf, 5, 1)
+					Nid.ouvrir(oeuf)
+					ouvert = t
+					Audio.jouer("ETOILES", fin - t + 0.5, 0.35)
+				elseif not oeuf.ouvert then
+					Nid.fissurer(oeuf, coups * 2, 1)
+				end
+				if coups >= 3 then
+					Nid.ecailler(oeuf, 5 * coups)
+				end
+				if not calme then
+					Scene.secouer(s, 0.12 * coups)
+					Scene.nuage(s, creux + HAUT * 3.4, 3 + 3 * coups, 1.4 + 0.5 * coups, LUMIERE, 0.9, 3)
+					Scene.etoiles(s, creux + HAUT * 3.2, 2 * coups, LUMIERE, 0.9)
+				end
+			end
+			local depuis = t - dernier
+			local onde = if calme then 0 else math.exp(-6 * depuis)
+			oeuf.leve = if ouvert then 0.12 + 0.1 * coups + 0.9 * onde * math.abs(math.sin(depuis * 13)) else 0
+			local final_ = lisse(Scene.part(k, 0.86, 1))
+			local vole = lisse(arrivee)
+			local pied = depart:Lerp(creux, vole) + HAUT * (math.sin(vole * math.pi) * 1.6 + 0.7 * onde * math.abs(math.sin(depuis * 11)))
+			local souffle = 1 + 0.012 * math.sin(t * 5) + 0.1 * final_
+			Nid.poser(oeuf, CFrame.new(pied) * angles(0.05 * onde * math.sin(depuis * 24), 0, pivot * (0.1 + 0.03 * coups) * onde * math.sin(depuis * 27)), OEUF * souffle)
+			Nid.eclats(oeuf)
+			if ouvert then -- 3. la lumière sort, de plus en plus forte
+				local force = lisse((t - ouvert) / math.max(fin - ouvert, 0.2))
+				coeur.Transparency = 0.25
+				coeur.Size = Vector3.one * (2.4 + 1.8 * force)
+				lumiere.Brightness = 2 + 8 * force
+				blanc.BackgroundTransparency = 1 - (if calme then 0 else final_)
+			end
+			if compteur then
+				compteur.Text = "1 sur " .. Format.nombre(math.max(1, final ^ lisse(k * 1.12)))
+			end
+			if t >= fin then
+				naitre(t)
+			end
+		end
+		if pose then -- 4. le nuage se dissipe : il est là, en boule
+			local tv = t - fin
+			Nid.eclats(oeuf)
+			blanc.BackgroundTransparency = if calme then 1 else lisse(tv / 1.3)
+			lumiere.Brightness = 0.4 + 8 * (1 - lisse(tv / 1.2)) -- plus fort, il blanchit l'animal
+			for i, a in anneaux do
+				local pousse = if calme then 1 else 1 - (1 - math.clamp((tv - 0.12 * i) / 1.1, 0, 1)) ^ 4
+				local r = a.rayon * math.max(0.05, pousse) * (1 + 0.02 * math.sin(tv * 2 + i))
+				a.p.Size = V(a.taille.X * r, a.taille.Y * 3.4, a.taille.Z * r)
+				a.p.CFrame = a.cf * angles(0, 0, if calme or i == 3 then 0 else 0.1 * math.sin(tv * 0.8 + i))
+				a.p.Transparency = if i == 3 then 0.45 else 0.05
+			end
+			if not s.joie then
+				local debout = if lever then lisse((tv - 1.4) / 1) else 0
+				local grandit = if lever then math.max(debout, if taille.echelle < 1 then 1 else 0) else (if taille.echelle < 1 then 1 else 0)
+				s.croissance = 1 + (taille.echelle - 1) * grandit
+				pose(CFrame.new(creux + HAUT * 0.7) * angles(0, math.pi + (if calme then 0 else 0.12 * math.sin(tv * 0.7)), 0), debout, if calme then 0 else math.sin(tv * 2.6), s.croissance)
+			end
+			s.fini = tv > 0.9 -- le nom peut arriver
+		end
+		-- caméra : elle s'approche sans à-coup, puis recule un peu pour les grands
+		local pres = lisse(k)
+		local oeil = V(2.2 - 1.6 * pres, 6.4 - 1.6 * pres, 17 - 5 * pres)
+		local vise = V(0, 3.1, 0)
+		if pose then
+			local recul = lisse((t - fin) / 1.6)
+			local plus = math.max(0, (s.croissance or 1) - 1)
+			oeil += V(0.8 * math.sin((t - fin) * 0.35), 0.6 + 2 * plus, 1.6 + 7.5 * plus) * recul
+			vise += V(0, -1.4 + 1.7 * plus, 0) * recul
+		end
+		return oeil, vise
+	end, function()
+		nid:Destroy()
+		Nid.detruire(oeuf)
+		coeur:Destroy()
+		for _, a in anneaux do
+			a.p:Destroy()
+		end
+		for _, b in bords do
+			b:Destroy()
 		end
 	end
 end
-
-local ECART = 7 -- studs entre deux silhouettes
 
 -- data : événement « tirage » (CONTRAT.md)
 function Cinematique.tirage(data)
@@ -215,318 +372,113 @@ function Cinematique.tirage(data)
 	if not r or not h then
 		return
 	end
-	local tiree = Especes.parId[data.e].rang
-	local info = Reglages.RARETES[tiree]
 	local calme = Ui.reduit()
 	local s = Scene.ouvrir("tirage", data.duree + 30, 10)
-	s.premiere = data.premiere
-	-- l'index arrive à jour avec la révélation : on regarde avant
-	local cle = table.concat({ data.e, data.t, data.m }, ";")
-	s.nouveau = Ui.etat ~= nil and Ui.etat.index ~= nil and not Ui.etat.index[cle]
 	local pantin = Scene.pantin(s)
 	local nid = data.nid :: Vector3
 	Nid.installer(s, data.zone)
 	Scene.dalles(data.zone)
 	Scene.barres(s, 0.09, true)
-	Scene.vignette(s, 0.4)
 
 	-- L'œuf se pose devant le nid, la maman dort derrière ; le joueur regarde, à gauche.
 	local scene = nid + V(0, 0, 15)
 	scene = V(scene.X, solNid(scene + HAUT * 3, nid), scene.Z)
-	local place = nid + V(-7.2, 0, 19)
+	local place = nid + V(-8.4, 0, 19)
 	place = V(place.X, solNid(place + HAUT * 3, nid), place.Z)
 	local debout = Scene.debout(r, h)
-	local ici = CFrame.lookAt(place, V(scene.X, place.Y, scene.Z)) + HAUT * debout
 	if pantin then -- ancré par le serveur ; ici on ne fait que le placer sur la scène
 		pantin.mettre("emerveille", 10)
-		pantin.placer(ici)
-	end
-	-- sa texture arrive pendant l'œuf : sinon l'animal se révèle gris le temps du chargement
-	task.spawn(function()
-		local m = Creature.creer(data.e, 1, CFrame.identity, nil, data.t, data.m)
-		ContentProvider:PreloadAsync({ m })
-		m:Destroy()
-	end)
-	local oeuf = Nid.oeuf(s.dossier, data.zone, data.oeuf)
-
-	-- Découpage du temps, dans la durée du serveur : tremble, éclate, défile, tient, s'illumine.
-	local eclosion = math.min(1.5, data.duree * 0.36)
-	-- le serveur laisse encore plus d'une seconde avant la fiche : un petit œuf rare a le temps de défiler
-	local arret = math.max(eclosion + 0.3 + 0.35 * tiree, data.duree - Reglages.TIRAGE_TENUE)
-	local couleurs = arret + 0.6
-	local speciale = data.t ~= "normal" or data.m ~= "normal"
-	local variante = couleurs + 0.75 -- puis sa taille et sa matière
-	-- instant d'arrivée sur chaque silhouette : les dernières (les plus rares) se font attendre
-	local instants, somme = { 0 }, 0
-	for k = 2, tiree do
-		somme += 1 + 0.4 * k
-		instants[k] = somme
-	end
-	for k = 1, tiree do
-		instants[k] = eclosion + 0.3 + (arret - eclosion - 0.3) * (if somme > 0 then instants[k] / somme else 0)
+		pantin.placer(CFrame.lookAt(place, V(scene.X, place.Y, scene.Z)) + HAUT * debout)
 	end
 
-	local silhouettes = {}
-	local function sortir()
-		for k = 1, #Reglages.RARETES do
-			local f = figurant(s, Economie.especeDe(data.zone, k), 4.4 + 0.3 * k)
-			noircir(f.modele)
-			f.trait = Ui.nouveau("Highlight", { FillTransparency = 1, OutlineColor = Reglages.RARETES[k].couleur, OutlineTransparency = 0.5, DepthMode = Enum.HighlightDepthMode.Occluded }, f.modele)
-			silhouettes[k] = f
-		end
-	end
+	local fin = math.max(1.6, data.duree - 0.6)
+	local mains = dansLesMains(CFrame.lookAlong(nid + V(0, scene.Y - nid.Y + debout, 11.6), -Vector3.zAxis))
+	local image, ranger = eclore(s, data, scene, fin, mains.Position, false)
 
-	local textes = {}
-	local function effacer()
-		for _, t in textes do
-			t:Destroy()
-		end
-		textes = {}
-	end
-	local montre = 0
-	local chances = Economie.chances(data.chance)
-	local function annoncer(k: number)
-		montre = k
-		effacer()
-		local rarete = Reglages.RARETES[k]
-		textes = {
-			Scene.gros(s, "1 sur " .. Format.nombre(100 / chances[k]), 44 + 7 * k, BLANC, UDim2.fromScale(0.5, 0.17)),
-			Scene.gros(s, rarete.nom:upper():gsub("é", "É"), 28, rarete.couleur, UDim2.fromScale(0.5, 0.27)),
-		}
-		Ui.rebond(textes[1], 1.6)
-		for i, f in silhouettes do
-			f.trait.OutlineTransparency = if i == k then 0 else 0.6
-		end
-		if k == 3 then
-			Scene.secouer(s, 0.3)
-		end
-		Ui.son("CLIC", 1, 0.5, 0.8 + 0.1 * k)
-	end
-
-	-- « passer » : on saute à l'arrêt, le serveur garde de quoi voir l'animal
-	local decalage = 0
-	local conseil = nil
-	local heure = os.clock()
+	-- « passer » : on saute juste avant l'éclatement, le serveur garde de quoi voir l'animal
+	local decalage, heure = 0, os.clock()
 	local function sauter()
 		local t = os.clock() - heure + decalage
-		if t < arret then
-			decalage += arret - t
+		if t < fin - 0.35 then
+			decalage += fin - 0.35 - t
 			Scene.demanderPassage()
 		end
 	end
 	local boutons = Scene.boutonPasser(s, sauter)
-	if data.premiere then
-		conseil = legende(s, "Plus ta CHANCE est haute, plus l'animal peut être rare !")
-	end
+	local conseil = if data.premiere then legende(s, "Plus ta CHANCE est haute, plus l'animal est rare !") else nil
 	if calme then
-		decalage = arret
-		Scene.demanderPassage()
+		sauter()
 	end
 
-	local craque, eclate, arrete, vivant = 0, nil, false, nil
-	local rayons, gemme, croissance = {}, nil, 1
-	local mains = dansLesMains(CFrame.lookAlong(nid + V(0, scene.Y - nid.Y + debout, 11.6), -Vector3.zAxis))
-	local function allumer(couleur: Color3, n: number)
-		for _, p in rayons do
-			p:Destroy()
-		end
-		rayons = {}
-		for i = 1, n do
-			rayons[i] = Scene.bloc(s, V(0.7 + 0.16 * tiree, 1, 0.2), CFrame.new(scene), if i % 2 == 0 and n > 6 then BLANC else couleur, 0.45, true)
-		end
-	end
+	local echelle = Variantes.TAILLES[data.t].echelle
 	Scene.animer(s, 0.45, function(reel)
 		local t = reel + decalage
-
-		-- 1. l'œuf tremble de plus en plus fort, trois craquements
-		if not eclate then
-			local k = t / eclosion
-			if k < 1 then
-				local saut = math.abs(math.sin(t * 14)) * math.max(0, k - 0.55) * 1.6
-				local vole = lisse(t / 0.4) -- il quitte ses mains et se pose devant tout le monde
-				local pied = mains.Position:Lerp(scene, vole) + HAUT * (math.sin(vole * math.pi) * 1.6 + saut)
-				Nid.poser(oeuf, CFrame.new(pied) * angles(0, 0, math.sin(t * (20 + 20 * k)) * k * k * 0.3), OEUF)
-				if craque < 3 and k > 0.26 * (craque + 1) then
-					craque += 1
-					Nid.fissurer(oeuf, craque, 1)
-					Ui.son(if craque == 2 then "CRAQUE_2" else "CRAQUE_1", 1.5)
-					Scene.secouer(s, 0.15 * craque)
-				end
-			else -- 2. il éclate
-				eclate = os.clock()
-				Nid.poser(oeuf, CFrame.new(scene), OEUF) -- « passer » : il n'avait pas fini de se poser
-				Nid.eclater(oeuf, 1.5)
-				sortir()
-				Ui.son("PORTE_CLAQUE", 1.5, 0.5, 1.3)
-				if not calme then
-					Scene.voile(s, BLANC, 0.1, 0.45)
-					Scene.secouer(s, 0.9)
-					Scene.couronne(s, scene + HAUT, 14, 12, V(1.6, 1.6, 1.6), BLANC, 5, 0.8)
-				end
+		-- 5. le nom est fermé : l'animal, près du joueur, lève la tête, se met debout et prend sa vraie taille
+		if s.joie then
+			local tj = os.clock() - s.joie
+			if ranger then
+				ranger()
+				ranger = nil
 			end
-		else
-			local te = os.clock() - eclate
-			if #oeuf.voxels > 0 then
-				if te > 1.1 or calme then
-					Nid.detruire(oeuf)
-				else
-					Nid.eclats(oeuf, te)
-				end
+			local leve = if calme then 1 else lisse((tj - 0.25) / 0.9)
+			local g = 1 + (echelle - 1) * (if echelle < 1 then 1 else leve)
+			local plus = math.max(0, echelle - 1)
+			local saut = if calme then 0 else math.abs(math.sin(math.max(0, tj - 1.3) * 7)) * 0.9
+			s.animal(CFrame.new(place + V(6.4 + 1.6 * plus, saut, -1 - 2.5 * plus)) * angles(0, math.pi + 0.25, 0), leve, if calme then 0 else math.sin(tj * 3), g)
+			if pantin then
+				pantin.placer(CFrame.lookAt(place, place + V(0.5, 0, 1)) + HAUT * (debout + saut))
 			end
+			local vise = place + V(3 + 1.2 * plus, 2.4 + 2.4 * plus, 0)
+			return CFrame.lookAt(vise + V(2.5 - tj * 0.5, 2.6 + plus, 13 + 8.5 * plus), vise), 60
 		end
-
-		-- 3. les silhouettes défilent
-		local u = 1 -- silhouette au centre (à virgule pendant le glissement)
-		if eclate then
-			local k = 1
-			while k < tiree and t >= instants[k + 1] do
-				k += 1
-			end
-			u = k
-			if k < tiree then
-				-- tient un instant, puis file vers la suivante
-				u = k + lisse((part(t, instants[k], instants[k + 1]) - 0.4) / 0.6)
-			end
-			if t >= arret then
-				u = tiree
-			end
-			local cran = math.floor(u + 0.5)
-			if cran ~= montre and not arrete then
-				annoncer(cran)
-			end
-			local pop = if calme then 1 else math.max(0.05, Scene.elan((os.clock() - eclate) / 0.45))
-			for i, f in silhouettes do
-				local d = i - u
-				local fuite = if t > arret and i ~= tiree then lisse((t - arret) / 0.5) else 0
-				if fuite >= 1 then
-					f.modele:Destroy()
-					silhouettes[i] = nil
-					continue
-				end
-				local tremble = if i == tiree and t > arret and not calme then math.sin(t * 60) * 0.12 * part(t, arret, couleurs) else 0
-				local pos = scene + V((d + math.sign(d) * fuite * 5) * ECART * pop + tremble, math.abs(math.sin((t + i) * 5)) * (if calme then 0 else 0.35), -math.abs(d) * 1.6)
-				f.modele:PivotTo(CFrame.new(pos) * f.rel)
-			end
-		end
-
-		-- 4. arrêt : « ??? », les rayons s'allument, puis les vraies couleurs
-		if t >= arret and not arrete then
-			arrete = true
-			annoncer(tiree)
-			textes[3] = Scene.gros(s, "???", 74, info.couleur, UDim2.fromScale(0.5, 0.4))
-			Ui.rebond(textes[3], 1.8)
-			Ui.son("REVEIL", 1, 0.35, 0.8 + 0.2 * tiree)
-			allumer(info.couleur, 2 + 2 * tiree)
-		end
-		if arrete then
-			local k = if calme then 1 else lisse((t - arret) / 0.9)
-			local centre = CFrame.new(scene + V(0, 3.2, -4.5))
-			for i, p in rayons do
-				p.Size = V(p.Size.X, (14 + 5 * tiree) * k, 0.2)
-				p.CFrame = centre * angles(0, 0, i / #rayons * math.pi + (if calme then 0 else t * (0.3 + 0.25 * tiree)))
-			end
-		end
-		if arrete and t >= couleurs and not vivant then
-			effacer()
+		if s.animal and boutons then
 			for _, b in boutons do
 				b:Destroy()
 			end
+			boutons = nil
 			if conseil then
 				conseil:Destroy()
-				conseil = nil
-			end
-			local noire = silhouettes[tiree]
-			vivant = figurant(s, data.e, 4.4 + 0.3 * tiree)
-			if noire then
-				noire.modele:Destroy()
-			end
-			silhouettes = {}
-			vivant.depuis = os.clock()
-			s.fini = not speciale -- la fiche peut arriver
-			Ui.son("REUSSITE")
-			Ui.son("MUSIQUE_REVELATION", 2 + tiree * 1.2)
-			Scene.cri(s, (info.nom:upper():gsub("é", "É")) .. " !", 50 + 12 * tiree, info.couleur, UDim2.fromScale(0.5, 0.17), if speciale then 0.55 else 1.2 + 0.3 * tiree)
-			if tiree == 3 then
-				Ui.son("TONNERRE", 2.5)
-			end
-			if not calme then
-				Scene.voile(s, if tiree == 3 then info.couleur else BLANC, 0.15, 0.55)
-				Scene.secouer(s, 0.3 + 0.35 * tiree)
-				Scene.gerbe(s, scene + V(0, 3, 0), V(0, 1, 0.4), 10 + 10 * tiree, 13 + 4 * tiree, 1, 0.8, { info.couleur, BLANC, info.couleur:Lerp(BLANC, 0.5) }, 1.1, true)
-				Scene.couronne(s, scene, 10 + 4 * tiree, 11 + 2 * tiree, V(1.6, 0.5, 1), info.couleur, 0.5, 0.7, true)
 			end
 		end
-
-		-- 4 bis. la variante : « OR ! », « GRAND ! » : il change de matière, et grandit ou rapetisse
-		if vivant and speciale and t >= variante and not gemme then
-			gemme = os.clock()
-			local mots = {}
-			if data.t ~= "normal" then
-				table.insert(mots, Variantes.TAILLES[data.t].nom)
-			end
-			if data.m ~= "normal" then
-				table.insert(mots, Variantes.MATIERES[data.m].nom)
-			end
-			local couleur = if data.m ~= "normal" then Variantes.MATIERES[data.m].couleur else info.couleur
-			local depuis = vivant.depuis
-			vivant.modele:Destroy()
-			vivant = figurant(s, data.e, 4.4 + 0.3 * tiree, data.t, data.m)
-			vivant.depuis, vivant.taille = depuis, vivant.modele:GetScale()
-			allumer(couleur, 12)
-			Scene.cri(s, (table.concat(mots, " + "):upper():gsub("é", "É")) .. " !", 84, couleur, UDim2.fromScale(0.5, 0.17), 1.5)
-			Ui.son("ACCORD", 2.5, 0.8, 1.1)
-			Ui.son("TONNERRE", 1.5, 0.5, 1.4)
-			if not calme then
-				Scene.voile(s, couleur, 0.05, 0.6)
-				Scene.secouer(s, 1)
-				Scene.gerbe(s, scene + V(0, 3, 0), V(0, 1, 0.4), 34, 24, 1, 0.9, { couleur, BLANC, couleur:Lerp(BLANC, 0.5) }, 1.3, true)
-				Scene.couronne(s, scene, 20, 17, V(1.8, 0.6, 1.1), couleur, 0.6, 0.8, true)
-			end
-		end
-		if gemme then
-			local k = os.clock() - gemme
-			local but = Variantes.TAILLES[data.t].echelle
-			croissance = if calme then but else 1 + (but - 1) * Scene.elan(k / 0.6)
-			if k < 0.8 and vivant.taille then
-				vivant.modele:ScaleTo(vivant.taille * croissance)
-			end
-			s.fini = s.fini or k > 0.9
-		end
-
-		-- 5. l'animal en couleurs : surgit, se dandine ; après l'écran, il bondit de joie près du joueur
-		if s.joie then
-			local tj = os.clock() - s.joie
-			local saut = if calme then 0 else math.abs(math.sin(tj * 7)) * 1.7
-			local pied = place + V(6.2, saut, -1)
-			if pantin then
-				pantin.placer(CFrame.lookAt(place, place + V(0.5, 0, 1)) + HAUT * (debout + saut * 0.5))
-			end
-			if vivant then
-				vivant.modele:PivotTo(CFrame.new(pied) * angles(0, if calme then 0 else math.sin(tj * 3.5) * 0.25, 0) * vivant.rel_(croissance))
-			end
-			local vise = place + V(2.6, 2.6, 0)
-			return CFrame.lookAt(vise + V(2.5 - tj * 0.5, 3, 13), vise), 60
-		end
-		if vivant then
-			local tv = os.clock() - vivant.depuis
-			local k = if calme then 1 else Scene.elan(tv / 0.55)
-			local bond = if calme then 0 else math.sin(math.min(tv / 0.55, 1) * math.pi) * 2.6 + math.abs(math.sin(math.max(0, tv - 0.6) * 4)) * 0.3
-			local tourne = if calme then 0 else (1 - math.min(k, 1)) * math.pi * 3 + 0.4 * math.sin(math.max(0, tv - 0.55) * 1.5)
-			vivant.modele:PivotTo(CFrame.new(scene + HAUT * bond) * angles(0, tourne, 0) * vivant.rel_(croissance))
-		end
-
-		-- caméra : en face de l'œuf, la maman au fond ; elle se resserre, puis recule pour les grands
-		local devant = V(math.sin(t * 0.5) * 1.2 + 1.5, 5.6, 15.5)
-		local vise = V(-0.6, 3.6, 0)
-		if vivant then -- l'animal monte dans le cadre : la fiche occupe le bas
-			local k = lisse((os.clock() - vivant.depuis) / 0.7)
-			devant = devant:Lerp(V(1, 6.5, 13.5 + 4.5 * math.max(0, croissance - 1)), k)
-			vise = vise:Lerp(V(0, 1.6 + 1.6 * math.max(0, croissance - 1), 0), k)
-		elseif arrete then
-			devant -= V(0, 0, 2.5 * lisse((t - arret) / 0.7))
-		end
-		return CFrame.lookAt(scene + devant, scene + vise), 60
+		local oeil, vise = image(t)
+		return CFrame.lookAt(scene + oeil, scene + vise), 60
 	end)
+end
+
+-- Œuf ouvert hors de la chasse : la même éclosion, sur une petite île au-dessus du quartier.
+function Cinematique.deballer(data): any
+	local r = Scene.personnage()
+	if not r or Scene.actuelle() then
+		return nil
+	end
+	local s = Scene.ouvrir("deballage", 60, 10)
+	local scene = V(r.Position.X, 640, r.Position.Z)
+	for i, d in { { 20, 2, rgb(96, 212, 52) }, { 17, 3, rgb(156, 98, 56) }, { 10, 4, rgb(128, 80, 48) } } do
+		for k, l in { 1, 0.68 } do -- deux dalles en croix : une île aux coins coupés
+			Scene.bloc(s, V(d[1] * l, d[2], d[1] * (1.68 - l)), CFrame.new(scene - HAUT * ({ 1, 3.5, 7 })[i] - HAUT * 0.02 * k), d[3])
+		end
+	end
+	local fin = Reglages.ECLOSION_BASE + 1 + Reglages.ECLOSION_PAS * data.oeuf -- plus l'œuf est beau, plus on attend
+	local image = eclore(s, data, scene, fin, scene + HAUT * 16, true)
+	local decalage, heure = 0, os.clock()
+	local function sauter()
+		decalage = math.max(decalage, fin - 0.35 - (os.clock() - heure))
+	end
+	local boutons = Scene.boutonPasser(s, sauter)
+	if Ui.reduit() then
+		sauter()
+	end
+	Scene.animer(s, 0, function(reel)
+		if s.animal and boutons then
+			for _, b in boutons do
+				b:Destroy()
+			end
+			boutons = nil
+		end
+		local oeil, vise = image(reel + decalage)
+		return CFrame.lookAt(scene + oeil, scene + vise), 60
+	end)
+	return s
 end
 
 -- Tirage encore à l'écran ? La révélation pose alors sa fiche sur la scène au lieu d'ouvrir la sienne.
@@ -545,9 +497,7 @@ function Cinematique.adoption()
 		if s.pantin then
 			s.pantin.mettre("victoire", 12)
 		end
-		if not Ui.reduit() then
-			Ui.son("ACCORD", 2)
-		end
+		Audio.jouer("ETOILES", 2.5, 0.4)
 	end
 end
 

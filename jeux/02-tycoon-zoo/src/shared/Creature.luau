@@ -92,7 +92,9 @@ end
 -- cf = point au sol, l'animal regarde vers -Z du repère. echelle × taille = hauteur réelle de l'espèce.
 function Creature.creer(espece: string, echelle: number, cf: CFrame, parent: Instance?, taille: string?, matiere: string?): Model
 	local e = Especes.parId[espece]
-	local hauteur = e.haut * echelle * Variantes.TAILLES[taille or "normal"].echelle
+	-- un dragon énorme à l'échelle 3 (66 studs de large) ne tiendrait pas dans l'enclos (36) : énorme plafonne à 24 de haut
+	local pleine = e.haut * Variantes.TAILLES[taille or "normal"].echelle
+	local hauteur = echelle * (if taille == "enorme" then math.min(pleine, 24) else pleine)
 	local u = hauteur / 4 -- le repli en blocs fait 4 unités de haut
 	local modele = Instance.new("Model")
 	modele.Name = espece

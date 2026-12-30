@@ -1,5 +1,5 @@
 --[[
-	Rôle    : effets dans le monde : constructions qui rebondissent, boutons qui pulsent, prochain
+	Rôle    : effets dans le monde : constructions qui rebondissent, prochain
 	          achat visible à travers les murs, invites des autres zoos coupées, flèches du tutoriel
 	          au sol, pièces et confettis, et animations d'ambiance du décor (nuages, eau, drapeaux,
 	          fleurs, objets flottants, moulins, papillons).
@@ -16,6 +16,7 @@ local TweenService = game:GetService("TweenService")
 local Monde = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Monde"))
 local Format = require(game:GetService("ReplicatedStorage").Shared.Format)
 local Ui = require(script.Parent.Ui)
+local Modeles = require(script.Parent.Modeles)
 require(script.Parent.DecorZones) -- se met en route tout seul : la piste est visible dès l'arrivée
 
 local Decor = {}
@@ -88,7 +89,6 @@ end
 -------------------------------------------------------------- Nouvelles constructions : rebond
 
 local lancement = os.clock()
-local boutons = {} -- [bouton] = { taille, naissance }
 
 local function cle(p: BasePart): string
 	local v, c = p.Position, p.Color
@@ -141,9 +141,7 @@ local function surveiller(dossier: Instance)
 		local k = if modele then p.Name .. #p:GetChildren() .. tostring(p:GetPivot().Position) else cle(p)
 		local nouveau = not connus[k] and os.clock() - lancement > 4 and not Ui.reduit()
 		connus[k] = true
-		if p.Name == "Bouton" then
-			boutons[p] = { taille = p.Size, naissance = if nouveau then os.clock() else 0 }
-		elseif nouveau then
+		if nouveau and p.Name ~= "Bouton" and p.Name ~= "v_bouton" then -- les boutons ne bougent jamais
 			if modele then
 				grandir(p)
 			else
@@ -164,25 +162,6 @@ for i = 1, 4 do
 		surveiller(workspace:WaitForChild("Zoo" .. i))
 	end)
 end
-
-RunService.RenderStepped:Connect(function()
-	local t = os.clock()
-	for p, b in boutons do
-		if not p.Parent then
-			boutons[p] = nil
-			continue
-		end
-		if p:GetAttribute("Bloque") then
-			continue
-		end
-		local x = math.min((t - b.naissance) / 0.5, 1)
-		local k = math.max(0.1, 1 + 2.7 * (x - 1) ^ 3 + 1.7 * (x - 1) ^ 2)
-		if not Ui.reduit() then
-			k *= 1 + 0.09 * math.sin(t * 4)
-		end
-		p.Size = Vector3.new(b.taille.X * k, b.taille.Y, b.taille.Z * k)
-	end
-end)
 
 ----------------------------------------------------------------- Mur invisible des canons
 
@@ -221,17 +200,17 @@ end)
 
 ----------------------------------------------------------- Prochain achat et flèches au sol
 
-local surbrillance = Ui.nouveau("Highlight", { DepthMode = Enum.HighlightDepthMode.AlwaysOnTop, FillColor = Ui.OR, OutlineColor = Color3.new(1, 1, 1), FillTransparency = 0.4, Enabled = false }, local_)
+local surbrillance = Ui.nouveau("Highlight", { DepthMode = Enum.HighlightDepthMode.AlwaysOnTop, FillTransparency = 1, OutlineColor = Color3.new(1, 1, 1), Enabled = false }, local_)
 local colonne = piece({ Name = "Colonne", Size = Vector3.new(1.2, 60, 1.2), Color = Ui.OR, Material = Enum.Material.Neon, Transparency = 1 })
 local guiDevant: BillboardGui? = nil
 
 -- Carte « amélioration » au-dessus de chaque bouton de son zoo : grosse pilule, nom et prix.
 -- Haltère et canon s'achètent aussi en la touchant.
 local ACHAT = {
-	haltere = { icone = "force", demande = "acheterHaltere" },
-	canon = { icone = "oeuf", demande = "acheterCanon" },
-	affiche = { icone = "argent" },
-	palier = { icone = "patte" },
+	haltere = { icone = "force", demande = "acheterHaltere", effet = "Tu vas plus loin" },
+	canon = { icone = "oeuf", demande = "acheterCanon", effet = "Animaux plus rares" },
+	affiche = { icone = "argent", effet = "Tout le zoo gagne plus" },
+	palier = { icone = "patte", effet = "Plus de place" },
 }
 local cartes: { [Instance]: { gui: BillboardGui, fond: TextButton } } = {}
 
@@ -240,23 +219,24 @@ local function carteDe(b: BasePart)
 		return cartes[b]
 	end
 	local genre = ACHAT[b:GetAttribute("Achat")]
-	local gui = Ui.nouveau("BillboardGui", { Name = "CarteAchat", Adornee = b, Active = true, ResetOnSpawn = false, Size = UDim2.fromOffset(216, 66), StudsOffsetWorldSpace = Vector3.new(0, 3, 0), MaxDistance = 55, LightInfluence = 0 }, joueur.PlayerGui)
+	local gui = Ui.nouveau("BillboardGui", { Name = "CarteAchat", Adornee = b, Active = true, ResetOnSpawn = false, Size = UDim2.fromOffset(216, 84), StudsOffsetWorldSpace = Vector3.new(0, 3, 0), MaxDistance = 55, LightInfluence = 0 }, joueur.PlayerGui)
 	local fond = Ui.bouton(gui, "", Ui.GRIS, function()
 		if genre.demande then
 			Ui.envoyer(genre.demande)
 		else
 			Ui.message("Marche sur le bouton pour acheter")
 		end
-	end)
+	end, true)
 	fond.AnchorPoint, fond.Position, fond.Size = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5), UDim2.new(1, -14, 1, -12)
-	for _, coin in fond:GetDescendants() do
-		if coin:IsA("UICorner") then
-			coin.CornerRadius = UDim.new(1, 0)
-		end
+	-- haltère et canon : celui qu'on va acheter, en 3D comme dans la boutique
+	local cadre = Ui.nouveau("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 32, 0.5, -3), Size = UDim2.fromOffset(54, 54), ZIndex = 2 }, fond)
+	local achat = b:GetAttribute("Achat")
+	local rang = b:GetAttribute("Rang")
+	if not rang or not Modeles.vue(cadre, achat, rang) then
+		Ui.icone(cadre, genre.icone, 48)
 	end
-	Ui.icone(fond, genre.icone, 48).Position = UDim2.new(0, 31, 0.5, -3)
 	local lignes = (b:GetAttribute("Nom") :: string)
-	for k, l in { { lignes, 16, 5 }, { Format.argent(b:GetAttribute("Prix")), 20, 25 } } do
+	for k, l in { { lignes, 16, 5 }, { Format.argent(b:GetAttribute("Prix")), 20, 25 }, { genre.effet, 13, 50 } } do
 		local t = Ui.texte(fond, l[1] :: string, l[2] :: number)
 		t.AutomaticSize = Enum.AutomaticSize.None
 		t.Position, t.Size = UDim2.fromOffset(59, l[3] :: number), UDim2.new(1, -76, 0, (l[2] :: number) + 4)
@@ -285,7 +265,7 @@ local bandeau = Ui.nouveau("TextLabel", {
 	TextColor3 = Color3.new(1, 1, 1),
 	Visible = false,
 }, Ui.gui)
-Ui.coin(bandeau)
+Ui.contour(bandeau)
 local cible: Vector3? = nil
 local etape = 1
 
@@ -323,7 +303,7 @@ local function guider()
 	cible = nil
 	bandeau.Visible = false
 	local zoo, etat = monZoo(), Ui.etat
-	if not zoo or not etat then
+	if not zoo or not etat or joueur.PlayerGui:FindFirstChild("Cinematique") then
 		return
 	end
 	-- en chasse : aucune étiquette de bouton, on les verrait depuis les îles
@@ -554,7 +534,7 @@ end)
 -- Après un achat.
 function Decor.achat(genre: string)
 	local r = racine()
-	Ui.son("REUSSITE")
+	Ui.son("CAISSE", 2, 0.6)
 	if genre == "vente" or genre == "cadeau" then
 		Decor.pieces(14)
 	elseif r then

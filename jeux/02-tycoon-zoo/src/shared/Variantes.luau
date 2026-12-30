@@ -1,5 +1,5 @@
 --[[
-	Rôle    : variantes d'un animal : 3 tailles × 7 matières, combinables. mult = multiplicateur de revenu,
+	Rôle    : variantes d'un animal : 4 tailles × 7 matières, combinables. mult = multiplicateur de revenu,
 	          image = texture de la matière, posée sur l'animal entier (outils-3d/voxel_hd.py, atlas),
 	          chance = poids de base sur 100 (un bel œuf favorise les plus rares : Economie.tirerAnimal).
 	Origine : ÉCRIT
@@ -11,9 +11,10 @@ local rgb = Color3.fromRGB
 
 return {
 	TAILLES = {
-		normal = { nom = "Normal", echelle = 1, mult = 1, chance = 80 },
+		normal = { nom = "Normal", echelle = 1, mult = 1, chance = 79.4 },
 		grand = { nom = "Grand", echelle = 1.6, mult = 2, chance = 16 },
-		petit = { nom = "Petit", echelle = 0.6, mult = 3, chance = 4 }, -- le plus rare
+		petit = { nom = "Petit", echelle = 0.6, mult = 3, chance = 4 },
+		enorme = { nom = "Énorme", echelle = 3, mult = 10, chance = 0.6 }, -- le plus rare
 	},
 	MATIERES = {
 		normal = { nom = "Normal", couleur = rgb(255, 255, 255), mult = 1, chance = 78 },
@@ -25,6 +26,6 @@ return {
 		arcenciel = { nom = "Arc-en-ciel", couleur = rgb(255, 110, 220), image = "rbxassetid://82256426948730", mult = 15, chance = 0.15 },
 	},
 	-- Du plus courant au plus rare.
-	ORDRE_TAILLES = { "normal", "grand", "petit" },
+	ORDRE_TAILLES = { "normal", "grand", "petit", "enorme" },
 	ORDRE_MATIERES = { "normal", "argent", "or", "emeraude", "saphir", "rubis", "arcenciel" },
 }

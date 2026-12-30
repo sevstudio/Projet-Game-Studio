@@ -5,7 +5,7 @@ Code : `src/server/Main.server.luau` (demandes), `Chasse.luau` (canon → jauge 
 (haltère), `Profils.luau` (sauvegarde). Chiffres : `shared/Reglages`, `Variantes`, `Progression`, `Economie`.
 
 ## L'animal
-`{ e, t, m }` : espèce (`Especes.parId[e]` : nom, zone, rang 1 à 3), taille (`normal`, `grand`, `petit`), matière
+`{ e, t, m }` : espèce (`Especes.parId[e]` : nom, zone, rang 1 à 3), taille (`normal`, `grand`, `petit`, `enorme`), matière
 (`normal`, `argent`, `or`, `emeraude`, `saphir`, `rubis`, `arcenciel`). Dans le profil et dans `etat.animaux[id]` : plus
 `z` = 0 (inventaire), 1 ou 2 (enclos). **`m` n'est plus une zone et il n'y a plus de poids `p`.**
 Revenu/s = `RARETES[rang].base` (1, 5, 25) × `TAILLES[t].mult` × `MATIERES[m].mult` × 3^(zone − 1) × 1,1^affiche.
@@ -100,11 +100,11 @@ Autres événements : `etat`, `message`, `horsLigne`, **`vente` {`total`}** → 
 
 | Œuf | chance ×1 | ×2,4 (premier lancer parfait) | ×100 | ×10 000 | légendaire dedans | variante dedans |
 |---|---|---|---|---|---|---|
-| 1 Simple | 60,0 % | 51,4 % | 12,9 % | 0,4 % | 1,0 % | 22,2 % |
-| 2 Joli | 25,0 % | 26,7 % | 17,0 % | 1,6 % | 5,0 % | 37,6 % |
-| 3 Brillant | 10,0 % | 13,3 % | 21,5 % | 6,5 % | 14,3 % | 53,0 % |
-| 4 Royal | 4,0 % | 6,6 % | 27,2 % | 26,1 % | 28,0 % | 64,0 % |
-| 5 Légende | 1,0 % | 2,1 % | 21,5 % | 65,3 % | 45,0 % | 73,7 % |
+| 1 Simple | 60,0 % | 51,4 % | 12,9 % | 0,4 % | 1,0 % | 22,4 % |
+| 2 Joli | 25,0 % | 26,7 % | 17,0 % | 1,6 % | 5,0 % | 38,0 % |
+| 3 Brillant | 10,0 % | 13,3 % | 21,5 % | 6,5 % | 14,3 % | 53,9 % |
+| 4 Royal | 4,0 % | 6,6 % | 27,2 % | 26,1 % | 28,0 % | 65,0 % |
+| 5 Légende | 1,0 % | 2,1 % | 21,5 % | 65,3 % | 45,0 % | 74,6 % |
 
 Fonctions : `chancesOeufs(chance)` (parts, total 1), `chances(chance)` (% des trois rangs, total 100),
 `unSur(chance, animal)` (« 1 sur N » de `{e, t, m}`), `especeDe(zone, rang)`, `tirerOeuf`, `tirerAnimal`.

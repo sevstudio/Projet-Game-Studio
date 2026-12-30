@@ -87,8 +87,13 @@ return function()
 			combinaisons += 1
 		end
 	end
-	egal(combinaisons, 21, "vingt et une variantes")
-	assert(Variantes.TAILLES.petit.chance < Variantes.TAILLES.grand.chance, "petit = le plus rare")
+	egal(combinaisons, 28, "vingt-huit variantes")
+	local avantT = math.huge
+	for _, t in Variantes.ORDRE_TAILLES do
+		assert(Variantes.TAILLES[t].chance < avantT, "tailles : de la plus courante à la plus rare")
+		avantT = Variantes.TAILLES[t].chance
+	end
+	assert(avantT < 1, "énorme : moins de 1 %")
 	-- chance et œufs
 	for _, chance in { 0.5, 1, 8, 1e4, 1e8 } do
 		local oeufs, rangs, tout = 0, 0, 0
@@ -113,8 +118,8 @@ return function()
 	egal(Economie.tirerOeuf(1, 0.9999), 5, "tirage haut")
 	local simple, fou = Economie.tirerAnimal(4, 1, 0, 0, 0), Economie.tirerAnimal(4, 5, 0.9999, 0.9999, 0.9999)
 	egal(simple.e .. simple.t .. simple.m, "singenormalnormal", "le plus courant de la forêt")
-	egal(fou.e .. fou.t .. fou.m, "gorillepetitarcenciel", "le plus rare de la forêt")
-	egal(Economie.revenuAnimal(fou), 25 * 3 * 15 * 27, "revenu : rang × taille × matière × zone")
+	egal(fou.e .. fou.t .. fou.m, "gorilleenormearcenciel", "le plus rare de la forêt")
+	egal(Economie.revenuAnimal(fou), 25 * 10 * 15 * 27, "revenu : rang × taille × matière × zone")
 	-- (canon, jauge, bonus, zone)
 	egal(Economie.chanceLancer(1, 20, 0, 1), 2, "jauge au maximum : chance doublée")
 	assert(Economie.chanceLancer(1, 20, 0, 2) > Economie.chanceLancer(1, 20, 0, 1), "la chance monte avec la zone")

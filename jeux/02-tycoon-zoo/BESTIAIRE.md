@@ -8,9 +8,10 @@ Revenu = base du rang (1, 5, 25 $/s) × taille × matière × 3^(zone − 1) (d�
 
 | Nom | Revenu × | Poids de tirage sur 100 (œuf simple) |
 |---|---|---|
-| Normal | 1 | 80 |
+| Normal | 1 | 79.4 |
 | Grand | 2 | 16 |
 | Petit | 3 | 4 |
+| Énorme (3 fois plus grand, 24 studs de haut au plus) | 10 | 0.6 |
 
 ## Matières
 

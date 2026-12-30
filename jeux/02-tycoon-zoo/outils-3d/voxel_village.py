@@ -757,13 +757,13 @@ CATALOGUE = {
 }
 
 
-def modele(ident, teintes):
+def modele(ident, teintes, catalogue=CATALOGUE):
     """-> ({partie: quads}, neon)"""
-    faire, u, plafond, coupe = CATALOGUE[ident]
+    faire, u, plafond, coupe = catalogue[ident]
     p = faire()
     parties = {}
     for s in p.l:
-        parties.setdefault(coupe(s["c"][0]) if coupe else "corps", []).append(s)
+        parties.setdefault(coupe(s["c"][0]) if coupe else s["partie"] or "corps", []).append(s)
     sortie = {}
     for nom, l in parties.items():
         v = u
@@ -776,7 +776,8 @@ def modele(ident, teintes):
     return sortie, p.neon
 
 
-def executer(essais, lesquels):
+def executer(essais, lesquels, catalogue=CATALOGUE, nom="village", directs=None):
+    """directs : {id: quads} déjà faits, sans passer par les voxels."""
     import bpy
     V = {"__file__": str(D.ICI / "voxel.py")}
     exec(compile((D.ICI / "voxel.py").read_text(encoding="utf-8"), V["__file__"], "exec"), V)
@@ -786,9 +787,11 @@ def executer(essais, lesquels):
     bpy.context.window.scene = sc
     tout = lesquels == ["tout"]
     teintes, lot, neons, arbres, murs = D.Teintes(), {}, {}, [], []
-    for ident in CATALOGUE if tout else [i for i in lesquels if i in CATALOGUE]:
-        lot[ident], neons[ident] = modele(ident, teintes)
-    if tout or "monts" in lesquels:
+    for ident in catalogue if tout else [i for i in lesquels if i in catalogue]:
+        lot[ident], neons[ident] = modele(ident, teintes, catalogue)
+    for ident, q in (directs or {}).items():
+        lot[ident] = {"corps": q}
+    if nom == "village" and (tout or "monts" in lesquels):
         morceaux, arbres, murs = montagnes(teintes)
         for ident, (g, grille, vide) in morceaux.items():
             lot[ident] = {"corps": D.quads(g, grille, False, vide)}
@@ -827,11 +830,11 @@ def executer(essais, lesquels):
             for racine, miens in pack:
                 for o in (racine, *miens):
                     o.select_set(True)
-            f = D.ASSETS / f"village_pack{k}.glb"
+            f = D.ASSETS / f"{nom}_pack{k}.glb"
             bpy.ops.export_scene.gltf(filepath=str(f), export_format="GLB", use_selection=True, use_active_scene=True, export_yup=True, export_animations=False)
             print(f"{f.name} : {len(pack)} modèles, {f.stat().st_size / 1e6:.1f} Mo")
         nb = lambda v: f"{round(float(v), 2) + 0.0:g}"
-        lignes = ["-- Généré par outils-3d/voxel_village.py : ne pas modifier à la main.",
+        lignes = [f"-- Généré par outils-3d/voxel_{nom}.py : ne pas modifier à la main.",
                   "-- meshes[id] = { partie = { centre x, y, z, taille x, y, z } } ; neon[id] = { { x, y, z, taille x, y, z, r, g, b } } ;",
                   "-- arbres = replats des montagnes où en planter { x, y, z } ; murs = arrêtent le joueur au pied des falaises { x, z, longueur x, longueur z }.", "return {", "\tmeshes = {"]
         for ident, parties in mesures.items():
@@ -842,13 +845,13 @@ def executer(essais, lesquels):
                 lignes.append(f"\t\t{ident} = {{ " + ", ".join("{ " + ", ".join(map(nb, e)) + " }" for e in l) + " },")
         lignes += ["\t},", "\tarbres = { " + ", ".join("{ " + ", ".join(map(nb, a)) + " }" for a in arbres) + " },",
                    "\tmurs = { " + ", ".join("{ " + ", ".join(map(nb, a)) + " }" for a in murs) + " },", "}", ""]
-        (D.SHARED / "VillageMesures.luau").write_text("\n".join(lignes), encoding="utf-8")
+        (D.SHARED / f"{nom.capitalize()}Mesures.luau").write_text("\n".join(lignes), encoding="utf-8")
     for _, miens in objets:
         for o in miens:
             o.data.materials[0] = apercu
     vues = [o for o in objets if not o[0].name.startswith("mont_") and o[0].name != "v_cascade"]
     if vues:
-        grande(V, sc, vues, (D.ASSETS if tout else essais) / "apercu_village.png")
+        grande(V, sc, vues, (D.ASSETS if tout else essais) / f"apercu_{nom}.png")
     monts = [o for o in objets if o not in vues]
     if monts:
         paysage(V, sc, objets, monts, essais / "apercu_monts.png")

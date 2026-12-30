@@ -16,7 +16,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Format = require(ReplicatedStorage.Shared.Format)
 local Progression = require(ReplicatedStorage.Shared.Progression)
 local Ui = require(script.Parent.Ui)
+local Audio = require(script.Parent.Audio)
 local Fenetres = require(script.Parent.Fenetres)
+local Modeles = require(script.Parent.Modeles)
 
 local Hud = {}
 
@@ -44,23 +46,19 @@ pile(droite, 26, Enum.VerticalAlignment.Center, Enum.HorizontalAlignment.Right)
 
 local tuiles = {}
 
--- Carré à gauche (nom sur l'icône) ou rond à droite (nom dessous).
-local function tuile(parent: Instance, ordre: number, icone: string, libelle: string, couleur: Color3, surClic: () -> (), rond: boolean?): TextButton
+-- Bloc à plots : à gauche le nom est sur l'icône, à droite dessous (dessous = true).
+local function tuile(parent: Instance, ordre: number, icone: string, libelle: string, couleur: Color3, surClic: () -> (), dessous: boolean?): TextButton
 	local b = Ui.nouveau("TextButton", { Text = "", BackgroundColor3 = couleur, BorderSizePixel = 0, LayoutOrder = ordre }, parent)
-	Ui.nouveau("UICorner", { CornerRadius = UDim.new(if rond then 0.5 else 0.16, 0) }, b)
-	Ui.contour(b, 3.5)
-	Ui.degrade(b, 0.8)
-	-- liseré clair à l'intérieur du contour noir
-	local lisere = Ui.nouveau("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(4, 4), Size = UDim2.new(1, -8, 1, -8) }, b)
-	Ui.nouveau("UICorner", { CornerRadius = UDim.new(if rond then 0.5 else 0.13, 0) }, lisere)
-	Ui.contour(lisere, 2, Color3.new(1, 1, 1)).Transparency = 0.55
+	Ui.plots(b, 26)
+	Ui.contour(b, 4)
+	Ui.relief(b, 0.1)
 	local image = Ui.icone(b, icone, TAILLE)
 	image.Size = UDim2.fromScale(0.86, 0.86)
-	image.Position = UDim2.fromScale(0.5, if rond then 0.5 else 0.42)
+	image.Position = UDim2.fromScale(0.5, if dessous then 0.5 else 0.42)
 	local t = Ui.texte(b, libelle, 18)
 	t.AutomaticSize = Enum.AutomaticSize.None
 	t.AnchorPoint = Vector2.new(0.5, 0)
-	t.Position = UDim2.new(0.5, 0, if rond then 1 else 0.74, if rond then 2 else 0)
+	t.Position = UDim2.new(0.5, 0, if dessous then 1 else 0.74, if dessous then 2 else 0)
 	t.Size = UDim2.new(1, 22, 0.28, 0)
 	t.TextScaled = true
 	t.ZIndex = 20
@@ -94,8 +92,19 @@ pastille.BackgroundTransparency = 0
 pastille.BackgroundColor3 = Ui.ROUGE
 pastille.ZIndex = 21
 pastille.Visible = false
-Ui.coin(pastille, 13)
 Ui.contour(pastille, 2)
+
+-- Musique : une note, barrée quand elle est coupée (les effets restent).
+local note = Ui.nouveau("TextButton", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 10), Size = UDim2.fromOffset(44, 44), BackgroundColor3 = Ui.VERT, BorderSizePixel = 0, AutoButtonColor = false, Text = "♪", Font = Enum.Font.MontserratBlack, TextSize = 28, TextColor3 = Color3.new(1, 1, 1) }, hud)
+Ui.contour(note)
+Ui.relief(note, 0.1)
+local barre = Ui.nouveau("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(38, 5), Rotation = -45, BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, Visible = false }, note)
+Ui.contour(barre, 2)
+note.Activated:Connect(function()
+	barre.Visible = Audio.couper()
+	note.BackgroundColor3 = if barre.Visible then Color3.fromRGB(120, 120, 130) else Ui.VERT
+	Ui.son("CLIC", 1)
+end)
 
 ------------------------------------------------------------------------------- Bas de l'écran
 
@@ -114,9 +123,8 @@ local xpTexte = fond:FindFirstChildOfClass("TextLabel") :: TextLabel
 xpTexte.TextXAlignment = Enum.TextXAlignment.Right
 xpTexte.Size = UDim2.new(1, -10, 1, 0)
 local medaillon = Ui.nouveau("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0, 0.5), Size = UDim2.fromOffset(50, 50), BackgroundColor3 = Ui.BLEU, BorderSizePixel = 0, ZIndex = 3 }, force)
-Ui.coin(medaillon, 25)
 Ui.contour(medaillon)
-Ui.degrade(medaillon, 0.6)
+Ui.relief(medaillon, 0.1)
 local haltere = Ui.icone(medaillon, "force", 40)
 local function surBarre(taille: number, couleur: Color3?, position: UDim2, dimension: UDim2): TextLabel
 	local t = Ui.texte(force, "", taille, couleur)
@@ -171,10 +179,10 @@ objectif.Size = UDim2.new(0.5, 0, 0, 20)
 
 -- Bannière bleue en haut : le premier haltère ou canon qu'on peut payer, acheté d'un toucher.
 local ACHATS = {
-	{ icone = "force", attribut = "Haltere", liste = Progression.HALTERES, demande = "acheterHaltere", effet = function(h)
+	{ icone = "force", attribut = "Haltere", genre = "haltere", liste = Progression.HALTERES, demande = "acheterHaltere", effet = function(h)
 		return "+" .. Format.nombre(h.gain) .. " XP par levée"
 	end },
-	{ icone = "oeuf", attribut = "Canon", liste = Progression.CANONS, demande = "acheterCanon", effet = function(k)
+	{ icone = "oeuf", attribut = "Canon", genre = "canon", liste = Progression.CANONS, demande = "acheterCanon", effet = function(k)
 		return "Chance ×" .. Format.chance(k.chance)
 	end },
 }
@@ -182,12 +190,9 @@ local banniere = Ui.carte(hud, Ui.BLEU, 400, 62)
 banniere.AnchorPoint = Vector2.new(0.5, 0)
 banniere.Position = UDim2.new(0.5, 0, 0, 36)
 banniere.Visible = false
-local icones = {}
-for i, a in ACHATS do
-	icones[i] = Ui.icone(banniere, a.icone, 66)
-	icones[i].Position = UDim2.new(0, 34, 0.5, -2)
-	icones[i].Rotation = -8
-end
+-- l'objet proposé lui-même, en 3D comme dans la boutique
+local apercu = Ui.nouveau("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 36, 0.5, 0), Size = UDim2.fromOffset(72, 72), ZIndex = 2 }, banniere)
+local montre = "" -- genre et rang de l'objet dans l'aperçu
 local function ligneAchat(taille: number, y: number, couleur: Color3?): TextLabel
 	local t = Ui.texte(banniere, "", taille, couleur)
 	t.AutomaticSize = Enum.AutomaticSize.None
@@ -219,10 +224,15 @@ local function majAchat()
 			nomAchat.Text = suivant.nom
 			effetAchat.Text = a.effet(suivant)
 			acheter.Text = "Acheter\n" .. Format.argent(suivant.prix)
+			local rang = (joueur:GetAttribute(a.attribut) or 1) + 1
+			if montre ~= a.genre .. rang then
+				montre = a.genre .. rang
+				apercu:ClearAllChildren()
+				if not Modeles.vue(apercu, a.genre, rang) then
+					Ui.icone(apercu, a.icone, 66)
+				end
+			end
 		end
-	end
-	for i, icone in icones do
-		icone.Visible = i == propose
 	end
 	banniere.Visible = propose ~= nil
 	if propose and propose ~= avant then
@@ -380,7 +390,7 @@ function Hud.vente(data: { total: number })
 	local function finir()
 		t.Text = exact(total)
 		Ui.rebond(t, 1.4)
-		Ui.son("REUSSITE", 2, 0.45)
+		Ui.son("CAISSE", 2, 0.55)
 		Debris:AddItem(t, 1.3)
 	end
 	if Ui.reduit() then

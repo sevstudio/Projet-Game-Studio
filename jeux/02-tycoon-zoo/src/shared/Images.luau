@@ -16,6 +16,8 @@ local Images: { [string]: string? } = {
 	patte = "rbxassetid://98757850660565",
 	force = "rbxassetid://101958600329017",
 	boutique = "rbxassetid://120021162933898",
+	cran = "rbxassetid://131660765444126", -- contour en blocs, 9 parties (outils-3d/interface_voxel.py)
+	plot = "rbxassetid://89185166954254", -- un plot vu de dessus, à répéter
 }
 
 return Images

@@ -5,7 +5,7 @@ Rôle    : simulation de l'économie du tycoon zoo, hors du jeu : temps pour att
 Usage   : python outils-economie/simulation.py            (tableau, quelques minutes)
           python outils-economie/simulation.py controle   (valeurs à comparer avec Verifications.luau)
 Joueurs :
-  borne   : majorant de toute stratégie. Animaux parfaits (légendaire petit arc-en-ciel) dès l'arrivée dans une
+  borne   : majorant de toute stratégie. Animaux parfaits (légendaire énorme arc-en-ciel) dès l'arrivée dans une
             zone, argent jamais dépensé (chaque prix est seulement « atteint »), entraînement sans arrêt ET un
             lancer toutes les 13 s, vendu au meilleur prix, avec les objectifs. Personne ne peut aller plus vite.
   idéal   : ne s'arrête jamais (24 h/24), jauge à 20, trois cerceaux, passe toutes les scènes, achète et vend
@@ -47,7 +47,7 @@ def lire():
     for nom, fin in (("TAILLES", "MATIERES = {"), ("MATIERES", "ORDRE_TAILLES")):
         corps = variantes.split(nom + " = {", 1)[1].split(fin, 1)[0]
         p[nom] = [tuple(map(float, t)) for t in re.findall(rf"mult = {n}, chance = {n}", corps)]
-    assert [len(p[k]) for k in ("RARETES", "TAILLES", "MATIERES", "OEUFS", "PALIERS", "CERCEAUX")] == [3, 3, 7, 5, 10, 3]
+    assert [len(p[k]) for k in ("RARETES", "TAILLES", "MATIERES", "OEUFS", "PALIERS", "CERCEAUX")] == [3, 4, 7, 5, 10, 3]
     return p
 
 

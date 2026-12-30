@@ -52,43 +52,13 @@ local function etiquette(parent: Instance, texte: string, taille: number, couleu
 	return t
 end
 
--- Fond sombre à contour, comme les cartes du jeu.
-local function panneau(parent: Instance, position: UDim2, ancre: Vector2, taille: UDim2, couleur: Color3, rayon: number): Frame
-	local f = Ui.nouveau("Frame", { AnchorPoint = ancre, Position = position, Size = taille, BackgroundColor3 = couleur, BorderSizePixel = 0, ZIndex = 7 }, parent)
-	Ui.coin(f, rayon)
-	Ui.contour(f, 3)
-	return f
-end
-
-local GRIS = rgb(74, 78, 94)
-
--- En haut : la zone survolée et une case par zone jusqu'à l'arrivée. À droite : la chance et les gains.
--- Au centre : la ligne d'altitude.
+-- En haut, du texte seulement : la chance en très gros, puis la zone survolée. Au centre : la ligne d'altitude.
 local function tableauDeBord(s, data)
-	local n = data.zone
-	local haut = Ui.nouveau("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.05, 6), Size = UDim2.new(0.5, 0, 0, 92), BackgroundTransparency = 1, ZIndex = 7 }, s.gui)
-	Ui.nouveau("UISizeConstraint", { MaxSize = Vector2.new(470, 92), MinSize = Vector2.new(270, 92) }, haut)
-	local pastille = panneau(haut, UDim2.new(0.5, 0, 0, 29), Vector2.new(0.5, 0.5), UDim2.new(0.86, 0, 0, 56), GRIS, 18)
-	local rang = etiquette(pastille, "", 15, BLANC, UDim2.fromOffset(0, 3), UDim2.new(1, 0, 0, 16))
-	local nom = etiquette(pastille, "", 34, BLANC, UDim2.new(0, 10, 0, 17), UDim2.new(1, -20, 0, 36))
-	local piste = panneau(haut, UDim2.new(0.5, 0, 0, 66), Vector2.new(0.5, 0), UDim2.new(1, 0, 0, 14), rgb(28, 30, 44), 7)
-	local cases = {}
-	for i = 1, n do
-		cases[i] = Ui.nouveau("Frame", { Position = UDim2.new((i - 1) / n, if n <= 30 then 1 else 0, 0, 2), Size = UDim2.new(1 / n, if n <= 30 then -2 else 0, 1, -4), BackgroundColor3 = GRIS, BorderSizePixel = 0 }, piste)
-	end
-
-	local carte = panneau(s.gui, UDim2.new(0.98, 0, 0.36, 0), Vector2.new(1, 0.5), UDim2.fromOffset(148, 122), rgb(30, 32, 46), 16)
-	etiquette(carte, "🍀 CHANCE", 15, rgb(150, 255, 140), UDim2.fromOffset(6, 6), UDim2.new(1, -12, 0, 17))
-	local chance = etiquette(carte, "×" .. fois(Economie.chanceLancer(data.canon, data.valeur, 0, 1)), 30, OR, UDim2.fromOffset(6, 23), UDim2.new(1, -12, 0, 32))
-	etiquette(carte, "💰 GAINS", 15, rgb(150, 230, 255), UDim2.fromOffset(6, 58), UDim2.new(1, -12, 0, 17))
-	local gains = etiquette(carte, "×1", 22, BLANC, UDim2.fromOffset(6, 74), UDim2.new(1, -12, 0, 24))
-	local points = {}
-	for i in data.cerceaux do
-		local p = Ui.nouveau("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, (i - (#data.cerceaux + 1) / 2) * 24, 1, -13), Size = UDim2.fromOffset(15, 15), BackgroundColor3 = GRIS, BorderSizePixel = 0, ZIndex = 2 }, carte)
-		Ui.coin(p, 8)
-		Ui.contour(p, 2.5)
-		points[i] = p
-	end
+	local haut = Ui.nouveau("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.045), Size = UDim2.new(0.7, 0, 0, 150), BackgroundTransparency = 1, ZIndex = 7 }, s.gui)
+	local chance = etiquette(haut, "×" .. fois(Economie.chanceLancer(data.canon, data.valeur, 0, 1)), 78, BLANC, UDim2.new(), UDim2.new(1, 0, 0, 78))
+	etiquette(haut, "CHANCE", 22, BLANC, UDim2.fromOffset(0, 74), UDim2.new(1, 0, 0, 24))
+	local premiere = Progression.zone(1)
+	local nom = etiquette(haut, Ui.majuscules(premiere.nom), 40, premiere.couleur:Lerp(BLANC, 0.2), UDim2.fromOffset(0, 100), UDim2.new(1, 0, 0, 44))
 
 	local ligne = Ui.nouveau("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.new(0.62, 0, 0, 3), BackgroundColor3 = BLANC, BorderSizePixel = 0, ZIndex = 2, Visible = false }, s.gui)
 	-- effacée au centre : elle ne barre pas le personnage
@@ -96,9 +66,7 @@ local function tableauDeBord(s, data)
 	local altitude = etiquette(ligne, "0 m", 26, BLANC, UDim2.new(0, 6, 0, -34), UDim2.fromOffset(120, 30))
 	altitude.TextXAlignment = Enum.TextXAlignment.Left
 
-	local premiere = Progression.zone(1)
-	rang.Text, nom.Text = "PROCHAINE ZONE", premiere.emoji .. " " .. premiere.nom:upper()
-	return { pastille = pastille, rang = rang, nom = nom, cases = cases, chance = chance, gains = gains, points = points, ligne = ligne, altitude = altitude }
+	return { nom = nom, chance = chance, ligne = ligne, altitude = altitude }
 end
 
 -- Gain de la zone franchie : jaillit à côté du personnage et s'envole.
@@ -316,7 +284,7 @@ function Vol.demarrer(data)
 		return t
 	end
 	local caractere = r.Parent :: Model
-	local feu = trainee(r, 1.5, ColorSequence.new(rgb(255, 226, 90), rgb(255, 92, 60)), 0.5)
+	trainee(r, 1.5, ColorSequence.new(rgb(255, 226, 90), rgb(255, 92, 60)), 0.5)
 	local mains = {}
 	for _, nom in { "RightHand", "LeftHand", "Right Arm", "Left Arm" } do
 		local p = caractere:FindFirstChild(nom)
@@ -330,7 +298,7 @@ function Vol.demarrer(data)
 	-- BOUM
 	pantin.mettre("boule", 40)
 	local puissance = if arme then arme.valeur / 20 else 1
-	Ui.son("TONNERRE", 2.5, 0.7)
+	Ui.son("TIR", 3.5, 0.8)
 	Ui.son("VENT", data.duree, 0.35)
 	if not calme then
 		Scene.secouer(s, 1.1 + 0.7 * puissance)
@@ -352,19 +320,13 @@ function Vol.demarrer(data)
 	local xCamera, posee = 0, false
 	local bulleConseil = nil
 
-	-- une zone de plus : bandeau, case, halo et traînées à sa couleur, gains qui s'envolent
+	-- une zone de plus : nom, halo et traînées à sa couleur, gains qui s'envolent
 	local zone, dernierGain, chanceDite, coteGain = 0, 0, Economie.chanceLancer(data.canon, data.valeur, 0, 1), 1
 	local function franchir(i: number)
-		for k = zone + 1, i do
-			bord.cases[k].BackgroundColor3 = Progression.zone(k).couleur
-		end
 		local premiereZone = zone == 0
 		zone = i
 		local z = Progression.zone(i)
-		bord.pastille.BackgroundColor3 = z.couleur
-		bord.rang.Text = ("ZONE %d / %d"):format(i, data.zone)
-		bord.nom.Text = z.emoji .. " " .. z.nom:upper()
-		bord.gains.Text = "×" .. Format.nombre(Progression.multZone(i))
+		bord.nom.Text, bord.nom.TextColor3 = Ui.majuscules(z.nom), z.couleur:Lerp(BLANC, 0.2)
 		for _, trait in mains do
 			trait.Color = ColorSequence.new(z.couleur:Lerp(BLANC, 0.35), z.couleur)
 		end
@@ -378,8 +340,8 @@ function Vol.demarrer(data)
 		if calme then
 			return
 		end
-		Ui.rebond(bord.pastille, 1.35)
-		Ui.son("CLIC", 1, 0.45, 0.8 + 0.7 * i / data.zone)
+		Ui.rebond(bord.nom, 1.35)
+		Ui.son("PASSAGE", 1, 0.35, 0.9 + 0.5 * i / data.zone)
 		s.elan = math.max(s.elan or 0, 0.6)
 		for _, f in halo do
 			f.BackgroundTransparency = 0
@@ -447,9 +409,7 @@ function Vol.demarrer(data)
 						Scene.secouer(s, 0.3)
 						s.elan = 1
 					end
-					bord.points[i].BackgroundColor3 = c.couleur
-					Ui.rebond(bord.points[i], 2)
-					Ui.son("ACCORD", 1, 0.55, 0.9 + 0.12 * serie) -- la note monte à chaque cerceau de suite
+					Ui.son("DING", 1.2, 0.6, 0.9 + 0.12 * serie) -- la note monte à chaque cerceau de suite
 				else
 					serie = 0
 					for _, p in c.cubes do
@@ -557,7 +517,7 @@ end
 -- Arrivée en héros : onde, poussière, dalles fendues.
 function Vol.impact(s, pied: Vector3, pantin)
 	pantin.mettre("heros", 26)
-	Ui.son("PORTE_CLAQUE", 2, 0.7)
+	Ui.son("IMPACT", 2, 0.9, 0.85)
 	if Ui.reduit() then
 		return
 	end
@@ -582,7 +542,6 @@ function Vol.cerceau(data)
 	end
 	v.bonus = data.bonus -- la chance affichée suit à l'image suivante
 	Ui.rebond(v.bord.chance, 1.5)
-	v.bord.points[data.i].BackgroundColor3 = c.couleur
 	Scene.cri(v.s, "CERCEAU ! 🍀 +" .. math.floor(c.bonus * 100 + 0.5) .. " %", 40, c.couleur, UDim2.fromScale(0.5, 0.3), 0.5)
 end
 

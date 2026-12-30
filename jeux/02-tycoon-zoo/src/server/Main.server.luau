@@ -654,7 +654,7 @@ task.spawn(function()
 				for _, b in dossiers[s.terrain]:GetChildren() do
 					if b.Name == "Bouton" then
 						local d = r.Position - b.Position
-						if Vector2.new(d.X, d.Z).Magnitude <= 5.2 and math.abs(d.Y) < 7 then
+						if Vector2.new(d.X, d.Z).Magnitude <= 3.8 and math.abs(d.Y) < 7 then
 							touche = b:GetAttribute("Achat")
 							break
 						end

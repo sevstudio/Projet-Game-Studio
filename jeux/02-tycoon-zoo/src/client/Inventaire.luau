@@ -39,8 +39,7 @@ local majActions -- défini plus bas
 local function dessinerTenu()
 	for _, c in cases do
 		local choisi = c.id ~= nil and c.id == tenu
-		c.contour.Color = if choisi then Ui.OR else Ui.NOIR
-		c.contour.Thickness = if choisi then 4 else 3
+		c.contour.ImageColor3 = if choisi then Ui.OR else Ui.NOIR
 	end
 	majActions()
 end
@@ -71,7 +70,6 @@ end
 
 for i = 1, NB do
 	local b = Ui.nouveau("TextButton", { Text = "", AutoButtonColor = true, BorderSizePixel = 0, BackgroundColor3 = Ui.FOND, Position = UDim2.new((i - 1) / NB, 0, 0, 0), Size = UDim2.new(1 / NB, -4, 1, 0) }, Hud.cases)
-	Ui.coin(b)
 	local contour = Ui.contour(b)
 	local chiffre = Ui.texte(b, tostring(i % 10), 15)
 	chiffre.AutomaticSize = Enum.AutomaticSize.None
@@ -152,18 +150,15 @@ end)
 -------------------------------------------------------------------- Actions sur l'animal tenu
 
 local actions = Ui.nouveau("Frame", { BackgroundColor3 = Ui.FOND, BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, 50), Visible = false }, Hud.actions)
-Ui.coin(actions)
 Ui.contour(actions)
 
 -- Vente : même place, tant qu'on est dans la zone (au-dessus, on verrait mal l'animal porté).
 local vente = Ui.nouveau("Frame", { Size = UDim2.new(1, 0, 0, 118), BackgroundTransparency = 1, Visible = false }, Hud.actions)
 local corps = Ui.nouveau("Frame", { Position = UDim2.fromOffset(8, 18), Size = UDim2.new(1, -16, 1, -18), BackgroundColor3 = Ui.FOND, BorderSizePixel = 0 }, vente)
-Ui.coin(corps)
 Ui.contour(corps)
 local bandeau = Ui.nouveau("Frame", { Size = UDim2.new(1, 0, 0, 34), BackgroundColor3 = Ui.VERT, BorderSizePixel = 0, ZIndex = 2 }, vente)
-Ui.coin(bandeau)
 Ui.contour(bandeau)
-Ui.degrade(bandeau, 0.72)
+Ui.relief(bandeau)
 local titre = Ui.texte(bandeau, "POINT DE VENTE", 22)
 titre.AutomaticSize = Enum.AutomaticSize.None
 titre.Size = UDim2.fromScale(1, 1)

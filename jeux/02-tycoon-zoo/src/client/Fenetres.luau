@@ -270,7 +270,6 @@ function Fenetres.stand()
 			local espece = Especes.parId[Economie.especeDe(rang, i)]
 			local connu = vus(etat.index, espece.id) > 0
 			local case = Ui.nouveau("Frame", { BackgroundColor3 = r.couleur:Lerp(Color3.new(), 0.4), BorderSizePixel = 0, Position = UDim2.new(0.26 + (i - 1) * 0.245, 3, 0, 38), Size = UDim2.new(0.245, -9, 0, 102), ZIndex = 2 }, carte)
-			Ui.coin(case)
 			Ui.contour(case)
 			local v = Ui.miniature(case, espece.id, not connu)
 			v.AnchorPoint, v.Position, v.Size = Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 17), UDim2.fromOffset(66, 66)
@@ -290,10 +289,10 @@ end
 -- Haltères et canons : deux onglets, une rangée de cartes à faire défiler (celui qu'on a, puis les suivants).
 local APERCU = 12
 local RAYONS = {
-	{ nom = "Haltères", icone = "force", couleur = Ui.TURQUOISE, attribut = "haltere", liste = Progression.HALTERES, modele = Modeles.haltere, demande = "acheterHaltere", effet = function(h)
+	{ nom = "Haltères", icone = "force", couleur = Ui.TURQUOISE, attribut = "haltere", liste = Progression.HALTERES, demande = "acheterHaltere", effet = function(h)
 		return "+" .. Format.nombre(h.gain) .. " XP"
 	end },
-	{ nom = "Canons", icone = "oeuf", couleur = Ui.VIOLET, attribut = "canon", liste = Progression.CANONS, modele = Modeles.canon, demande = "acheterCanon", effet = function(k)
+	{ nom = "Canons", icone = "oeuf", couleur = Ui.VIOLET, attribut = "canon", liste = Progression.CANONS, demande = "acheterCanon", effet = function(k)
 		return "Chance ×" .. Format.chance(k.chance)
 	end },
 }
@@ -302,21 +301,9 @@ local rayon = 1
 -- Haltère ou canon en 3D ; icône si le modèle manque.
 local function vitrine(parent: Instance, r, rang: number)
 	local cadre = Ui.nouveau("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(6, 48), Size = UDim2.new(1, -12, 1, -148), ZIndex = 2 }, parent)
-	local morceaux = r.modele(rang)
-	if not morceaux then
+	if not Modeles.vue(cadre, r.attribut, rang) then
 		Ui.icone(cadre, r.icone, 96)
-		return
 	end
-	local v = Ui.nouveau("ViewportFrame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Ambient = rgb(185, 185, 195), LightDirection = Vector3.new(-1, -2, 1) }, cadre)
-	local modele = Ui.nouveau("Model", {}, v)
-	for _, p in morceaux do
-		p.piece.CFrame = p.cf
-		p.piece.Parent = modele
-	end
-	local centre, boite = modele:GetBoundingBox()
-	local camera = Ui.nouveau("Camera", { FieldOfView = 30 }, v)
-	camera.CFrame = CFrame.lookAt(centre.Position + Vector3.new(0.55, 0.4, -1).Unit * boite.Magnitude * 1.3, centre.Position)
-	v.CurrentCamera = camera
 end
 
 -- n : ouvre directement ce rayon (étals du marché).
@@ -350,8 +337,7 @@ function Fenetres.boutique(n: number?)
 			etiquette(carte, objet.nom, 20, UDim2.fromOffset(6, 5), UDim2.new(1, -12, 0, 24))
 			etiquette(carte, i .. " / " .. #r.liste, 13, UDim2.fromOffset(6, 29), UDim2.new(1, -12, 0, 16))
 			vitrine(carte, r, i)
-			local bulle = Ui.nouveau("Frame", { BackgroundColor3 = Color3.new(), BackgroundTransparency = 0.45, BorderSizePixel = 0, Position = UDim2.new(0, 8, 1, -96), Size = UDim2.new(1, -16, 0, 28), ZIndex = 3 }, carte)
-			Ui.coin(bulle, 14)
+			local bulle = Ui.nouveau("Frame", { BackgroundColor3 = Color3.new(), BackgroundTransparency = 0.45, BorderSizePixel = 0, Position = UDim2.new(0, 8, 1, -98), Size = UDim2.new(1, -16, 0, 28), ZIndex = 3 }, carte)
 			etiquette(bulle, r.effet(objet), 17, UDim2.fromOffset(6, 3), UDim2.new(1, -12, 1, -6))
 			-- on achète dans l'ordre : seul le suivant est à vendre
 			local assez = i == rang + 1 and argent >= objet.prix
@@ -411,9 +397,9 @@ function Fenetres.index()
 		end
 		local hauteur = math.min(316, Ui.gui.AbsoluteSize.Y * 0.96 - 96)
 		local cadre = vide(c, hauteur)
-		-- téléphone : cartes basses, portrait à gauche, pour laisser les trois tailles visibles
+		-- téléphone : cartes basses, portrait à gauche, pour laisser les quatre tailles visibles
 		local bas = hauteur < 300
-		local hautCarte, pasTaille = if bas then 62 else 134, if bas then 27 else 35
+		local hautCarte, pasTaille = if bas then 62 else 134, 27
 		local _, regler = Ui.barre(Ui.nouveau("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 24) }, cadre), Ui.VERT, 22)
 		regler(total / #Especes, ("Découverts : %d / %d"):format(total, #Especes))
 
@@ -426,7 +412,6 @@ function Fenetres.index()
 		local montrer
 		local function detail(espece, connu: boolean)
 			local fiche = Ui.nouveau("Frame", { Name = "Fiche", BackgroundColor3 = Ui.CASE, BorderSizePixel = 0, Position = UDim2.fromOffset(3, hautCarte + 12), Size = UDim2.new(1, -6, 1, -hautCarte - 15) }, droite)
-			Ui.coin(fiche)
 			Ui.contour(fiche)
 			etiquette(fiche, ("%s : %d / %d variantes"):format(if connu then espece.nom else "???", vus(etat.index, espece.id), NB_VARIANTES), 16, UDim2.fromOffset(8, 3), UDim2.new(1, -16, 0, 20))
 			-- une ligne par taille, une pastille par matière
@@ -437,8 +422,7 @@ function Fenetres.index()
 					local vu = etat.index[espece.id .. ";" .. t .. ";" .. m] == true
 					local matiere = Variantes.MATIERES[m]
 					local case = Ui.nouveau("Frame", { BackgroundColor3 = if vu then matiere.couleur else matiere.couleur:Lerp(Ui.FOND, 0.78), BorderSizePixel = 0, Position = UDim2.new(0.17 + (k - 1) * 0.83 / #MATIERES, 0, 0, y), Size = UDim2.new(0.83 / #MATIERES, -5, 0, pasTaille - 6) }, fiche)
-					Ui.coin(case, 6)
-					Ui.contour(case, 2)
+							Ui.contour(case, 2)
 					etiquette(case, if vu then matiere.nom else "?", 12, UDim2.fromOffset(1, 3), UDim2.new(1, -2, 1, -6))
 				end
 			end
@@ -455,7 +439,6 @@ function Fenetres.index()
 				local connu = vus(etat.index, espece.id) > 0
 				local r = Reglages.RARETES[rang]
 				local carte = Ui.nouveau("TextButton", { Text = "", AutoButtonColor = true, BackgroundColor3 = if connu then r.couleur:Lerp(Color3.new(), 0.35) else Ui.CASE, BorderSizePixel = 0, Position = UDim2.new((rang - 1) / 3, 3, 0, 3), Size = UDim2.new(1 / 3, -6, 0, hautCarte) }, droite)
-				Ui.coin(carte)
 				Ui.contour(carte, if rang == especeIndex then 4 else 3, if rang == especeIndex then Ui.OR else nil)
 				local v = Ui.miniature(carte, espece.id, not connu)
 				local nom = if connu then espece.nom else "???"
@@ -480,7 +463,6 @@ function Fenetres.index()
 		end
 		for i, zone in ZONES do
 			local b = Ui.nouveau("TextButton", { Text = "", AutoButtonColor = true, BorderSizePixel = 0, LayoutOrder = i, Size = UDim2.new(1, 0, 0, 44) }, liste)
-			Ui.coin(b)
 			Ui.contour(b)
 			etiquette(b, zone.emoji, 22, UDim2.fromOffset(3, 8), UDim2.fromOffset(28, 28))
 			etiquette(b, zone.nom, 15, UDim2.fromOffset(33, 5), UDim2.new(1, -37, 0, 18)).TextXAlignment = Enum.TextXAlignment.Left

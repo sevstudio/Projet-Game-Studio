@@ -42,21 +42,16 @@ local ZONES = {
 	{ x1 = 6, x2 = 42, z1 = 74, z2 = 150, bouton = Vector3.new(14, 0, 66) },
 }
 
-local function bouton(dossier, position: Vector3, achat: string, nom: string, prix: number)
-	-- gros galet bombé dans un anneau ; le client le passe au vert quand on peut payer
-	for k, l in { 11.6, 10.6 } do
-		local anneau = Voxel.deco(dossier, "SocleBouton", V(0.5, l, l), CFrame.new(position + V(0, 0.2 + k * 0.15, 0)) * CFrame.Angles(0, 0, math.pi / 2), if k == 1 then C.noir else C.blanc)
-		anneau.Shape = Enum.PartType.Cylinder
-	end
-	local p = Voxel.deco(dossier, "Bouton", V(9.4, 2.2, 9.4), position + V(0, 0.75, 0), rgb(140, 144, 156))
-	p.Material = Enum.Material.SmoothPlastic
-	local forme = Instance.new("SpecialMesh")
-	forme.MeshType = Enum.MeshType.Sphere
-	forme.Parent = p
+local function bouton(dossier, position: Vector3, achat: string, nom: string, prix: number, rang: number?)
+	-- petite dalle voxel posée au sol ; le client passe sa plaque au vert quand on peut payer
+	Blocs.village(dossier, "v_bouton", CFrame.new(position + V(0, 0.2, 0)), false, 0.8)
+	local p = Voxel.brique(dossier, "Bouton", V(4.4, 0.5, 4.4), position + V(0, 0.7, 0), rgb(140, 144, 156))
+	p.CanCollide = false
 	p:SetAttribute("Achat", achat)
 	p:SetAttribute("Nom", nom)
 	p:SetAttribute("Prix", prix)
 	p:SetAttribute("Bloque", false)
+	p:SetAttribute("Rang", rang) -- haltère ou canon vendu : le client le montre en 3D
 	local label = Construction.etiquette(p, nom .. "\n" .. Format.argent(prix), 5, 60) -- le client agrandit la portée du seul achat visé
 	label.Name = "Texte"
 	CollectionService:AddTag(p, "BoutonAchat")
@@ -65,171 +60,49 @@ end
 
 ----------------------------------------------------------------------------- Biomes des zones
 
-local BIOMES = {
-	prairie = {
-		sols = { rgb(112, 222, 62), rgb(92, 204, 52), rgb(140, 234, 74) },
-		cloture = rgb(176, 116, 66),
-		arbres = { "pomme", "chene", "cerisier", "pomme", "chene" },
-		rocher = C.gris,
-		brin = C.herbeFonce,
-		bord = C.sable,
-	},
-	foret = {
-		sols = { rgb(46, 138, 58), rgb(38, 118, 50), rgb(122, 92, 58) },
-		cloture = rgb(112, 76, 48),
-		arbres = { "sapin", "sapin", "champignon", "sapin", "bouleau" },
-		rocher = rgb(112, 128, 112),
-		brin = rgb(72, 176, 70),
-		bord = rgb(112, 128, 112),
-	},
-	cristal = {
-		sols = { rgb(112, 92, 206), rgb(92, 74, 180), rgb(140, 118, 232) },
-		cloture = rgb(130, 232, 255),
-		arbres = { "lueur", "lueur", "lueur", "lueur", "lueur" },
-		rocher = rgb(86, 56, 154),
-		brin = C.cyan,
-		bord = rgb(58, 40, 112),
-	},
-}
+-- Lumières qui flottent dans l'enclos (le reste est dans les meshes de outils-3d/voxel_enclos.py).
+local POUSSIERES = { foret = C.jaune, cristal = C.cyan }
 
--- Un biome complet : sol, clôture, relief, mare, abri, mangeoire, arbres, rochers, fleurs.
+-- Clôture en dur : on entre par le portail. cotes = { x, z, longueur x, longueur z }
+local function clore(m, c: Vector3, l: number, pr: number, devant: { { number } })
+	local cotes = { { 0, pr / 2, l, 1.6 }, { l / 2, 0, 1.6, pr }, { -l / 2, 0, 1.6, pr } }
+	for _, e in table.move(devant, 1, #devant, 4, cotes) do
+		Blocs.mur(m, V(e[3], 5, e[4]), CFrame.new(c + V(e[1], 2.5, e[2])))
+	end
+end
+
+-- Un biome complet : pelouse en damier et chemin, portail, barrières, abri, mare, arbres, mangeoire.
 local function biome(dossier, o: Vector3, zone, theme: string, rng: Random)
-	local b = BIOMES[theme] or BIOMES.prairie
+	local nom = if theme == "foret" or theme == "cristal" then theme else "prairie"
 	local l, pr = zone.x2 - zone.x1, zone.z2 - zone.z1
-	local coin = o + V(zone.x1, 0, zone.z1) -- avant gauche ; tout est placé à partir de là
-	local function q(x, z, y: number?)
-		return coin + V(x, y or 0.4, z)
+	local c = o + V((zone.x1 + zone.x2) / 2, 0.1, (zone.z1 + zone.z2) / 2)
+	local m = Voxel.modele(dossier, "Biome", c)
+	Blocs.village(m, "e_sol_" .. nom, CFrame.new(c), false)
+	Blocs.village(m, "e_avant_" .. nom, CFrame.new(c - V(0, 0, pr / 2)))
+	Blocs.village(m, "e_fond_" .. nom, CFrame.new(c + V(0, 0, pr / 2)))
+	Blocs.village(m, "e_decor_" .. nom, CFrame.new(c + V(0, 0.2, 0)))
+	for _, cote in { -1, 1 } do
+		Blocs.village(m, "e_cote_" .. nom, CFrame.new(c + V(cote * l / 2, 0, 0)))
 	end
-	local m = Voxel.modele(dossier, "Biome", q(l / 2, pr / 2, 0))
-
-	for ix = 0, 3 do
-		for iz = 0, 7 do
-			local teinte = b.sols[rng:NextInteger(1, 2) + (if rng:NextNumber() < 0.15 then 1 else 0)]
-			Voxel.brique(m, "SolZone", V(l / 4, 0.2, pr / 8), q((ix + 0.5) * l / 4, (iz + 0.5) * pr / 8, 0.3), teinte)
-		end
-	end
-
-	-- clôture, ouverte de 8 studs sur le devant
-	for _, s in { { 0, 0, l / 2 - 4, 0 }, { l / 2 + 4, 0, l, 0 }, { 0, pr, l, pr }, { 0, 0, 0, pr }, { l, 0, l, pr } } do
-		Voxel.barriere(m, q(s[1], s[2]), q(s[3], s[4]), b.cloture)
-	end
-	for _, x in { l / 2 - 4, l / 2 + 4 } do
-		Voxel.brique(m, "Portique", V(1.6, 7, 1.6), q(x, 0, 3.9), b.cloture)
-	end
-	Voxel.deco(m, "Portique", V(10, 1.6, 1.8), q(l / 2, 0, 8), b.cloture)
-
-	-- relief en terrasses dans les deux coins du fond
-	for _, s in { { 0, 1 }, { l, -1 } } do
-		local x, sens = s[1], s[2]
-		Voxel.brique(m, "Butte", V(8, 1.6, 8), q(x + sens * 4.5, pr - 4.5, 1.2), b.sols[1]:Lerp(C.noir, 0.2))
-		Voxel.brique(m, "Butte", V(5, 1.6, 5), q(x + sens * 3, pr - 3, 2.8), b.sols[2])
-		Voxel.rocher(m, q(x + sens * 3, pr - 3, 3.6), 0.7, b.rocher, rng)
-	end
-
-	Voxel.mare(m, q(9, pr - 15, 0), 11, 12, b.bord, rng)
-
-	-- abri au toit en escalier, avec sa litière
-	local a = q(l - 10, pr - 12)
-	Voxel.deco(m, "Paille", V(10, 0.3, 9), a + V(0, 0.15, 0), C.paille)
-	for _, x in { -5, 5 } do
-		for _, z in { -4.5, 4.5 } do
-			Voxel.deco(m, "Pilier", V(1, 7, 1), a + V(x, 3.5, z), C.boisFonce)
-		end
-	end
-	local toit = if theme == "cristal" then C.violet elseif theme == "foret" then C.sapin else C.rouge
-	for k = 0, 2 do
-		Voxel.deco(m, "Toit", V(13 - k * 3.6, 1.2, 12), a + V(0, 7.4 + k * 1.2, 0), toit:Lerp(C.blanc, k * 0.15))
-	end
-
-	-- mangeoire remplie
-	local g = q(l - 4.5, 36)
-	Voxel.deco(m, "Mangeoire", V(3, 1.8, 7), g + V(0, 0.9, 0), C.bois)
-	Voxel.deco(m, "Nourriture", V(2.2, 0.6, 6), g + V(0, 2, 0), if theme == "cristal" then C.cyan else C.paille)
-	for k = -1, 1 do
-		Voxel.deco(m, "Fruit", V(1, 1, 1), g + V(0, 2.6, k * 1.8), if theme == "cristal" then C.rose else C.rouge)
-	end
-
-	for k, p in { q(4, 16), q(l - 4, 20), q(4, 34), q(l - 4, 50), q(4, pr - 30) } do
-		Voxel.arbre(m, p, b.arbres[k], rng:NextNumber(0.65, 0.9), rng)
-	end
-	for _, p in { q(4, 7), q(l - 5, 7), q(4, 50), q(l - 4, pr - 26), q(17, pr - 4) } do
-		Voxel.rocher(m, p, rng:NextNumber(0.5, 0.9), b.rocher, rng)
-	end
-
-	for k = 1, 14 do
-		local cote = if k % 2 == 0 then rng:NextNumber(2, 9) else rng:NextNumber(l - 9, l - 2)
-		local p = q(cote, rng:NextNumber(4, pr - 4))
-		if theme == "cristal" and k % 3 == 0 then
-			Voxel.cristal(m, p, rng:NextNumber(0.25, 0.5), if k % 2 == 0 then C.cyan else C.rose, rng)
-		elseif theme == "foret" and k % 4 == 0 then
-			Voxel.arbre(m, p, "champignon", 0.25, rng)
-		elseif k % 2 == 0 and theme ~= "cristal" then
-			Voxel.fleur(m, p, nil, rng)
-		else
-			Voxel.herbe(m, p, b.brin, rng)
-		end
-	end
-
-	-- détails propres au biome
-	if theme == "prairie" then
-		for _, p in { q(l - 5, 62), q(l - 8, 62), q(l - 6.5, 62, 2.9) } do
-			Voxel.deco(m, "Botte", V(2.8, 2.4, 2.4), p + V(0, 1.2, 0), C.paille)
-		end
-		local axe = q(5, 24, 7.4)
-		Voxel.deco(m, "Mat", V(1, 7, 1), q(5, 24, 3.9), C.blanc)
-		for k = 0, 3 do
-			local aile = Voxel.deco(m, "Aile", V(1, 3.6, 0.3), CFrame.new(axe + V(0, 0, -0.8)) * CFrame.Angles(0, 0, k * math.pi / 2) * CFrame.new(0, 2, 0), if k % 2 == 0 then C.rouge else C.blanc)
-			Voxel.anime(aile, "Tourne", 0, { Axe = axe })
-		end
-	elseif theme == "foret" then
-		for _, p in { q(7, 58), q(l - 7, 14) } do
-			Voxel.deco(m, "Souche", V(3, 2, 3), p + V(0, 1, 0), C.boisFonce)
-			Voxel.deco(m, "Coupe", V(2.4, 0.3, 2.4), p + V(0, 2.1, 0), C.creme)
-		end
-		Voxel.deco(m, "Tronc", V(9, 2, 2), CFrame.new(q(l - 9, 28, 1.4)) * CFrame.Angles(0, 0.7, 0), C.bois)
+	clore(m, c, l, pr, { { -11.7, -pr / 2, 12.6, 1.6 }, { 11.7, -pr / 2, 12.6, 1.6 }, { 8.4, 33, 14, 1 }, { 15.2, 28, 1, 11 } })
+	if POUSSIERES[nom] then
 		for k = 1, 8 do
-			local luciole = Voxel.neon(m, "Luciole", V(0.5, 0.5, 0.5), q(rng:NextNumber(3, l - 3), rng:NextNumber(6, pr - 6), rng:NextNumber(4, 9)), C.jaune)
-			Voxel.anime(luciole, "Flotte", k, { Ampleur = 1.2 })
-		end
-	else
-		for _, p in { q(5, 56), q(l - 6, 13), q(l / 2, pr - 4) } do
-			Voxel.cristal(m, p, 0.8, if rng:NextNumber() < 0.5 then C.cyan else C.rose, rng)
-		end
-		for k = 1, 8 do
-			local eclat = Voxel.neon(m, "Poussiere", V(0.7, 0.7, 0.7), q(rng:NextNumber(3, l - 3), rng:NextNumber(6, pr - 6), rng:NextNumber(5, 11)), C.cyan)
-			Voxel.anime(eclat, "Flotte", k, { Ampleur = 1.5 })
+			local p = c + V(rng:NextNumber(3 - l / 2, l / 2 - 3), rng:NextNumber(4, 11), rng:NextNumber(6 - pr / 2, pr / 2 - 6))
+			Voxel.anime(Voxel.neon(m, "Poussiere", V(0.6, 0.6, 0.6), p, POUSSIERES[nom]), "Flotte", k, { Ampleur = 1.4 })
 		end
 	end
 end
 
 -- Zone pas encore ouverte : un chantier.
 local function chantier(dossier, o: Vector3, zone, numero: number)
-	local milieu = (zone.x1 + zone.x2) / 2
-	local c = o + V(milieu, 0, zone.z1)
+	local l, pr = zone.x2 - zone.x1, zone.z2 - zone.z1
+	local c = o + V((zone.x1 + zone.x2) / 2, 0.1, (zone.z1 + zone.z2) / 2)
 	local m = Voxel.modele(dossier, "Chantier", c)
-	for _, x in { zone.x1, zone.x2 } do
-		Voxel.barriere(m, o + V(x, 0, zone.z1), o + V(x, 0, zone.z2), C.orange)
-	end
-	Voxel.barriere(m, o + V(zone.x1, 0, zone.z2), o + V(zone.x2, 0, zone.z2), C.orange)
-	Voxel.brique(m, "Terre", V(26, 0.4, 40), c + V(0, 0.4, 34), C.terre)
-	for k = -8, 8 do
-		Voxel.deco(m, "Ruban", V(2, 1, 0.6), c + V(k * 2, 2.4, 3), if k % 2 == 0 then C.jaune else C.noir)
-	end
-	for _, x in { -17, 17 } do
-		Voxel.deco(m, "Pied", V(1, 3, 1), c + V(x, 1.5, 3), C.gris)
-	end
-	for _, d in { V(-9, 2, 24), V(-4, 2, 26), V(-7, 5, 25), V(9, 2, 44) } do
-		Voxel.brique(m, "Caisse", V(4, 4, 4), c + d, C.bois)
-		Voxel.deco(m, "Latte", V(4.2, 0.6, 4.2), c + d, C.boisFonce)
-	end
-	-- petite grue
-	Voxel.brique(m, "Grue", V(2, 22, 2), c + V(10, 11, 30), C.jaune)
-	Voxel.deco(m, "Grue", V(18, 1.6, 1.6), c + V(3, 22, 30), C.jaune)
-	Voxel.deco(m, "Cable", V(0.3, 9, 0.3), c + V(-5, 17, 30), C.noir)
-	Voxel.anime(Voxel.deco(m, "Charge", V(3.5, 3, 3.5), c + V(-5, 11, 30), C.rouge), "Flotte", numero, { Ampleur = 1.4 })
-	Blocs.village(m, "v_panneau_chantier", CFrame.new(c + V(0, 0, 8)) * DOS)
-	local f = Blocs.texte(m, V(13.4, 5.4, 1.5), CFrame.new(c + V(0, 6, 8)))
-	Construction.ecrire(f, Enum.NormalId.Front, "Enclos " .. numero .. "\nà construire")
+	Blocs.village(m, "e_chantier", CFrame.new(c))
+	clore(m, c, l, pr, { { 0, -pr / 2, l, 1.6 } })
+	local p = c + V(0, 0, 8 - pr / 2)
+	Blocs.village(m, "v_panneau_chantier", CFrame.new(p) * DOS)
+	Construction.ecrire(Blocs.texte(m, V(13.4, 5.4, 1.5), CFrame.new(p + V(0, 6, 0))), Enum.NormalId.Front, "Enclos " .. numero .. "\nà construire")
 end
 
 ----------------------------------------------------------------------------- Coin haltère
@@ -270,7 +143,8 @@ local function coinHaltere(dossier, o: Vector3, i: number, rang: number)
 	local pied = CFrame.new(c + V(9.6, 0.25, 1.5)) * CFrame.Angles(0, 0.3, 0)
 	Blocs.village(m, "v_panneau_haltere", pied * DOS)
 	local f = Blocs.texte(m, V(6, 2, 1.5), pied * CFrame.new(0, 3.75, 0))
-	Construction.ecrire(f, Enum.NormalId.Front, h.nom .. "\n+" .. Format.nombre(h.gain) .. " XP par levée", C.jaune)
+	local t = Construction.ecrire(f, Enum.NormalId.Front, h.nom .. "\n+" .. Format.nombre(h.gain) .. " XP par levée\n" .. Reglages.FORCE_PAR_ZONE .. " niveaux = +1 zone", C.jaune)
+	t.Size = UDim2.fromScale(1, 0.84) -- trois lignes : le cadre du panneau mordait la dernière
 end
 
 ----------------------------------------------------------------------------------- Façade
@@ -385,7 +259,7 @@ function Zoo.construire(dossier: Folder, i: number, profil, proprietaire: Player
 	for achat, b in { haltere = { BOUTON_HALTERE, Progression.HALTERES }, canon = { BOUTON_CANON, Progression.CANONS } } do
 		local suivant = b[2][profil[achat] + 1]
 		partie(dossier, parties, "bouton" .. achat, if suivant then suivant.id else nil, function(d)
-			bouton(d, o + b[1], achat, suivant.nom, suivant.prix)
+			bouton(d, o + b[1], achat, suivant.nom, suivant.prix, profil[achat] + 1)
 		end)
 	end
 	partie(dossier, parties, "boutonAffiche", if profil.affiche < Reglages.AFFICHE_MAX then profil.affiche else nil, function(d)

@@ -52,34 +52,35 @@ end
 
 ------------------------------------------------------------------------- Aire, chemin et nid
 
+-- Piste, bordures, aire, chemin et mâts : meshes de outils-3d/voxel_enclos.py, teintés par partie.
 local function aire(z, parent)
-	local accent = z.accent
-	for _, c in { { 30, 0.5, BLANC }, { 26, 0.7, accent }, { 18, 0.9, BLANC }, { 10, 1.1, accent } } do
-		boite(z, parent, Voxel.deco, V(0, c[2] / 2, 0), V(c[1], c[2], c[1]), c[3])
+	local accent, piste = z.accent, z.B.piste
+	local couleurs = {}
+	for i, c in piste do
+		couleurs[i] = Blocs.couleur(c, z)
 	end
-	for _, x in { -17, 17 } do
-		for _, pz in { -17, 17 } do
-			boite(z, parent, Voxel.deco, V(x, 4, pz), V(0.8, 8, 0.8), BLANC)
-			boite(z, parent, Voxel.deco, V(x + 1.9, 6.6, pz), V(3, 2.4, 0.3), accent)
-		end
+	local base = {
+		accent = accent, blanc = BLANC, mur = z.mur, murClair = z.mur:Lerp(BLANC, 0.28), sol = z.sol,
+		lueur = accent:Lerp(BLANC, 0.35),
+	}
+	local function pieces(id: string, x: number, y: number, pz: number, tour: number, rang: number)
+		local t = table.clone(base)
+		t.base = couleurs[rang % #couleurs + 1]
+		t.clair = if #couleurs == 2 then couleurs[2] else t.base:Lerp(BLANC, 0.2)
+		t.fonce = t.base:Lerp(NOIR, 0.16)
+		Blocs.village(parent, id, z.origine * CFrame.new(x, y, pz) * CFrame.Angles(0, tour, 0), false, 1, t)
 	end
-	for i, pz in { -22, -29, -36 } do
-		boite(z, parent, Voxel.deco, V(0, 0.35, pz), V(10, 0.5, 5), if i == 2 then accent else BLANC)
+	for i = 0, 7 do -- la piste fait 240 studs : 8 travées de 30
+		local pz = 105 - 30 * i
+		pieces("s_dalle", 0, 0.1, pz, 0, if #couleurs > 2 then i else 0)
+		pieces("s_bordure", 21.6, 0, pz, 0, 0)
+		pieces("s_bordure", -21.6, 0, pz, math.pi, 0)
 	end
-	for _, x in { -8, 8 } do
-		for _, pz in { -22, -36 } do
-			boite(z, parent, Voxel.deco, V(x, 1.2, pz), V(1.6, 2.4, 1.6), z.mur)
-			boite(z, parent, Voxel.neon, V(x, 3, pz), V(1.4, 1.2, 1.4), accent)
-		end
-	end
+	pieces("s_chemin", 0, 0.45, -30.5, 0, 0)
+	pieces("s_aire", 0, 0.5, 0, 0, 0)
+	pieces("s_mats", 0, 0.3, 0, 0, 0)
 	-- nid : la maman et l'œuf sont posés par la chasse, le décor laisse 36 × 36 libres autour
 	Blocs.poser(parent, Recettes.place.p_nid, z.origine * CFrame.new(0, 0.1, -60), 1, { id = "p_nid" })
-	-- damier de la piste : la deuxième couleur, une dalle sur deux
-	local piste = z.B.piste
-	for i = 0, 11 do
-		local c = piste[if #piste == 2 then 2 else i % #piste + 1]
-		boite(z, parent, Voxel.deco, V(if #piste > 2 then 0 elseif i % 2 == 0 then 10 else -10, 0.2, 110 - 20 * i), V(if #piste > 2 then 40 else 20, 0.2, 20), Blocs.couleur(c, z))
-	end
 	if z.B.grille then
 		for pz = -120, 80, 40 do
 			boite(z, parent, Voxel.neon, V(0, 0.4, pz), V(88, 0.2, 0.8), accent)

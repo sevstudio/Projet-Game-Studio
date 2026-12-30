@@ -1,6 +1,6 @@
 --[[
 	Rôle    : la maman endormie et ses œufs. Œuf d'un palier (modèle de Creature, doublé de voxels pour se
-	          fissurer et éclater) ; légendaire de la zone, couchée derrière le nid, qui respire. Chez ce
+	          fissurer, s'ouvrir et éclater) ; animal en boule qui se redresse ; légendaire de la zone, couchée derrière le nid, qui respire. Chez ce
 	          joueur seulement, du décollage au retour au zoo.
 	Origine : ÉCRIT
 	Auteur  : Romain Lesur
@@ -13,7 +13,6 @@ local Shared = ReplicatedStorage.Shared
 local Creature = require(Shared.Creature) :: any
 local Economie = require(Shared.Economie)
 local Piste = require(Shared.Piste)
-local Progression = require(Shared.Progression)
 local Ui = require(script.Parent.Ui)
 
 local Nid = {}
@@ -24,60 +23,53 @@ local HAUT = Vector3.yAxis
 
 ------------------------------------------------------------------------------------ L'œuf
 
-local PAS = 0.42
-local RAYON = V(1.5, 1.95, 1.5)
-
-local function dedans(v: Vector3): boolean
-	local n = v / RAYON
-	return n:Dot(n) <= 1
-end
-
--- Couleurs des voxels par palier ; la zone donne l'autre couleur.
-local CORPS = { rgb(255, 246, 226), rgb(255, 246, 226), rgb(190, 235, 255), rgb(255, 204, 60), rgb(255, 120, 220) }
+local PAS = 0.32 -- taille d'un voxel de coquille
+local HAUTEUR = 3.9
 
 -- Œuf de `palier` (1 à 5) de la zone, au centre du monde : Nid.poser le place. 3,9 studs de haut à l'échelle 1.
--- Rend { voxels = { p, repos (depuis le centre), vu } , modele?, rel }.
-function Nid.oeuf(parent: Instance, zone: number, palier: number): any
-	local teinte = Progression.zone(zone).couleur
-	local corps = CORPS[palier]
-	local oeuf = { voxels = {} } :: any
-	if Creature.oeuf then
-		local ok, m = pcall(Creature.oeuf, CFrame.identity, zone, palier, parent)
-		if ok and m then
-			local boite, dim = m:GetBoundingBox()
-			m:ScaleTo(m:GetScale() * 2 * RAYON.Y / dim.Y)
-			boite, dim = m:GetBoundingBox()
-			oeuf.modele = m
-			oeuf.rel = CFrame.new(-(boite.Position - HAUT * (dim.Y / 2))) * m:GetPivot()
-			oeuf.taille = m:GetScale()
-		else
-			warn("Nid, œuf : " .. tostring(m))
-		end
+-- coquille : il va éclore ; on le double de voxels à ses couleurs, invisibles jusqu'à la casse.
+-- Rend { voxels = { p, repos (depuis le pied), n (-1 à 1 dans la coquille), vu }, modele, rel }.
+function Nid.oeuf(parent: Instance, zone: number, palier: number, coquille: boolean?): any
+	local m = Creature.oeuf(CFrame.identity, zone, palier, parent)
+	local boite, dim = m:GetBoundingBox()
+	m:ScaleTo(m:GetScale() * HAUTEUR / dim.Y)
+	boite, dim = m:GetBoundingBox()
+	local pied = boite.Position - HAUT * (dim.Y / 2)
+	local oeuf = { voxels = {}, modele = m, rel = CFrame.new(-pied) * m:GetPivot(), taille = m:GetScale() } :: any
+	if not coquille then
+		return oeuf
 	end
-	for ix = -4, 4 do
-		for iy = -5, 5 do
-			for iz = -4, 4 do
+	local roles = {}
+	for _, p in m:GetChildren() do
+		roles[p:GetAttribute("Role") or "autre"] = p
+	end
+	local corps = roles.base or m.PrimaryPart
+	local clair, fonce = if roles.clair then roles.clair.Color else corps.Color, if roles.fonce then roles.fonce.Color else corps.Color
+	local rayon, centre = corps.Size / 2, corps.Position - pied
+	local function dedans(v: Vector3): boolean
+		local n = v / rayon
+		return n:Dot(n) <= 1
+	end
+	local nb = rayon / PAS
+	for ix = -math.ceil(nb.X), math.ceil(nb.X) do
+		for iy = -math.ceil(nb.Y), math.ceil(nb.Y) do
+			for iz = -math.ceil(nb.Z), math.ceil(nb.Z) do
 				local v = V(ix, iy, iz) * PAS
-				local bord = dedans(v) and not (
-					dedans(v + Vector3.xAxis * PAS) and dedans(v - Vector3.xAxis * PAS)
-					and dedans(v + HAUT * PAS) and dedans(v - HAUT * PAS)
-					and dedans(v + Vector3.zAxis * PAS) and dedans(v - Vector3.zAxis * PAS))
-				if bord then
-					local bande = math.abs(iy - math.abs((ix + iz) % 4 - 2) + 1) < 1
-					local tache = (ix * 7 + iy * 13 + iz * 5) % 11 == 0
+				if dedans(v) and not (dedans(v + V(math.sign(ix), 0, 0) * PAS) and dedans(v + V(0, math.sign(iy), 0) * PAS) and dedans(v + V(0, 0, math.sign(iz)) * PAS)) then
+					local n = v / rayon
+					local bas = n.Y < -0.3 + 0.14 * (if (ix + iz) % 4 < 2 then 1 else -1)
 					local p = Ui.nouveau("Part", {
 						Anchored = true,
 						CanCollide = false,
 						CanQuery = false,
 						CanTouch = false,
 						CastShadow = false,
-						Material = if palier == 5 and bande then Enum.Material.Neon else Enum.Material.Plastic,
-						TopSurface = Enum.SurfaceType.Studs,
+						Material = Enum.Material.Plastic,
 						Size = Vector3.one * PAS,
-						Color = if bande then teinte elseif tache then teinte:Lerp(BLANC, 0.3) else corps,
-						Transparency = if oeuf.modele then 1 else 0, -- doublure du modèle : n'apparaît qu'à la casse
+						Color = if bas then clair elseif (ix * 7 + iy * 13 + iz * 5) % 11 == 0 then fonce else corps.Color,
+						Transparency = 1,
 					}, parent)
-					table.insert(oeuf.voxels, { p = p, repos = v, vu = not oeuf.modele, gonfle = 1 })
+					table.insert(oeuf.voxels, { p = p, repos = centre + v, n = n, vu = false })
 				end
 			end
 		end
@@ -95,48 +87,88 @@ function Nid.poser(oeuf, pied: CFrame, echelle: number)
 	end
 	oeuf.echelle = echelle
 	for _, v in oeuf.voxels do
-		if v.vu then
-			v.p.Size = Vector3.one * PAS * echelle * v.gonfle
-			v.p.CFrame = pied * CFrame.new((v.repos * v.gonfle + HAUT * RAYON.Y) * echelle)
+		if v.vu and not v.vitesse then
+			v.p.Size = Vector3.one * PAS * echelle
+			v.p.CFrame = pied * CFrame.new((v.repos + (if v.haut then HAUT * (oeuf.leve or 0) else Vector3.zero)) * echelle)
 		end
 	end
 	oeuf.pied = pied
 end
 
--- Fissure en zigzag, qui descend à chaque craquement. face : -1 ou 1, côté Z tourné vers la caméra.
+-- Hauteur de la fente autour de la coquille : elle en fait le tour en dents de scie. n : de -1 à 1.
+local function dents(n: Vector3): number
+	local a = math.atan2(n.X, n.Z) * 9 / math.pi
+	return 0.22 + 0.34 * (math.abs(a % 2 - 1) - 0.5)
+end
+
+-- Fissure d'un cran de plus (1 à 5). face : -1 ou 1, côté Z tourné vers la caméra : elle part de là.
 function Nid.fissurer(oeuf, etage: number, face: number)
 	for _, v in oeuf.voxels do
-		local r = v.repos
-		if r.Z * face > 0.4 and r.Y > 1.4 - etage * 0.9 and math.abs(r.X - 0.35 * math.sin(r.Y * 5)) < PAS * 0.6 then
+		local n = v.n
+		local tour = math.abs(math.atan2(n.X, n.Z * face)) / math.pi -- 0 devant, 1 derrière
+		local ceinture = math.abs(n.Y - dents(n)) < 0.1 and tour < etage * 0.24
+		local branche = etage >= 2 and n.Z * face > 0 and n.Y < 0.2 and n.Y > 0.55 - etage * 0.3
+			and math.abs(math.abs(n.X) - 0.42 - 0.16 * math.sin(n.Y * 9)) < 0.09
+		if (ceinture or branche) and not v.fendu and not v.vitesse then
+			v.fendu = true
 			v.p.Color, v.p.Transparency, v.vu = rgb(35, 25, 30), 0, true
-			if oeuf.modele then
-				v.gonfle = 1.08 -- juste au-dessus de la coquille
-			end
 		end
 	end
 end
 
--- Lance les éclats ; Nid.eclats les déplace (t = secondes depuis l'éclatement).
-function Nid.eclater(oeuf, force: number)
+-- La calotte se détache : le modèle laisse la place aux voxels, les fentes laissent passer la lumière.
+function Nid.ouvrir(oeuf)
 	if oeuf.modele then
 		oeuf.modele:Destroy()
 		oeuf.modele = nil
 	end
+	oeuf.ouvert = true
 	for _, v in oeuf.voxels do
-		v.vu, v.p.Transparency = true, 0
-	end
-	Nid.poser(oeuf, oeuf.pied, oeuf.echelle)
-	for _, v in oeuf.voxels do
-		v.vitesse = ((v.repos * V(1, 0.6, 1)).Unit * math.random(9, 16) + V(0, math.random(3, 11), 0)) * force
-		v.depart, v.taille = v.p.Position, v.p.Size
-		v.tour = V(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 14
+		v.vu, v.haut, v.p.Transparency = true, v.n.Y > dents(v.n), 0
+		if v.fendu then
+			v.p.Color, v.p.Material = rgb(255, 236, 150), Enum.Material.Neon
+		end
 	end
 end
 
-function Nid.eclats(oeuf, t: number)
+local function lacher(v, force: number)
+	v.vitesse = ((v.n * V(1, 0.6, 1) + V(0, 0.01, 0)).Unit * math.random(6, 12) + V(0, math.random(4, 11), 0)) * force
+	v.depart, v.taille, v.parti = v.p.Position, v.p.Size, os.clock()
+	v.tour = V(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 14
+end
+
+-- Quelques morceaux tombent autour de la fente.
+function Nid.ecailler(oeuf, nombre: number)
+	for _ = 1, nombre * 6 do
+		local v = oeuf.voxels[math.random(#oeuf.voxels)]
+		if nombre > 0 and not v.vitesse and math.abs(v.n.Y - dents(v.n)) < 0.35 then
+			lacher(v, 0.7)
+			nombre -= 1
+		end
+	end
+end
+
+-- Tout éclate, sauf le fond de la coquille qui reste dans le nid. Nid.eclats fait voler les morceaux.
+function Nid.eclater(oeuf, force: number)
+	Nid.ouvrir(oeuf)
+	oeuf.leve = 0
+	Nid.poser(oeuf, oeuf.pied, oeuf.echelle)
 	for _, v in oeuf.voxels do
-		v.p.CFrame = CFrame.new(v.depart + v.vitesse * t + V(0, -16 * t * t, 0)) * angles(v.tour.X * t, v.tour.Y * t, v.tour.Z * t)
-		v.p.Size = v.taille * math.max(0.02, 1 - t / 1.2)
+		if not v.vitesse and v.n.Y > dents(v.n) - 0.8 then
+			lacher(v, force)
+		end
+	end
+end
+
+function Nid.eclats(oeuf)
+	for _, v in oeuf.voxels do
+		local t = v.vitesse and os.clock() - v.parti
+		if t and t < 1.3 then
+			v.p.CFrame = CFrame.new(v.depart + v.vitesse * t + V(0, -16 * t * t, 0)) * angles(v.tour.X * t, v.tour.Y * t, v.tour.Z * t)
+			v.p.Size = v.taille * math.max(0.02, 1 - t / 1.2)
+		elseif t then
+			v.p.Transparency = 1
+		end
 	end
 end
 
@@ -182,6 +214,27 @@ local function coucher(m: Model): { any }
 		end
 	end
 	return pieces
+end
+
+-- Animal en boule qui se redresse. m : posé debout, pieds à l'origine. Rend pose(base, k, souffle, echelle) :
+-- k = 0 couché, 1 debout.
+function Nid.lever(m: Model): (CFrame, number, number, number) -> ()
+	local debout = {}
+	for _, p in m:GetDescendants() do
+		if p:IsA("BasePart") then
+			debout[p] = { p.CFrame, p.Size }
+		end
+	end
+	local pieces = coucher(m)
+	return function(base, k, souffle, echelle)
+		for _, d in pieces do
+			local o = debout[d.p]
+			local cf = d.cf:Lerp(o[1], k)
+			local gonfle = if d.p.Name == "Patte" then 0 else 0.03 * souffle
+			d.p.Size = d.taille:Lerp(o[2], k) * echelle * V(1, 1 + gonfle, 1)
+			d.p.CFrame = base * (cf.Rotation + cf.Position * echelle * V(1, 1 + gonfle, 1))
+		end
+	end
 end
 
 -- La légendaire de la zone, agrandie. base : point au sol, regard = là où elle regarde. Rend image(t).

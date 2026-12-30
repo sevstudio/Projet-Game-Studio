@@ -207,7 +207,7 @@ local function gagner(r: BasePart)
 	t.AutomaticSize = Enum.AutomaticSize.None
 	t.Size = UDim2.fromScale(1, 1)
 	Debris:AddItem(gui, 0.95)
-	Ui.son("CLIC", 0.6, 0.3, 0.7)
+	Ui.son("HALTERE", 0.9, 0.4, 0.95 + math.random() * 0.1)
 	if calme then
 		return
 	end
@@ -279,7 +279,7 @@ end)
 
 local rond = Ui.bouton(Ui.gui, "×2", VIOLET, function()
 	Ui.envoyer("x2")
-end)
+end, true)
 rond.AnchorPoint = Vector2.new(0.5, 1)
 rond.Size = UDim2.fromOffset(104, 104)
 rond.TextSize = 54

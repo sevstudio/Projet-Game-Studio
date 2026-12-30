@@ -1,6 +1,7 @@
 --[[
-	Rôle    : boîte à outils de l'interface : couleurs vives en dégradé, gros contour noir, fenêtres
-	          bleu nuit au bandeau qui dépasse (d'après la veille « œuf dans l'espace » du coffre),
+	Rôle    : boîte à outils de l'interface, en voxel comme le monde : blocs aux coins crantés, plots,
+	          arêtes nettes sans dégradé, couleurs vives, gros contour noir, fenêtres bleu nuit au
+	          bandeau qui dépasse (d'après la veille « œuf dans l'espace » du coffre),
 	          boutons, icônes, fenêtre unique, messages, miniatures 3D, sons, état.
 	Origine : ÉCRIT
 	Auteur  : Romain Lesur
@@ -11,7 +12,6 @@ local Debris = game:GetService("Debris")
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -19,7 +19,7 @@ local Creature = require(Shared:WaitForChild("Creature"))
 local Especes = require(Shared:WaitForChild("Especes"))
 local Reglages = require(Shared:WaitForChild("Reglages"))
 local Variantes = require(Shared:WaitForChild("Variantes"))
-local Sons = require(Shared:WaitForChild("Sons"))
+local Audio = require(script.Parent:WaitForChild("Audio"))
 local Images = require(Shared:WaitForChild("Images"))
 
 local rgb = Color3.fromRGB
@@ -55,13 +55,13 @@ function Ui.reduit(): boolean
 end
 
 function Ui.son(nom: string, duree: number?, volume: number?, vitesse: number?)
-	local s = Instance.new("Sound")
-	s.SoundId = Sons[nom]
-	s.Volume = volume or 0.5
-	s.PlaybackSpeed = vitesse or 1
-	s.Parent = SoundService
-	s:Play()
-	Debris:AddItem(s, duree or 3)
+	Audio.jouer(nom, duree, volume, vitesse)
+end
+
+-- string.upper ne connaît pas les accents.
+local ACCENTS = { ["é"] = "É", ["è"] = "È", ["ê"] = "Ê", ["ë"] = "Ë", ["à"] = "À", ["â"] = "Â", ["ç"] = "Ç", ["ô"] = "Ô", ["î"] = "Î", ["ï"] = "Ï", ["û"] = "Û", ["ù"] = "Ù", ["œ"] = "Œ" }
+function Ui.majuscules(texte: string): string
+	return (texte:upper():gsub(utf8.charpattern, ACCENTS))
 end
 
 function Ui.nouveau(classe: string, proprietes: { [string]: any }, parent: Instance?): any
@@ -73,8 +73,14 @@ function Ui.nouveau(classe: string, proprietes: { [string]: any }, parent: Insta
 	return o
 end
 
-function Ui.coin(o: Instance, rayon: number?)
-	Ui.nouveau("UICorner", { CornerRadius = UDim.new(0, rayon or 8) }, o)
+-- Arrondi : seulement pour les ronds (×2, jauge, cartes au sol). Sans lui, une forme est un bloc cranté.
+function Ui.coin(o: Instance, rayon: number)
+	Ui.nouveau("UICorner", { CornerRadius = UDim.new(0, rayon) }, o)
+end
+
+-- Plots vus de dessus sur toute la forme : ils prennent sa couleur.
+function Ui.plots(o: Instance, pas: number?)
+	Ui.nouveau("ImageLabel", { Name = "Plots", Image = Images.plot, ImageTransparency = 0.4, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ScaleType = Enum.ScaleType.Tile, TileSize = UDim2.fromOffset(pas or 28, pas or 28), ZIndex = 0 }, o)
 end
 
 -- Bande de reflet blanche et arrondie, à poser sur une forme pour la rendre brillante.
@@ -85,24 +91,28 @@ function Ui.reflet(parent: Instance, position: UDim2, taille: UDim2, rotation: n
 	return f
 end
 
--- Contour noir épais autour d'un cadre.
+-- Contour noir épais autour d'un cadre : cranté aux coins (bloc), lisse si la forme est arrondie.
 function Ui.contour(o: Instance, epaisseur: number?, couleur: Color3?)
+	local e = epaisseur or 3
+	if not o:FindFirstChildOfClass("UICorner") then
+		return Ui.nouveau("ImageLabel", { Name = "Contour", Image = Images.cran, ImageColor3 = couleur or Ui.NOIR, BackgroundTransparency = 1, ResampleMode = Enum.ResamplerMode.Pixelated, ScaleType = Enum.ScaleType.Slice, SliceCenter = Rect.new(16, 16, 32, 32), SliceScale = e / 8, Position = UDim2.fromOffset(-e, -e), Size = UDim2.new(1, 2 * e, 1, 2 * e) }, o)
+	end
 	return Ui.nouveau("UIStroke", { Thickness = epaisseur or 3, Color = couleur or Ui.NOIR, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, o)
 end
 
--- Dégradé clair en haut, sombre en bas. Il multiplie la couleur de fond : elle peut changer ensuite.
--- tranche : part sombre en bas, qui donne l'épaisseur d'un bouton.
-function Ui.degrade(o: Instance, sombre: number?, tranche: number?)
-	local bas = Color3.new():Lerp(Color3.new(1, 1, 1), sombre or 0.72)
-	local points = { ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)) }
-	if tranche then
-		table.insert(points, ColorSequenceKeypoint.new(1 - tranche, bas))
-		table.insert(points, ColorSequenceKeypoint.new(1 - tranche + 0.01, rgb(125, 125, 125)))
-		table.insert(points, ColorSequenceKeypoint.new(1, rgb(125, 125, 125)))
-	else
-		table.insert(points, ColorSequenceKeypoint.new(1, bas))
+-- Arêtes d'un bloc : liseré clair en haut, face unie, tranche sombre en bas. Il multiplie la couleur de
+-- fond : elle peut changer ensuite. tranche : part sombre en bas (l'épaisseur d'un bouton).
+function Ui.relief(o: GuiObject, tranche: number?)
+	local h = if o.Size.Y.Offset > 0 then o.Size.Y.Offset else 60
+	local haut, bas = 4 / h, 1 - (tranche or 5 / h)
+	local function gris(n: number): Color3
+		return Color3.new(n, n, n)
 	end
-	Ui.nouveau("UIGradient", { Rotation = 90, Color = ColorSequence.new(points) }, o)
+	Ui.nouveau("UIGradient", { Name = "Relief", Rotation = 90, Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, gris(1)), ColorSequenceKeypoint.new(haut, gris(1)),
+		ColorSequenceKeypoint.new(haut + 0.001, gris(0.88)), ColorSequenceKeypoint.new(bas, gris(0.88)),
+		ColorSequenceKeypoint.new(bas + 0.001, gris(0.52)), ColorSequenceKeypoint.new(1, gris(0.52)),
+	}) }, o)
 end
 
 Ui.gui = Ui.nouveau("ScreenGui", {
@@ -171,9 +181,9 @@ function Ui.animer(b: GuiButton)
 	end)
 end
 
--- Bouton : face en dégradé, tranche sombre en bas, reflet, contour noir. Le texte vit dans un enfant
--- (au-dessus du décor) qui suit les propriétés du bouton.
-function Ui.bouton(parent: Instance, texte: string, couleur: Color3, surClic: () -> ()): TextButton
+-- Bouton : un bloc avec sa tranche sombre et un éclat de deux pixels. Le texte vit dans un enfant
+-- (au-dessus du décor) qui suit les propriétés du bouton. rond : pilule lisse (cartes au sol, ×2).
+function Ui.bouton(parent: Instance, texte: string, couleur: Color3, surClic: () -> (), rond: boolean?): TextButton
 	local b = Ui.nouveau("TextButton", {
 		BackgroundColor3 = couleur,
 		BorderSizePixel = 0,
@@ -184,11 +194,16 @@ function Ui.bouton(parent: Instance, texte: string, couleur: Color3, surClic: ()
 		TextTransparency = 1,
 		Size = UDim2.new(0, 120, 0, 48),
 	}, parent)
-	Ui.coin(b, 12)
+	if rond then
+		Ui.nouveau("UICorner", { CornerRadius = UDim.new(1, 0) }, b)
+	end
 	Ui.contour(b)
-	Ui.degrade(b, 0.88, 0.13)
-	local lueur = Ui.nouveau("Frame", { Position = UDim2.fromOffset(5, 3), Size = UDim2.new(1, -10, 0.34, 0), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.72, BorderSizePixel = 0 }, b)
-	Ui.coin(lueur, 9)
+	Ui.relief(b, 0.13)
+	if not rond then
+		for _, x in { { 6, 12 }, { 21, 5 } } do
+			Ui.nouveau("Frame", { Position = UDim2.fromOffset(x[1], 7), Size = UDim2.fromOffset(x[2], 4), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.35, BorderSizePixel = 0 }, b)
+		end
+	end
 	local t = Ui.nouveau("TextLabel", { BackgroundTransparency = 1, Position = UDim2.fromOffset(4, 2), Size = UDim2.new(1, -8, 1, -8), Font = Enum.Font.MontserratBlack, Text = texte, TextColor3 = Color3.new(1, 1, 1), TextScaled = true, ZIndex = 2 }, b)
 	local limite = Ui.nouveau("UITextSizeConstraint", { MaxTextSize = 18 }, t)
 	Ui.nouveau("UIStroke", { Thickness = 2.2, Color = Ui.NOIR }, t)
@@ -206,24 +221,21 @@ function Ui.bouton(parent: Instance, texte: string, couleur: Color3, surClic: ()
 	return b
 end
 
--- Carte colorée (rareté, biome…) en dégradé, contour noir.
+-- Carte colorée (rareté, biome…) : une brique à plots, contour noir.
 function Ui.carte(parent: Instance, couleur: Color3, largeur: number, hauteur: number): Frame
 	local f = Ui.nouveau("Frame", { BackgroundColor3 = couleur, BorderSizePixel = 0, Size = UDim2.fromOffset(largeur, hauteur) }, parent)
-	Ui.coin(f, 10)
+	Ui.plots(f)
 	Ui.contour(f)
-	Ui.degrade(f, 0.66)
+	Ui.relief(f)
 	return f
 end
 
 -- Barre de progression à contour noir ; renvoie regler(part 0..1, texte).
 function Ui.barre(parent: Instance, couleur: Color3, hauteur: number): (Frame, (number, string) -> ())
 	local fond = Ui.nouveau("Frame", { BackgroundColor3 = Ui.NOIR, BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, hauteur) }, parent)
-	Ui.coin(fond, 7)
 	Ui.contour(fond)
 	local plein = Ui.nouveau("Frame", { BackgroundColor3 = couleur, BorderSizePixel = 0, Size = UDim2.fromScale(0, 1) }, fond)
-	Ui.coin(plein, 7)
-	Ui.degrade(plein, 0.8)
-	Ui.nouveau("Frame", { Position = UDim2.new(0, 0, 0, 2), Size = UDim2.new(1, 0, 0.3, 0), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.65, BorderSizePixel = 0 }, plein)
+	Ui.relief(plein, 0.18)
 	local t = Ui.texte(fond, "", math.floor(hauteur * 0.75))
 	t.AutomaticSize = Enum.AutomaticSize.None
 	t.Size = UDim2.fromScale(1, 1)
@@ -461,14 +473,17 @@ function Ui.ouvrir(titre: string, remplir: (ScrollingFrame) -> (), bloquante: bo
 	Ui.nouveau("UISizeConstraint", { MaxSize = Vector2.new(LARGEUR, HAUTEUR) }, f)
 	-- le bandeau dépasse du corps de chaque côté
 	local corps = Ui.nouveau("Frame", { Position = UDim2.fromOffset(20, 30), Size = UDim2.new(1, -40, 1, -34), BackgroundColor3 = Ui.FOND, BorderSizePixel = 0 }, f)
-	Ui.coin(corps, 10)
-	Ui.contour(corps, 4)
-	Ui.degrade(corps, 0.6)
+	Ui.plots(corps, 40)
+	Ui.contour(corps, 6)
 	local bandeau = Ui.nouveau("Frame", { Size = UDim2.new(1, 0, 0, 56), BackgroundColor3 = teinte, BorderSizePixel = 0, ZIndex = 2 }, f)
-	Ui.coin(bandeau, 6)
-	Ui.contour(bandeau, 4)
-	Ui.degrade(bandeau, 0.85, 0.1)
-	Ui.nouveau("Frame", { Position = UDim2.fromOffset(4, 3), Size = UDim2.new(1, -8, 0, 3), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.5, BorderSizePixel = 0 }, bandeau)
+	-- la brique du titre, vue de face : ses plots dépassent en haut
+	for k = 1, 6 do
+		local plot = Ui.nouveau("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.12 + 0.76 * k / 6.6, 0, 0, 0), Size = UDim2.fromOffset(34, 15), BackgroundColor3 = teinte, BorderSizePixel = 0, ZIndex = 0 }, bandeau)
+		Ui.contour(plot, 4)
+	end
+	Ui.plots(bandeau)
+	Ui.contour(bandeau, 5)
+	Ui.relief(bandeau, 0.12)
 	local t = Ui.texte(bandeau, titre, 32)
 	t.AutomaticSize = Enum.AutomaticSize.None
 	t.Position = UDim2.fromOffset(if icone then 78 else 18, 0)
@@ -563,8 +578,8 @@ function Ui.message(texte: string)
 	t.Size = UDim2.fromOffset(0, 0)
 	t.BackgroundTransparency = 0
 	t.BackgroundColor3 = if texte:find("+", 1, true) then rgb(60, 190, 40) else Ui.FOND
-	Ui.coin(t, 7)
-	Ui.contour(t)
+	-- trait simple : une image de contour compterait dans la taille automatique du message
+	Ui.nouveau("UIStroke", { Thickness = 3, Color = Ui.NOIR, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, LineJoinMode = Enum.LineJoinMode.Miter }, t)
 	Ui.nouveau("UISizeConstraint", { MaxSize = Vector2.new(440, 90) }, t)
 	Ui.nouveau("UIPadding", { PaddingTop = UDim.new(0, 5), PaddingBottom = UDim.new(0, 5), PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 14) }, t)
 	Ui.rebond(t)
