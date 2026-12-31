@@ -52,10 +52,10 @@ local function glisser(o: Instance, duree: number, volume: number): Tween
 	return t
 end
 
--- Son court, coupé en douceur après `duree` secondes.
-function Audio.jouer(nom: string, duree: number?, volume: number?, vitesse: number?)
+-- Son court, coupé en douceur après `duree` secondes. boucle : il recommence jusque-là.
+function Audio.jouer(nom: string, duree: number?, volume: number?, vitesse: number?, boucle: boolean?)
 	local p = lecteur(nom, effets)
-	p.Volume, p.PlaybackSpeed = volume or 0.5, vitesse or 1
+	p.Volume, p.PlaybackSpeed, p.Looping = volume or 0.5, vitesse or 1, boucle == true
 	p:Play()
 	task.delay(duree or 3, function()
 		glisser(p, 0.25, 0).Completed:Wait()

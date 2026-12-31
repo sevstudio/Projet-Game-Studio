@@ -68,7 +68,7 @@ phrase.Size = UDim2.new(0.62, 0, 0, 44)
 phrase.TextScaled = true
 phrase.ZIndex = 6
 phrase.Visible = false
-Ui.nouveau("UITextSizeConstraint", { MaxTextSize = 32 }, phrase)
+local limite = Ui.nouveau("UITextSizeConstraint", { MaxTextSize = 32 }, phrase)
 
 -- Flèche en blocs, pointe en bas : le noir dépasse de 3 px sous le blanc.
 local fleche = Ui.nouveau("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(50, 52), BackgroundTransparency = 1, ZIndex = 7, Visible = false }, Hud.cadre)
@@ -183,6 +183,7 @@ RunService.RenderStepped:Connect(function()
 	tracer(sol)
 	if montree ~= nom then
 		montree = nom
+		limite.MaxTextSize = 32 * math.max(0.62, Ui.echelle())
 		Ui.rebond(phrase)
 	end
 end)

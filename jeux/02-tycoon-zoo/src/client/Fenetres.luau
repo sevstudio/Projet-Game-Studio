@@ -138,8 +138,8 @@ end
 
 local function confirmerDecor(zone: number, theme: string)
 	local prix = Economie.prixDecor(Ui.etat, zone)
-	confirmer("Changer l'enclos " .. zone .. " ?", ("Décor %s pour %s.\nLes %d animaux de l'enclos retournent dans ton inventaire (aucun n'est perdu)."):format(
-		Especes.THEMES[theme].nom, Format.argent(prix), Economie.compter(Ui.etat, zone)), "Remplacer", function()
+	confirmer("Changer l'enclos " .. zone .. " ?", ("Décor %s pour %s.\nTes animaux restent dans l'enclos."):format(
+		Especes.THEMES[theme].nom, Format.argent(prix)), "Remplacer", function()
 		Ui.envoyer("remplacerZone", zone, theme)
 	end, Fenetres.zoo, Ui.ROUGE)
 end
@@ -204,7 +204,7 @@ function Fenetres.zoo()
 				end
 				return i < j
 			end)
-			local liste = grille(c, UDim2.new(0.5, -5, 0, 112), 2 + z * 2)
+			local liste = grille(c, if Ui.echelleFenetre() < 0.8 then UDim2.new(1 / 3, -7, 0, 112) else UDim2.new(0.5, -5, 0, 112), 2 + z * 2)
 			for k, id in ids do
 				carteAnimal(liste, id, etat.animaux[id], k)
 			end
@@ -376,9 +376,9 @@ function Fenetres.boutique(n: number?)
 		local nombre = math.min(etat[r.genre] + APERCU, #r.liste)
 		local rangee = Ui.nouveau("ScrollingFrame", { BackgroundTransparency = 1, BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, 286), CanvasSize = UDim2.fromOffset(nombre * PAS, 0), ScrollBarThickness = 10, ScrollBarImageColor3 = Color3.new(1, 1, 1), ScrollingDirection = Enum.ScrollingDirection.X, LayoutOrder = 3 }, c)
 		-- jusqu'à cent objets en 3D : seules les cartes proches de l'écran existent
-		local cartes = {}
+		local cartes, reduction = {}, Ui.echelleFenetre() -- les mesures du défilement sont en pixels de l'écran
 		local function peupler()
-			local x, large = rangee.CanvasPosition.X, rangee.AbsoluteWindowSize.X
+			local x, large = rangee.CanvasPosition.X / reduction, rangee.AbsoluteWindowSize.X / reduction
 			for i = 1, nombre do
 				local ici = (i - 1) * PAS
 				local proche = ici > x - 2 * PAS and ici < x + large + PAS
@@ -395,13 +395,13 @@ function Fenetres.boutique(n: number?)
 				-- à l'ouverture : le précédent, le meilleur, puis ce qui est à acheter. La fenêtre grandit en
 				-- s'ouvrant, ce qui borne le défilement : on vise de nouveau tant que la rangée change de taille
 				local function viser()
-					rangee.CanvasPosition = Vector2.new(defile or math.max(0, (etat[r.genre] - 2) * PAS), 0)
+					rangee.CanvasPosition = Vector2.new(defile or math.max(0, (etat[r.genre] - 2) * PAS * reduction), 0)
 					peupler()
 				end
 				viser()
 				rangee:GetPropertyChangedSignal("AbsoluteCanvasSize"):Connect(viser)
 				rangee:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
-					if rangee.AbsoluteCanvasSize.X >= nombre * PAS - 1 then
+					if rangee.AbsoluteCanvasSize.X >= nombre * PAS * reduction - 1 then
 						defile = rangee.CanvasPosition.X
 					end
 					peupler()
@@ -452,7 +452,7 @@ function Fenetres.index()
 				parZone[e.zone] = (parZone[e.zone] or 0) + 1
 			end
 		end
-		local hauteur = math.min(424, Ui.gui.AbsoluteSize.Y * 0.96 - 96)
+		local hauteur = math.min(424, Ui.gui.AbsoluteSize.Y * 0.96 / Ui.echelleFenetre() - 96)
 		local cadre = vide(c, hauteur)
 		local bas = hauteur < 300
 		local hautTitre = if bas then 28 else 48
@@ -557,7 +557,7 @@ function Fenetres.index()
 			onglets[i] = b
 		end
 		task.defer(function() -- une fois la liste mesurée
-			liste.CanvasPosition = Vector2.new(0, math.max(0, (zoneIndex - 2) * 51))
+			liste.CanvasPosition = Vector2.new(0, math.max(0, (zoneIndex - 2) * 51 * Ui.echelleFenetre()))
 		end)
 		montrer()
 	end, false, Ui.VIOLET, "index")

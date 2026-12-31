@@ -1,7 +1,7 @@
 --[[
 	Rôle    : le tir et le vol. Le joueur sort du canon en boule, roule sur lui-même, puis se déploie d'un
 	          coup et survole la piste (shared/Piste) : à chaque zone franchie, son nom, son emoji et sa
-	          couleur, et ce qu'il y gagne. Il se déplace à gauche et à droite (clavier, manette, doigt)
+	          couleur, et ce qu'il y gagne. Il se déplace à gauche et à droite (clavier, manette, joystick)
 	          pour passer dans les cerceaux. Le serveur ne juge que l'instant et l'écart latéral (même
 	          formule, Economie.glisser) ; l'avancée et la hauteur ne sont que de la mise en scène.
 	Origine : ÉCRIT
@@ -9,6 +9,7 @@
 	Date    : 2026-12-30
 ]]
 
+local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
@@ -59,18 +60,18 @@ local function etiquette(parent: Instance, texte: string, taille: number, couleu
 	return t
 end
 
--- En haut, du texte seulement : la chance en très gros, puis la zone survolée. Au centre : la ligne d'altitude.
+-- Tout en haut et petit, pour voir devant soi : la chance, puis la zone survolée. Au centre : la ligne d'altitude.
 local function tableauDeBord(s, data)
-	local haut = Ui.nouveau("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.045), Size = UDim2.new(0.7, 0, 0, 150), BackgroundTransparency = 1, ZIndex = 7 }, s.gui)
-	local chance = etiquette(haut, "×" .. fois(Economie.chanceLancer(data.canon, data.valeur, 0, 1, data.plus)), 78, BLANC, UDim2.new(), UDim2.new(1, 0, 0, 78))
-	etiquette(haut, "CHANCE", 22, BLANC, UDim2.fromOffset(0, 74), UDim2.new(1, 0, 0, 24))
+	local e = Ui.echelle()
+	local haut = Ui.nouveau("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.055), Size = UDim2.new(0.7, 0, 0, 92 * e), BackgroundTransparency = 1, ZIndex = 7 }, s.gui)
+	local chance = etiquette(haut, "🍀 ×" .. fois(Economie.chanceLancer(data.canon, data.valeur, 0, 1, data.plus)), 52 * e, BLANC, UDim2.new(), UDim2.new(1, 0, 0, 54 * e))
 	local premiere = Progression.zone(1)
-	local nom = etiquette(haut, Ui.majuscules(premiere.nom), 40, premiere.couleur:Lerp(BLANC, 0.2), UDim2.fromOffset(0, 100), UDim2.new(1, 0, 0, 44))
+	local nom = etiquette(haut, Ui.majuscules(premiere.nom), 32 * e, premiere.couleur:Lerp(BLANC, 0.2), UDim2.fromOffset(0, 56 * e), UDim2.new(1, 0, 0, 36 * e))
 
 	local ligne = Ui.nouveau("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.new(0.62, 0, 0, 3), BackgroundColor3 = BLANC, BorderSizePixel = 0, ZIndex = 2, Visible = false }, s.gui)
 	-- effacée au centre : elle ne barre pas le personnage
 	Ui.nouveau("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(0.34, 0.3), NumberSequenceKeypoint.new(0.42, 1), NumberSequenceKeypoint.new(0.58, 1), NumberSequenceKeypoint.new(0.66, 0.3), NumberSequenceKeypoint.new(1, 0.1) }) }, ligne)
-	local altitude = etiquette(ligne, "0 m", 26, BLANC, UDim2.new(0, 6, 0, -34), UDim2.fromOffset(120, 30))
+	local altitude = etiquette(ligne, "0 m", 26 * e, BLANC, UDim2.new(0, 6, 0, -34), UDim2.fromOffset(120, 30))
 	altitude.TextXAlignment = Enum.TextXAlignment.Left
 
 	return { nom = nom, chance = chance, ligne = ligne, altitude = altitude }
@@ -80,7 +81,7 @@ end
 local function gain(s, texte: string, couleur: Color3, cote: number)
 	local depart = UDim2.fromScale(0.5 + cote * 0.17, 0.5)
 	local t = Scene.gros(s, texte, 34, couleur, depart)
-	t.Size = UDim2.new(0.24, 0, 0, 40)
+	t.Size = UDim2.new(0.24, 0, 0, 40 * Ui.echelle())
 	Ui.rebond(t, 0.4)
 	TweenService:Create(t, TweenInfo.new(1.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = depart - UDim2.fromScale(-cote * 0.03, 0.2) }):Play()
 	local info = TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0, false, 0.5) -- on a le temps de lire
@@ -94,8 +95,8 @@ end
 
 ------------------------------------------------------------------------ Commandes
 
--- Rend une fonction `viser(x actuel)` : position latérale voulue, de -1 à 1.
-local function commandes(s, actif: () -> boolean): (number) -> number
+-- Rend une fonction `viser(x actuel, dt)` : position latérale voulue, de -1 à 1.
+local function commandes(s, actif: () -> boolean): (number, number) -> number
 	local contexte = Ui.nouveau("InputContext", { Name = "Vol", Priority = 3000, Sink = true }, s.gui)
 	local action = Ui.nouveau("InputAction", { Name = "Diriger", Type = Enum.InputActionType.Direction2D }, contexte)
 	local K = Enum.KeyCode
@@ -104,17 +105,42 @@ local function commandes(s, actif: () -> boolean): (number) -> number
 	Ui.nouveau("InputBinding", { Left = K.DPadLeft, Right = K.DPadRight }, action)
 	Ui.nouveau("InputBinding", { KeyCode = K.Thumbstick1 }, action)
 
-	-- doigt ou souris tenue : le personnage va là où l'on montre
+	-- au toucher : un joystick, en bas à gauche, qui se place sous le doigt où qu'on appuie
+	local rayon = 52
+	local repos = UDim2.new(0, 24 + rayon, 1, -24 - rayon)
+	GuiService.TouchControlsEnabled = false -- celui de Roblox se voyait dessous
+	table.insert(s.connexions, { Disconnect = function()
+		GuiService.TouchControlsEnabled = true
+	end })
+	local socle = Ui.nouveau("Frame", { Name = "Joystick", AnchorPoint = Vector2.new(0.5, 0.5), Position = repos, Size = UDim2.fromOffset(2 * rayon, 2 * rayon), BackgroundColor3 = NOIR, BackgroundTransparency = 0.55, ZIndex = 8, Visible = UserInputService.PreferredInput == Enum.PreferredInput.Touch }, s.gui)
+	Ui.coin(socle, rayon)
+	Ui.contour(socle, 3, BLANC)
+	local pouce = Ui.nouveau("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(rayon, rayon), BackgroundColor3 = BLANC }, socle)
+	Ui.coin(pouce, rayon)
+	local centre = Vector2.zero
+	local function doigt(entree: InputObject): Vector2 -- dans le repère de cet écran
+		return Vector2.new(entree.Position.X, entree.Position.Y) - s.gui.AbsolutePosition
+	end
+
+	-- souris tenue : le personnage va là où l'on montre
 	local zone = Ui.nouveau("TextButton", { Name = "Diriger", Text = "", AutoButtonColor = false, Selectable = false, Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 1 }, s.gui)
 	local tenu: InputObject? = nil
 	zone.InputBegan:Connect(function(entree)
-		if entree.UserInputType == Enum.UserInputType.Touch or entree.UserInputType == Enum.UserInputType.MouseButton1 then
+		if tenu then
+			return -- un deuxième doigt ne prend pas le joystick
+		elseif entree.UserInputType == Enum.UserInputType.Touch then
+			tenu = entree
+			local p, ecran = doigt(entree), s.gui.AbsoluteSize
+			centre = Vector2.new(math.clamp(p.X, rayon, ecran.X - rayon), math.clamp(p.Y, rayon, ecran.Y - rayon))
+			socle.Position, socle.Visible = UDim2.fromOffset(centre.X, centre.Y), true
+		elseif entree.UserInputType == Enum.UserInputType.MouseButton1 then
 			tenu = entree
 		end
 	end)
 	table.insert(s.connexions, UserInputService.InputEnded:Connect(function(entree)
 		if entree == tenu or (tenu and entree.UserInputType == Enum.UserInputType.MouseButton1) then
 			tenu = nil
+			socle.Position, pouce.Position = repos, UDim2.fromScale(0.5, 0.5)
 		end
 	end))
 
@@ -129,18 +155,23 @@ local function commandes(s, actif: () -> boolean): (number) -> number
 		fleches[i] = f
 	end
 
-	return function(x: number): number
+	return function(x: number, dt: number): number
 		local vise = x
+		local axe = action:GetState().X
+		if tenu and tenu.UserInputType == Enum.UserInputType.Touch then
+			local d = (doigt(tenu) - centre) / rayon
+			d = if d.Magnitude > 1 then d.Unit else d
+			pouce.Position = UDim2.fromScale(0.5 + d.X / 2, 0.5 + d.Y / 2)
+			axe = d.X
+		end
 		if actif() then
-			local axe = action:GetState()
-			if tenu then
-				local souris = tenu.UserInputType == Enum.UserInputType.MouseButton1
-				local px = if souris then UserInputService:GetMouseLocation().X else tenu.Position.X
+			if tenu and tenu.UserInputType == Enum.UserInputType.MouseButton1 then
 				-- le bord du couloir est aux deux tiers du demi-écran : inutile d'aller au coin
-				vise = math.clamp((px / s.gui.AbsoluteSize.X - 0.5) / 0.33, -1, 1)
-			elseif math.abs(axe.X) > 0.15 then
-				-- manette : dose l'écart ; touche : va jusqu'au bord tant qu'elle est tenue
-				vise = if math.abs(axe.X) > 0.95 then math.sign(axe.X) else math.clamp(x + axe.X * 0.35, -1, 1)
+				vise = math.clamp((UserInputService:GetMouseLocation().X / s.gui.AbsoluteSize.X - 0.5) / 0.33, -1, 1)
+			elseif math.abs(axe) > 0.15 then
+				-- à fond (ou touche tenue) : file jusqu'au bord ; un peu penché : glisse d'autant plus lentement
+				local pas = math.sign(axe) * (math.abs(axe) - 0.15) / 0.75 * Reglages.VOL_VITESSE * dt
+				vise = if math.abs(axe) > 0.9 then math.sign(axe) else math.clamp(x + pas, -1, 1)
 			end
 		end
 		for i, f in fleches do
@@ -303,7 +334,7 @@ function Vol.demarrer(data)
 	pantin.mettre("boule", 40)
 	local puissance = if arme then arme.valeur / 20 else 1
 	Ui.son("TIR", 3.5, 0.8)
-	Ui.son("VENT", data.duree, 0.35)
+	Ui.son("VENT", data.duree, 0.3, 1, true)
 	if not calme then
 		Scene.secouer(s, 1.1 + 0.7 * puissance)
 		local d = bouche.LookVector
@@ -345,7 +376,7 @@ function Vol.demarrer(data)
 			return
 		end
 		Ui.rebond(bord.nom, 1.35)
-		Ui.son("PASSAGE", 1, 0.35, 0.9 + 0.5 * i / data.zone)
+		Ui.son("SOUFFLE_ZONE", 1, 0.35, 0.9 + 0.5 * i / data.zone)
 		s.elan = math.max(s.elan or 0, 0.6)
 		for _, f in halo do
 			f.BackgroundTransparency = 0
@@ -367,7 +398,7 @@ function Vol.demarrer(data)
 		local t = workspace:GetServerTimeNow() - data.debut
 
 		-- déplacement latéral : prédiction identique au serveur
-		local vise = viser(x)
+		local vise = viser(x, dt)
 		if ouvert and t < data.duree and math.abs(vise - envoye) > 0.01 and os.clock() - dernierEnvoi >= ENVOI then
 			envoye, dernierEnvoi = vise, os.clock()
 			Ui.envoyer("diriger", vise)
@@ -413,7 +444,7 @@ function Vol.demarrer(data)
 						Scene.secouer(s, 0.3)
 						s.elan = 1
 					end
-					Ui.son("DING", 1.2, 0.6, 0.9 + 0.12 * serie) -- la note monte à chaque cerceau de suite
+					Ui.son("CERCEAU", 1.2, 0.5, 0.9 + 0.12 * serie) -- la note monte à chaque cerceau de suite
 				else
 					serie = 0
 					for _, p in c.cubes do
@@ -437,14 +468,14 @@ function Vol.demarrer(data)
 				for _, m in mains do
 					m.Enabled = true
 				end
-				Ui.son("PORTE_CLAQUE", 1, 0.3, 1.7)
+				Ui.son("SOUFFLE_ZONE", 1, 0.5, 0.75)
 				if not calme then
 					Scene.secouer(s, 0.45)
 					s.elan = 1
 					Scene.eclater(Scene.cercle(s, CFrame.lookAlong(ici, sens), 3, 14, 0.6, BLANC), ici, 2.6, 0.45)
 				end
 				if #cerceaux > 0 then
-					bulleConseil = Scene.gros(s, if UserInputService.PreferredInput == Enum.PreferredInput.Touch then "Glisse le doigt : vise les cerceaux !"
+					bulleConseil = Scene.gros(s, if UserInputService.PreferredInput == Enum.PreferredInput.Touch then "Joystick : vise les cerceaux !"
 						elseif UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then "Stick gauche : vise les cerceaux !"
 						else ("%s / %s : vise les cerceaux !"):format(UserInputService:GetStringForKeyCode(Enum.KeyCode.A), UserInputService:GetStringForKeyCode(Enum.KeyCode.D)), 30, BLANC, UDim2.fromScale(0.5, 0.84))
 					Ui.rebond(bulleConseil, 0.4)
@@ -485,7 +516,7 @@ function Vol.demarrer(data)
 		local bas = math.floor(avance) + 1
 		local c0 = Economie.chanceLancer(data.canon, data.valeur, vol.bonus, bas, data.plus)
 		local c1 = Economie.chanceLancer(data.canon, data.valeur, vol.bonus, math.min(bas + 1, data.zone), data.plus)
-		bord.chance.Text = "×" .. fois(c0 + (c1 - c0) * (avance % 1)) -- elle monte sans arrêt
+		bord.chance.Text = "🍀 ×" .. fois(c0 + (c1 - c0) * (avance % 1)) -- elle monte sans arrêt
 		local vue = workspace.CurrentCamera:WorldToViewportPoint(ici)
 		bord.ligne.Visible = ouvert and not posee
 		bord.ligne.Position = UDim2.new(0.5, 0, 0, vue.Y)
@@ -546,7 +577,7 @@ function Vol.cerceau(data)
 	end
 	v.bonus = data.bonus -- la chance affichée suit à l'image suivante
 	Ui.rebond(v.bord.chance, 1.5)
-	Scene.cri(v.s, "CERCEAU ! 🍀 +" .. math.floor(c.bonus * 100 + 0.5) .. " %", 40, c.couleur, UDim2.fromScale(0.5, 0.3), 0.5)
+	Scene.cri(v.s, "CERCEAU ! 🍀 +" .. math.floor(c.bonus * 100 + 0.5) .. " %", 40, c.couleur, UDim2.fromScale(0.5, 0.27), 0.5)
 end
 
 return Vol

@@ -1,7 +1,8 @@
 --[[
 	Rôle    : sons utilisés par le tycoon zoo (joués par client/Audio). Premier bloc : identifiants copiés
 	          du jeu 1. Second bloc : bibliothèque gratuite de Roblox, catalogues sous licence seulement
-	          (Pro Sound Effects, APM Music, Roblox). N'en inventer aucun ; crédits dans le coffre.
+	          (Pro Sound Effects, APM Music, Roblox). Dernier bloc : nos sons du lancer, fabriqués par
+	          outils-son/sons.py et envoyés sur Roblox. N'en inventer aucun ; crédits dans le coffre.
 	Origine : RÉUTILISÉ de jeux/01-horreur/src/shared/Sons.luau, puis ÉCRIT
 	Auteur  : Romain Lesur
 	Date    : 2026-12-30
@@ -10,12 +11,8 @@
 return {
 	CLIC = "rbxassetid://9125654847",
 	REUSSITE = "rbxassetid://86006113057568", -- TACHE_TERMINEE
-	CRAQUE_1 = "rbxassetid://104707248410101",
-	CRAQUE_2 = "rbxassetid://129336180253243",
 	MUSIQUE_REVELATION = "rbxassetid://9045489028", -- boîte à musique, coupée court
-	ACCORD = "rbxassetid://9045773987",
 	REVEIL = "rbxassetid://9116737135", -- couvercle de métal qui tombe
-	VENT = "rbxassetid://125185717989930",
 	TONNERRE = "rbxassetid://79603098912814", -- détonation de la catapulte
 	PORTE_CLAQUE = "rbxassetid://97574673305981", -- atterrissage, réveil
 	COEUR = "rbxassetid://9043365842", -- battement de cœur, boucle
@@ -38,4 +35,15 @@ return {
 	ETOILES = "rbxassetid://9119447936", -- arbre à cloches
 	HARPE = "rbxassetid://1842217435", -- glissando final (KPM)
 	FOULE = "rbxassetid://9120974911", -- acclamations
+
+	BARREAU = "rbxassetid://116888620133560", -- bois creux : pas (grave), échelle, arrêt de la jauge (aigu)
+	GLISSADE = "rbxassetid://93347977876733", -- sifflet qui descend dans le tube
+	PRET = "rbxassetid://71818759278962", -- « clonk » du canon et deux notes
+	RESSORT = "rbxassetid://76153238199062", -- cliquet qui se tend jusqu'au tir
+	TIC = "rbxassetid://100679121945603", -- xylophone, un ton par cran de la jauge
+	PARFAIT = "rbxassetid://107912147603571",
+	BIEN = "rbxassetid://118176687609183",
+	VENT = "rbxassetid://113313131834642", -- boucle de 6 s
+	SOUFFLE_ZONE = "rbxassetid://83320765960974", -- une zone franchie, le corps qui s'ouvre
+	CERCEAU = "rbxassetid://116991708812441",
 }

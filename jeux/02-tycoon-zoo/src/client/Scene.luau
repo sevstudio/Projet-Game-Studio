@@ -365,6 +365,7 @@ function Scene.voile(s, couleur: Color3, transparence: number, duree: number)
 end
 
 function Scene.gros(s, texte: string, taille: number, couleur: Color3, position: UDim2): TextLabel
+	taille *= Ui.echelle()
 	local t = Ui.nouveau("TextLabel", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = position,
@@ -372,7 +373,7 @@ function Scene.gros(s, texte: string, taille: number, couleur: Color3, position:
 		BackgroundTransparency = 1,
 		Font = Enum.Font.MontserratBlack,
 		Text = texte,
-		TextScaled = true, -- rétrécit sur les petits écrans
+		TextScaled = true, -- rétrécit si le texte est trop long
 		TextColor3 = couleur,
 		ZIndex = 6,
 	}, s.gui)

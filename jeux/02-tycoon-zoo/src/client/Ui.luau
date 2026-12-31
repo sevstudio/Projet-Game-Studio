@@ -54,8 +54,8 @@ function Ui.reduit(): boolean
 	return GuiService.ReducedMotionEnabled
 end
 
-function Ui.son(nom: string, duree: number?, volume: number?, vitesse: number?)
-	Audio.jouer(nom, duree, volume, vitesse)
+function Ui.son(nom: string, duree: number?, volume: number?, vitesse: number?, boucle: boolean?)
+	Audio.jouer(nom, duree, volume, vitesse, boucle)
 end
 
 -- string.upper ne connaît pas les accents.
@@ -122,6 +122,11 @@ Ui.gui = Ui.nouveau("ScreenGui", {
 	ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 }, Ui.joueur:WaitForChild("PlayerGui"))
 
+-- Taille des grands textes selon la hauteur de l'écran : 1 sur ordinateur, la moitié sur téléphone.
+function Ui.echelle(): number
+	return math.clamp(Ui.gui.AbsoluteSize.Y / 700, 0.5, 1)
+end
+
 -- Texte blanc à gros contour noir.
 function Ui.texte(parent: Instance, texte: string, taille: number, couleur: Color3?): TextLabel
 	local t = Ui.nouveau("TextLabel", {
@@ -144,13 +149,15 @@ local function glisser(o: Instance, duree: number, proprietes, style: Enum.Easin
 end
 
 -- Petit rebond d'apparition.
-function Ui.rebond(o: GuiObject, depart: number?)
+-- arrivee : échelle finale, pour ce qui est déjà réduit (fenêtres sur téléphone).
+function Ui.rebond(o: GuiObject, depart: number?, arrivee: number?)
 	if Ui.reduit() then
 		return
 	end
 	local e = o:FindFirstChildOfClass("UIScale") or Ui.nouveau("UIScale", {}, o)
-	e.Scale = depart or 0.6
-	glisser(e, 0.28, { Scale = 1 }, Enum.EasingStyle.Back)
+	local fin = arrivee or 1
+	e.Scale = (depart or 0.6) * fin
+	glisser(e, 0.28, { Scale = fin }, Enum.EasingStyle.Back)
 end
 
 -- Grossit au survol (souris ou manette), s'enfonce à l'appui.
@@ -406,6 +413,12 @@ local titreOuvert: string? = nil
 local LARGEUR, HAUTEUR = 760, 540 -- au plus
 local ONGLETS = 98 -- largeur de la colonne d'onglets
 
+-- Écran bas (téléphone) : la fenêtre entière est réduite, juste assez pour que des cartes entières tiennent à l'écran.
+local HAUTEUR_CARTES = 460 -- bandeau, titre et une rangée de cartes de la boutique
+function Ui.echelleFenetre(): number
+	return math.clamp(Ui.gui.AbsoluteSize.Y * 0.96 / HAUTEUR_CARTES, 0.6, 1)
+end
+
 -- Titre de la fenêtre ouverte, nil sinon.
 function Ui.ouverte(): string?
 	return if fenetre then titreOuvert else nil
@@ -476,7 +489,7 @@ function Ui.ouvrir(titre: string, remplir: (ScrollingFrame) -> (), bloquante: bo
 	Ui.fermer(true)
 	fermable = not bloquante
 	titreOuvert = titre
-	local teinte = couleur or Ui.BLEU
+	local teinte, reduction = couleur or Ui.BLEU, Ui.echelleFenetre()
 	-- déborde du cadre pour couvrir aussi la barre du haut
 	local v = Ui.nouveau("TextButton", { Text = "", AutoButtonColor = false, Selectable = false, Position = UDim2.fromOffset(-200, -200), Size = UDim2.new(1, 400, 1, 400), BackgroundColor3 = Color3.new(), BackgroundTransparency = 0.45, BorderSizePixel = 0, ZIndex = 4 }, Ui.gui)
 	v.Activated:Connect(function()
@@ -491,7 +504,8 @@ function Ui.ouvrir(titre: string, remplir: (ScrollingFrame) -> (), bloquante: bo
 		Active = true,
 		ZIndex = 5,
 	}, Ui.gui)
-	Ui.nouveau("UISizeConstraint", { MaxSize = Vector2.new(LARGEUR + (if onglets then ONGLETS else 0), HAUTEUR) }, f)
+	local borne = Ui.nouveau("UISizeConstraint", {}, f)
+	local echelle = Ui.nouveau("UIScale", { Scale = reduction }, f)
 	-- le bandeau dépasse du corps de chaque côté
 	local corps = Ui.nouveau("Frame", { Position = UDim2.fromOffset(20, 30), Size = UDim2.new(1, -40, 1, -34), BackgroundColor3 = Ui.FOND, BorderSizePixel = 0 }, f)
 	Ui.plots(corps, 40)
@@ -520,7 +534,7 @@ function Ui.ouvrir(titre: string, remplir: (ScrollingFrame) -> (), bloquante: bo
 		local x = Ui.bouton(bandeau, "X", Ui.ROUGE, function()
 			Ui.fermer()
 		end)
-		x.Size = UDim2.fromOffset(44, 44)
+		x.Size = UDim2.fromOffset(if reduction < 0.8 then 54 else 44, if reduction < 0.8 then 54 else 44) -- au doigt
 		x.AnchorPoint = Vector2.new(1, 0.5)
 		x.Position = UDim2.new(1, -8, 0.5, 0)
 		x.TextSize = 28
@@ -547,22 +561,29 @@ function Ui.ouvrir(titre: string, remplir: (ScrollingFrame) -> (), bloquante: bo
 	GuiService.TouchControlsEnabled = false -- joystick et saut passaient devant les boutons d'achat
 	-- hauteur ajustée au contenu (les longues listes défilent)
 	local function ajuster()
-		local echelle = f:FindFirstChildOfClass("UIScale")
-		local hauteur = liste.AbsoluteContentSize.Y / (if echelle then echelle.Scale else 1) + 92
+		if reduction ~= Ui.echelleFenetre() then -- l'écran a changé de taille (à l'arrivée, il n'a pas encore la sienne)
+			reduction = Ui.echelleFenetre()
+			echelle.Scale = reduction
+			Ui.rebond(f, 1, reduction)
+			task.defer(Ui.rafraichir)
+		end
+		borne.MaxSize = Vector2.new((LARGEUR + (if onglets then ONGLETS else 0)) / reduction, HAUTEUR)
+		local hauteur = liste.AbsoluteContentSize.Y / echelle.Scale + 92
 		local place = Ui.gui.AbsoluteSize.Y
-		hauteur = math.min(if onglets then HAUTEUR else hauteur, HAUTEUR, place * 0.96) -- à onglets : taille fixe
-		f.Size = UDim2.new(0.92, 0, 0, hauteur)
+		hauteur = math.min(if onglets then HAUTEUR else hauteur, HAUTEUR, place * 0.96 / reduction) -- à onglets : taille fixe
+		f.Size = UDim2.new(0.92 / reduction, 0, 0, hauteur)
 		-- au milieu de l'écran entier, pas seulement de la zone sous la barre du haut
-		f.Position = UDim2.new(0.5, 0, 0.5, -math.min(Ui.gui.AbsolutePosition.Y / 2, (place - hauteur) / 2))
+		f.Position = UDim2.new(0.5, 0, 0.5, -math.min(Ui.gui.AbsolutePosition.Y / 2, (place - hauteur * reduction) / 2))
 	end
 	liste:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(ajuster)
+	v:GetPropertyChangedSignal("AbsoluteSize"):Connect(ajuster) -- le voile suit la taille de l'écran
 	remplir(c)
 	if onglets then
 		onglets(colonne :: Frame)
 	end
 	ajuster()
 	if not Ui.reduit() then
-		Ui.rebond(f, 0.6)
+		Ui.rebond(f, 0.6, reduction)
 		f.Rotation = -4
 		glisser(f, 0.35, { Rotation = 0 }, Enum.EasingStyle.Back)
 	end
@@ -574,34 +595,20 @@ end
 local pile = Ui.nouveau("Frame", {
 	BackgroundTransparency = 1,
 	AnchorPoint = Vector2.new(0.5, 0),
-	Position = UDim2.new(0.5, 0, 0, 104), -- sous l'objectif et la bannière d'achat
+	Position = UDim2.new(0.5, 0, 0, 88), -- sous l'objectif et la bannière d'achat
 	Size = UDim2.new(0.6, 0, 0, 130),
 	ZIndex = 20,
 }, Ui.gui)
 Ui.nouveau("UIListLayout", { Padding = UDim.new(0, 6), HorizontalAlignment = Enum.HorizontalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }, pile)
-local numero = 0
 
 function Ui.message(texte: string)
-	numero += 1
-	-- même famille (le début du texte, avant chiffres et ponctuation) : on remplace
-	local famille = texte:match("^[^%d:!]+") or texte
-	local messages = {}
+	-- un seul à la fois : le nouveau remplace l'ancien
 	for _, o in pile:GetChildren() do
-		if o:GetAttribute("Famille") == famille then
+		if o:IsA("TextLabel") then
 			o:Destroy()
-		elseif o:IsA("TextLabel") then
-			table.insert(messages, o)
 		end
 	end
-	table.sort(messages, function(a, b)
-		return a.LayoutOrder < b.LayoutOrder
-	end)
-	for i = 1, #messages - 2 do
-		messages[i]:Destroy()
-	end
-	local t = Ui.texte(pile, texte, 18)
-	t:SetAttribute("Famille", famille)
-	t.LayoutOrder = numero
+	local t = Ui.texte(pile, texte, math.max(13, 17 * Ui.echelle()))
 	t.AutomaticSize = Enum.AutomaticSize.XY
 	t.Size = UDim2.fromOffset(0, 0)
 	t.BackgroundTransparency = 0
@@ -611,7 +618,7 @@ function Ui.message(texte: string)
 	Ui.nouveau("UISizeConstraint", { MaxSize = Vector2.new(440, 90) }, t)
 	Ui.nouveau("UIPadding", { PaddingTop = UDim.new(0, 5), PaddingBottom = UDim.new(0, 5), PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 14) }, t)
 	Ui.rebond(t)
-	Debris:AddItem(t, 3.5)
+	Debris:AddItem(t, 2.8)
 end
 
 return Ui

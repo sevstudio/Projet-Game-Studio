@@ -227,7 +227,9 @@ local function cartePass(parent: Instance, o, ordre: number)
 end
 
 local function animaux(c: Instance)
-	titre(c, "Animaux uniques, introuvables dans le jeu", Ui.ROSE, 1)
+	if Ui.echelleFenetre() == 1 then -- téléphone : sa place va à deux cartes de plus, entières
+		titre(c, "Animaux uniques, introuvables dans le jeu", Ui.ROSE, 1)
+	end
 	local liste = Boutique.ANIMAUX
 	carteUnique(c, liste[#liste], 2, true)
 	local deux = O.grille(c, UDim2.new(0.5, -5, 0, 176), 3)
@@ -470,7 +472,7 @@ end
 -- Grande annonce au milieu : l'icône tombe devant l'éclat, qui jaillit, tourne, puis rentre. Pour ce qui dure toujours.
 local function grande(icone: string, haut: string, bas: string, couleur: Color3, son: string)
 	Ui.fermer(true)
-	local e = math.min(1, Ui.gui.AbsoluteSize.Y / 700) -- téléphone : tout tient dans la hauteur
+	local e = Ui.echelle() -- téléphone : tout tient dans la hauteur
 	local calme = Ui.reduit()
 	local fond = Ui.nouveau("Frame", { Name = "GrandeAnnonce", Position = UDim2.fromOffset(-300, -300), Size = UDim2.new(1, 600, 1, 600), BackgroundColor3 = NOIR, BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 40 }, Ui.gui)
 	TweenService:Create(fond, TweenInfo.new(0.25), { BackgroundTransparency = 0.35 }):Play()

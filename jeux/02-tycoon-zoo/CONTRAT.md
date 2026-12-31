@@ -30,10 +30,10 @@ Limite : 8 demandes par seconde et par joueur. `diriger` a sa propre limite : 20
 | `acheterHaltere` / `acheterCanon` | | le suivant dans la liste ; argent ; pas en chasse |
 | `x2` | | pendant l'entraînement et tant que l'offre `X2Offre` court : XP doublée `X2_DUREE` s |
 | `arreterHaltere` | | repose l'haltère ; on reprend en ressortant puis en revenant sur le tapis |
-| `remplacerZone` | enclos, décor | enclos ouvert ; pas en chasse ; décor débloqué ; cases libres ; prix |
+| `remplacerZone` | enclos, décor | enclos ouvert ; pas en chasse ; décor débloqué ; prix. Les animaux restent dans l'enclos |
 | `acheterOeuf` | | de partout ; inventaire ; prix ; pas en chasse ; refusé si `restreint` (l'argent du jeu s'achète en Robux, donc hasard payant). Œuf de la zone atteinte |
 | `equiper` | genre, rang | genre = `haltere` ou `canon` ; rang entier de 1 au meilleur possédé, ou 101 à 103 pour un canon unique acheté ; pas en chasse. **Apparence seulement** : gain, chance et vitesse restent ceux du meilleur. Acheter un objet le remet en avant |
-| `quotidienne` | | une fois par jour (date UTC) : cadeau suivant de `Boutique.CALENDRIER` |
+| `quotidienne` | | une fois par jour (date UTC) : cadeau suivant de `Boutique.CALENDRIER` ; le premier est prêt dès la première visite |
 | `acheterRobux` | clé | clé de `shared/Boutique` en vente ; offre du jour seulement si elle est du jour ; pass pas déjà possédé ; article à hasard refusé si `restreint`. N'ouvre que la fenêtre d'achat de Roblox |
 | `rebirth` | | force de la zone 10, puis 5 zones de plus à chaque fois ; pas en chasse |
 | `adminListe` | | créateur seulement : reçoit `admins` |
@@ -86,7 +86,7 @@ Un module ou une fonction absente est ignoré : le serveur avance seul, la chass
   au-dessus de la zone k : `Economie.chanceLancer(canon, valeur, bonus, k)` (`bonus` : 0, puis celui du dernier `cerceau`).
 - **Latéral** : même calcul des deux côtés, `Economie.glisser(x, cible, dt)` (vitesse plafonnée `vitesse`, en
   largeurs par seconde). x part de 0. Au clavier : viser ±1 tant que la touche est tenue, viser **sa position
-  actuelle** quand elle est lâchée. Au toucher : viser la position du doigt.
+  actuelle** quand elle est lâchée. Au toucher : un joystick (il se place sous le doigt), même règle ; penché à moitié, on glisse plus lentement.
 - **Zone visée** : `Economie.zoneTir(zone, valeur)` : jauge à 5 ou moins sur 20 = une zone avant, une seule. Jamais au tout
   premier lancer ni en zone 1.
 - **Cerceaux** : trois, à 30 %, 55 % et 80 % du vol. Bonus tiré par le serveur (`Economie.tirerBonus`) : +5 % (40 fois sur 100),
@@ -216,7 +216,7 @@ Profil nettoyé au chargement (`Economie.nettoyer`) ; les animaux inconnus sont 
 Chargement raté en jeu publié : profil provisoire, rien n'est écrit, le joueur est prévenu.
 
 ## Test (Studio seulement)
-`game.ServerStorage.TestStudio:Invoke(joueur, champ, valeur)`, champ = `argent`, `restreint` (vrai/faux), `force`, `palier`, `haltere`,
+`game.ServerStorage.TestStudio:Invoke(joueur, champ, valeur)`, champ = `argent`, `lancers`, `restreint` (vrai/faux), `force`, `palier`, `haltere`,
 `canon`, `rebirths`, `calendrier` ; `"article", clé` simule un achat payé ; `"demain"` fait revenir le cadeau du jour.
 
 ## Codes de triche (tchat, `server/Triche`)

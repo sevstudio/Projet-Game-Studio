@@ -54,7 +54,7 @@ local function bouton(dossier, position: Vector3, achat: string, nom: string, pr
 	p:SetAttribute("Prix", prix)
 	p:SetAttribute("Bloque", false)
 	p:SetAttribute("Rang", rang) -- haltère ou canon vendu : le client le montre en 3D
-	local label = Construction.etiquette(p, nom .. "\n" .. Format.argent(prix), 5, 60) -- le client agrandit la portée du seul achat visé
+	local label = Construction.etiquette(p, nom .. "\n" .. Format.argent(prix), 5, 42)
 	label.Name = "Texte"
 	CollectionService:AddTag(p, "BoutonAchat")
 	return p

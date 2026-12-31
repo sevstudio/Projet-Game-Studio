@@ -378,7 +378,7 @@ function Canon.entrer(data)
 			pantin.mettre(Poses.marche(phase, 1.35), 22)
 			if phase // math.pi > pas then
 				pas = phase // math.pi
-				Ui.son("CLIC", 0.6, 0.12, 0.7)
+				Ui.son("BARREAU", 0.6, 0.22, 0.55)
 				Scene.couronne(s, (socle * ici) - V(0, taille - 0.3, 0), 4, 1.6, V(0.5, 0.5, 0.5), rgb(230, 220, 200), 0.8, 0.45)
 			end
 			canon.regler(REPOS + (BAS - REPOS) * lisse(k * 1.5 - 0.35))
@@ -394,7 +394,7 @@ function Canon.entrer(data)
 			canon.regler(BAS)
 			if phase // math.pi > craque then
 				craque = phase // math.pi
-				Ui.son("CRAQUE_1", 0.5, 0.18, 1.5 + craque * 0.12)
+				Ui.son("BARREAU", 0.5, 0.4, 0.8 + craque * 0.12)
 			end
 		elseif x < ENJAMBE then -- petit saut : genoux à la poitrine, puis les jambes entrent, il est assis au bord
 			local k = (x - MONTEE) / (ENJAMBE - MONTEE)
@@ -403,9 +403,9 @@ function Canon.entrer(data)
 			pantin.mettre(if k < 0.5 then "groupe" else jambes(COUCHE), 30)
 		elseif x < GLISSE then -- il se couche dans l'axe et glisse au fond : le tube l'avale
 			local k = (x - ENJAMBE) / (GLISSE - ENJAMBE)
-			if not plonge and k > 0.35 then
+			if not plonge and k > 0.15 then -- le « thoump » tombe quand il touche le fond
 				plonge = true
-				Ui.son("VENT", 0.6, 0.35, 1.6)
+				Ui.son("GLISSADE", 1.2, 0.5)
 			end
 			local penche = COUCHE * lisse(k / 0.42)
 			-- les jambes restent dans l'axe du tube pendant que le dos bascule
@@ -420,7 +420,7 @@ function Canon.entrer(data)
 				Scene.eclater(barreaux, (socle * CFrame.new(0, 1, Z_ECHELLE)).Position, 0.8, 0.5)
 				barreaux = {}
 				Scene.secouer(s, 0.25)
-				Ui.son("REVEIL", 0.6, 0.25, 1.3)
+				Ui.son("PRET", 1.2, 0.5)
 				local b = canon.bouche()
 				Scene.gerbe(s, b.Position, b.LookVector, 10, 6, 0.8, 0.7, { BLANC, rgb(220, 220, 230) }, 0.6)
 			end
@@ -501,7 +501,7 @@ function Canon.armer(valeur: number)
 	local s = Scene.actuelle()
 	if s and s.canon and not s.arme then
 		s.arme = { depuis = os.clock(), valeur = valeur }
-		Ui.son("CRAQUE_2", 1.4, 0.4, 0.7)
+		Ui.son("RESSORT", 1.3, 0.45)
 	end
 end
 

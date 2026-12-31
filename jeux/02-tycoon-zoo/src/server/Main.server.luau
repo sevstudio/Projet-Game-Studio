@@ -304,7 +304,7 @@ end
 if RunService:IsStudio() then
 	local BORNES = {
 		argent = { 0, Reglages.PLAFOND }, force = { 0, Progression.NIVEAU_MAX }, palier = { 0, #Reglages.PALIERS },
-		haltere = { 1, #Progression.HALTERES }, canon = { 1, #Progression.CANONS }, rebirths = { 0, 1000 }, calendrier = { 0, 1e6 },
+		haltere = { 1, #Progression.HALTERES }, canon = { 1, #Progression.CANONS }, rebirths = { 0, 1000 }, calendrier = { 0, 1e6 }, lancers = { 0, 1e6 },
 	}
 	local outil = Instance.new("BindableFunction")
 	outil.Name = "TestStudio"
@@ -400,7 +400,7 @@ function demandes.vendre(player, id)
 	changer(player)
 end
 
--- Une seule transaction, sans attente : les animaux passent dans l'inventaire puis le décor change.
+-- Le décor change autour des animaux : ils restent dans leur enclos.
 function demandes.remplacerZone(player, zone, theme)
 	local p = sessions[player].profil
 	if player:GetAttribute("EnChasse") or not entier(zone, 1, Reglages.ENCLOS) or type(theme) ~= "string" then
@@ -414,21 +414,11 @@ function demandes.remplacerZone(player, zone, theme)
 		message(player, "Décor débloqué à la zone " .. Reglages.DECOR_CRISTAL_ZONE)
 		return
 	end
-	local dedans = Economie.compter(p, zone)
-	if Economie.compter(p, 0) + dedans > Reglages.INVENTAIRE_PLACES then
-		message(player, "Pas assez de cases libres pour les " .. dedans .. " animaux de cet enclos")
-		return
-	end
 	if not payer(player, Economie.prixDecor(p, zone)) then
 		return
 	end
-	for _, a in p.animaux do
-		if a.z == zone then
-			a.z = 0
-		end
-	end
 	p.themes[zone] = theme
-	message(player, "Nouveau décor " .. t.nom .. " ! Tes animaux sont dans ton inventaire")
+	message(player, "Nouveau décor " .. t.nom .. " !")
 	changer(player)
 end
 
@@ -739,9 +729,9 @@ local function arriver(player: Player)
 		message(player, SANS_SAUVEGARDE)
 	end
 
-	-- tout nouveau joueur : le cadeau du jour commence demain (il sautait les premiers objectifs)
-	if profil.horodatage == 0 then
-		profil.quotidienne = jour()
+	-- jour 1 du calendrier : dès la première visite, tant qu'aucun cadeau n'a été pris
+	if profil.calendrier == 0 then
+		profil.quotidienne = ""
 	end
 
 	-- revenus hors ligne

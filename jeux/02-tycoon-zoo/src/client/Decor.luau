@@ -212,6 +212,7 @@ local ACHAT = {
 	palier = { icone = "patte", effet = "Plus de place" },
 	enclos3 = { icone = "patte", effet = "Un enclos de plus" },
 }
+local LARGE, HAUT, PORTEE_CARTE = 216, 84, 42 -- pixels de près ; au-delà de la portée (depuis la caméra), plus de carte
 local cartes: { [Instance]: { gui: BillboardGui, fond: TextButton } } = {}
 
 local function carteDe(b: BasePart)
@@ -219,8 +220,16 @@ local function carteDe(b: BasePart)
 		return cartes[b]
 	end
 	local genre = ACHAT[b:GetAttribute("Achat")]
-	local gui = Ui.nouveau("BillboardGui", { Name = "CarteAchat", Adornee = b, Active = true, ResetOnSpawn = false, Size = UDim2.fromOffset(216, 84), StudsOffsetWorldSpace = Vector3.new(0, 3, 0), MaxDistance = 55, LightInfluence = 0 }, joueur.PlayerGui)
-	local fond = Ui.bouton(gui, "", Ui.GRIS, function()
+	local gui = Ui.nouveau("BillboardGui", { Name = "CarteAchat", Adornee = b, Active = true, ResetOnSpawn = false, Size = UDim2.fromScale(11, 11 * HAUT / LARGE), DistanceLowerLimit = 12, StudsOffsetWorldSpace = Vector3.new(0, 3, 0), MaxDistance = PORTEE_CARTE, LightInfluence = 0 }, joueur.PlayerGui)
+	-- la carte rétrécit quand on s'éloigne, comme un vrai panneau
+	local cadreCarte = Ui.nouveau("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(LARGE, HAUT) }, gui)
+	local echelle = Ui.nouveau("UIScale", {}, cadreCarte)
+	local function ajuster()
+		echelle.Scale = math.clamp(gui.AbsoluteSize.X / LARGE, 0.1, math.max(0.65, Ui.echelle()))
+	end
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(ajuster)
+	ajuster()
+	local fond = Ui.bouton(cadreCarte, "", Ui.GRIS, function()
 		if genre.demande then
 			Ui.envoyer(genre.demande)
 		else
@@ -268,12 +277,10 @@ local function mettreEnAvant(b: BasePart?)
 	local gui = b and carteDe(b).gui
 	if guiDevant and guiDevant ~= gui then
 		guiDevant.AlwaysOnTop = false
-		guiDevant.MaxDistance = 55
 	end
 	guiDevant = gui
 	if gui then
-		gui.AlwaysOnTop = true
-		gui.MaxDistance = 2000
+		gui.AlwaysOnTop = true -- de loin, le contour et la colonne de lumière suffisent
 	end
 	surbrillance.Adornee = b
 	surbrillance.Enabled = b ~= nil

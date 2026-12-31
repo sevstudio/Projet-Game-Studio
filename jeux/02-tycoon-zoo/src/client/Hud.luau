@@ -87,7 +87,7 @@ local function ouvrir(nom: string): () -> ()
 end
 
 local boutique = tuile(gauche, 1, "boutique", "Boutique", Ui.ROSE, ouvrir("boutique"))
-tuile(gauche, 2, "force", "Matériel", Ui.ORANGE, Fenetres.boutique)
+local materiel = tuile(gauche, 2, "force", "Matériel", Ui.ORANGE, Fenetres.boutique)
 tuile(gauche, 3, "index", "Index", Ui.BLEU, Fenetres.index)
 local rebirth = tuile(gauche, 4, "rebirth", "Rebirth", Ui.VIOLET, ouvrir("rebirth"))
 tuile(droite, 1, "oeuf", "Œufs", Ui.VIOLET, Fenetres.stand, true)
@@ -95,7 +95,8 @@ tuile(droite, 2, "patte", "Zoo", Ui.TURQUOISE, Fenetres.zoo, true)
 local admin = tuile(droite, 3, "admin", "Admin", Ui.OR, ouvrir("admin"), true)
 
 local pastille, pret = Ui.pastille(boutique, "1"), Ui.pastille(rebirth, "!") -- cadeau du jour à prendre, rebirth possible
-pastille.Visible, pret.Visible = false, false
+local payable = Ui.pastille(materiel, "!") -- un haltère ou un canon à sa portée
+pastille.Visible, pret.Visible, payable.Visible = false, false, false
 
 ------------------------------------------------------------------------------- Bas de l'écran
 
@@ -169,7 +170,9 @@ objectif.Size = UDim2.new(0.5, 0, 0, 20)
 
 ----------------------------------------------------------------------------- Prochain achat
 
--- Bannière bleue en haut : le premier haltère ou canon qu'on peut payer, acheté d'un toucher.
+-- Bannière bleue en haut : le premier haltère ou canon qu'on peut payer, acheté d'un toucher. Elle passe
+-- BANNIERE secondes par objet, puis laisse la place au « ! » de Matériel.
+local BANNIERE = 6
 local ACHATS = {
 	{ icone = "force", attribut = "Haltere", genre = "haltere", liste = Progression.HALTERES, demande = "acheterHaltere", effet = function(h)
 		return "+" .. Format.nombre(h.gain * Economie.bonusXp(Ui.etat)) .. " XP par levée"
@@ -178,13 +181,13 @@ local ACHATS = {
 		return "Chance ×" .. Format.chance(k.chance) .. "  Vol ×" .. Format.chance(k.vitesse)
 	end },
 }
-local banniere = Ui.carte(hud, Ui.BLEU, 400, 62)
-banniere.AnchorPoint = Vector2.new(0.5, 0)
-banniere.Position = UDim2.new(0.5, 0, 0, 36)
+local cadreBanniere = Ui.nouveau("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 32), Size = UDim2.fromOffset(400, 62) }, hud)
+local echelleBanniere = Ui.nouveau("UIScale", {}, cadreBanniere)
+local banniere = Ui.carte(cadreBanniere, Ui.BLEU, 400, 62)
 banniere.Visible = false
 -- l'objet proposé lui-même, en 3D comme dans la boutique
 local apercu = Ui.nouveau("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 36, 0.5, 0), Size = UDim2.fromOffset(72, 72), ZIndex = 2 }, banniere)
-local montre = "" -- genre et rang de l'objet dans l'aperçu
+local montre, annonce = "", "" -- genre et rang de l'objet dans l'aperçu ; dernier objet annoncé
 local function ligneAchat(taille: number, y: number, couleur: Color3?): TextLabel
 	local t = Ui.texte(banniere, "", taille, couleur)
 	t.AutomaticSize = Enum.AutomaticSize.None
@@ -212,7 +215,9 @@ function Hud.debut(): boolean
 end
 
 local function majAchat()
-	local avant = propose
+	if not Ui.etat then
+		return -- partie sauvegardée : l'argent arrive avant l'état ; Hud.etat() rappellera
+	end
 	propose = nil
 	for i, a in ACHATS do
 		local suivant = a.liste[(joueur:GetAttribute(a.attribut) or 1) + 1]
@@ -231,10 +236,18 @@ local function majAchat()
 			end
 		end
 	end
-	local avantVisible = banniere.Visible
-	banniere.Visible = propose ~= nil and not Hud.debut()
-	if banniere.Visible and (propose ~= avant or not avantVisible) then
+	payable.Visible = propose ~= nil
+	if not propose then
+		banniere.Visible = false
+	elseif annonce ~= montre and hud.Visible and not Hud.debut() then
+		annonce = montre
+		banniere.Visible = true
 		Ui.rebond(banniere, 0.6)
+		task.delay(BANNIERE, function()
+			if annonce == montre then
+				banniere.Visible = false
+			end
+		end)
 	end
 end
 for _, nom in { "Argent", "Haltere", "Canon" } do
@@ -451,6 +464,7 @@ end
 
 --------------------------------------------------------------------------- Tailles et places
 
+local bourseX = 12
 local function placer()
 	local ecran = Ui.gui.AbsoluteSize
 	local tactile = UserInputService.PreferredInput == Enum.PreferredInput.Touch
@@ -478,8 +492,9 @@ local function placer()
 	droite.Position = UDim2.new(1, -14, if petit and tactile then 0.3 else 0.42, 0)
 	droite.Size = UDim2.fromOffset(cote, cote * 3 + 52)
 	echelleBourse.Scale = if petit then 0.7 else 1
-	bourse.Position = UDim2.new(0, if not tactile then 12 elseif petit then 104 else 170, 1, -10) -- à droite du joystick
-	banniere.Size = UDim2.fromOffset(if petit then 340 else 400, 62)
+	bourseX = if not tactile then 12 elseif petit then 104 else 170 -- à droite du joystick
+	echelleBanniere.Scale = if petit then 0.62 else 0.85
+	objectif.TextSize = if petit then 13 else 17
 end
 Ui.gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(placer)
 UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(placer)
@@ -531,6 +546,11 @@ RunService.RenderStepped:Connect(function(dt)
 	objectif.Visible = complet and not entraine -- se superposait à la pancarte de l'haltère
 	arreter.Visible = entraine
 	force.Visible = entraine -- comme la référence : la barre d'xp prend la place du canon
+	-- écran étroit : la barre passerait devant l'argent, qui monte au-dessus ; sa ligne « force » est dans la barre
+	local gene = entraine and bas.AbsolutePosition.X < bourse.AbsolutePosition.X + 200 * echelleBourse.Scale
+	bourse.Position = UDim2.new(0, bourseX, 1, if gene then -56 - (if Hud.cases.Visible then Hud.cases.Size.Y.Offset + 7 else 0) else -10)
+	forceTexte.Visible, forceCadre.Visible = not gene, not gene
+	chance.Position = UDim2.fromOffset(0, if gene then -8 else -46)
 	lancer.Visible = not entraine and Ui.etat ~= nil
 	local y = if entraine and not Ui.reduit() then math.abs(math.sin(os.clock() * 7)) * -7 else 0
 	haltere.Position = UDim2.new(0.5, 0, 0.5, y)

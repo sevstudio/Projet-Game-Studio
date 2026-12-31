@@ -241,15 +241,16 @@ local function feter(niveau: number)
 	if cri then
 		cri:Destroy()
 	end
-	local cadre = Ui.nouveau("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.3, 45), Size = UDim2.new(0.8, 0, 0, 110), BackgroundTransparency = 1, ZIndex = 9 }, Ui.gui)
+	local e = Ui.echelle()
+	local cadre = Ui.nouveau("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.3, 45 * e), Size = UDim2.new(0.8, 0, 0, 110 * e), BackgroundTransparency = 1, ZIndex = 9 }, Ui.gui)
 	cri = cadre
 	for i, ligne in { { "NIVEAU SUPÉRIEUR !", 46, OR }, { "FORCE " .. Format.entier(Progression.force(niveau)), 34, Color3.new(1, 1, 1) } } do
 		local t = Ui.texte(cadre, ligne[1] :: string, ligne[2] :: number, ligne[3] :: Color3)
 		t.AutomaticSize = Enum.AutomaticSize.None
-		t.Position = UDim2.fromOffset(0, (i - 1) * 56)
-		t.Size = UDim2.new(1, 0, 0, 50)
+		t.Position = UDim2.fromOffset(0, (i - 1) * 56 * e)
+		t.Size = UDim2.new(1, 0, 0, 50 * e)
 		t.TextScaled = true
-		Ui.nouveau("UITextSizeConstraint", { MaxTextSize = ligne[2] }, t)
+		Ui.nouveau("UITextSizeConstraint", { MaxTextSize = ligne[2] * e }, t)
 	end
 	Ui.rebond(cadre, 2)
 	task.delay(1.3, function()
@@ -283,7 +284,7 @@ local rond = Ui.bouton(Ui.gui, "×2", VIOLET, function()
 end, true)
 rond.AnchorPoint = Vector2.new(0.5, 1)
 rond.Size = UDim2.fromOffset(104, 104)
-rond.TextSize = 54
+rond.TextSize = 52
 rond.Visible = false
 for _, o in rond:GetChildren() do -- un vrai rond : sans le dégradé ni le reflet droit du bouton
 	if o:IsA("UICorner") then
@@ -312,7 +313,7 @@ end
 cercle("Lisere", -10, 3).Transparency = 0.35
 local halo = cercle("Halo", 0, 5)
 
-local doigt = Ui.nouveau("TextLabel", { BackgroundTransparency = 1, Size = UDim2.fromOffset(66, 66), Text = "👆", TextScaled = true, Rotation = -28, ZIndex = 8 }, rond)
+local doigt = Ui.nouveau("TextLabel", { BackgroundTransparency = 1, Size = UDim2.fromScale(0.63, 0.63), Text = "👆", TextScaled = true, Rotation = -28, ZIndex = 8 }, rond)
 
 local reste = Ui.texte(Ui.gui, "", 28, VIOLET)
 reste.AnchorPoint = Vector2.new(0.5, 1)
@@ -323,6 +324,8 @@ RunService.Heartbeat:Connect(function()
 	local offre = entraine and t < (joueur:GetAttribute("X2Offre") or 0)
 	local fin = (joueur:GetAttribute("X2Fin") or 0) - t
 	if offre and not rond.Visible then
+		local cote = 104 * math.max(0.65, Ui.echelle())
+		rond.Size, rond.TextSize = UDim2.fromOffset(cote, cote), cote / 2
 		Ui.rebond(rond, 0.3)
 		Ui.son("REUSSITE", 1, 0.3)
 	end

@@ -198,9 +198,11 @@ local function placerCurseur(x: number)
 		dernier = v
 		chiffre.Text = "+" .. v
 		bulle.BackgroundColor3 = palier(v)[3]:Lerp(NOIR, 0.12)
+		if not arrete and v % 2 == 0 then -- une octave de bas en haut
+			Ui.son("TIC", 0.25, 0.3, 2 ^ (v / MAX))
+		end
 		if v >= MAX and not arrete then
 			Ui.rebond(bulle, 1.35)
-			Ui.son("ACCORD", 0.4, 0.25, 1.6)
 		end
 	end
 end
@@ -218,7 +220,7 @@ local function stop()
 		return
 	end
 	arrete = true
-	Ui.son("CLIC", 1)
+	Ui.son("BARREAU", 0.4, 0.5, 1.6)
 	Ui.envoyer("arreterJauge")
 	Ui.rebond(if jauge.phase == "lancer" then curseur else aiguille, 1.8)
 	if jauge.phase ~= "lancer" then
@@ -271,10 +273,11 @@ end
 
 -- Texte géant et gerbe de blocs au milieu de l'écran.
 local function crier(texte: string, couleur: Color3, blocs: number)
-	local t = Ui.texte(Ui.gui, texte, 72, couleur)
+	local e = Ui.echelle()
+	local t = Ui.texte(Ui.gui, texte, 72 * e, couleur)
 	t.AnchorPoint = Vector2.new(0.5, 0.5)
 	t.Position = UDim2.fromScale(0.44, 0.3)
-	t.Size = UDim2.new(0.8, 0, 0, 78)
+	t.Size = UDim2.new(0.8, 0, 0, 78 * e)
 	t.ZIndex = 25
 	Debris:AddItem(t, 1.1)
 	if Ui.reduit() then
@@ -309,14 +312,14 @@ function Jauge.fin(data)
 		local p = palier(data.valeur)
 		crier(if data.court then "TROP FAIBLE !" else p[2], p[3], math.floor(data.valeur * 1.5))
 		if data.court then
-			local t = Ui.texte(Ui.gui, "Tu te poses une zone avant : " .. data.court, 34, BLANC)
+			local t = Ui.texte(Ui.gui, "Tu te poses une zone avant : " .. data.court, 34 * Ui.echelle(), BLANC)
 			t.AnchorPoint = Vector2.new(0.5, 0.5)
 			t.Position = UDim2.fromScale(0.44, 0.42)
 			t.Size = UDim2.new(0.8, 0, 0, 40)
 			t.ZIndex = 25
 			Debris:AddItem(t, 2.2)
 		end
-		Ui.son(if data.valeur >= 17 then "REUSSITE" else "ACCORD", 2)
+		Ui.son(if data.valeur >= 17 then "PARFAIT" else "BIEN", 1.6, 0.55, if data.court then 0.7 else 1)
 		Canon.armer(data.valeur)
 		return
 	end
@@ -324,7 +327,7 @@ function Jauge.fin(data)
 	local v = data and VERDICTS[data.resultat]
 	if v then
 		crier(v[1], v[2], 18)
-		Ui.son(if data.resultat == "parfait" then "REUSSITE" else "ACCORD", 2)
+		Ui.son(if data.resultat == "parfait" then "PARFAIT" else "BIEN", 1.6, 0.55)
 	end
 end
 
