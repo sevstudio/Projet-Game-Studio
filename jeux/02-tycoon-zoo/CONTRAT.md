@@ -31,7 +31,7 @@ Limite : 8 demandes par seconde et par joueur. `diriger` a sa propre limite : 20
 | `x2` | | pendant l'entraînement et tant que l'offre `X2Offre` court : XP doublée `X2_DUREE` s |
 | `arreterHaltere` | | repose l'haltère ; on reprend en ressortant puis en revenant sur le tapis |
 | `remplacerZone` | enclos, décor | enclos ouvert ; pas en chasse ; décor débloqué ; cases libres ; prix |
-| `acheterOeuf` | | de partout ; inventaire ; prix ; pas en chasse. Œuf de la zone atteinte |
+| `acheterOeuf` | | de partout ; inventaire ; prix ; pas en chasse ; refusé si `restreint` (l'argent du jeu s'achète en Robux, donc hasard payant). Œuf de la zone atteinte |
 | `equiper` | genre, rang | genre = `haltere` ou `canon` ; rang entier de 1 au meilleur possédé, ou 101 à 103 pour un canon unique acheté ; pas en chasse. **Apparence seulement** : gain, chance et vitesse restent ceux du meilleur. Acheter un objet le remet en avant |
 | `quotidienne` | | une fois par jour (date UTC) : cadeau suivant de `Boutique.CALENDRIER` |
 | `acheterRobux` | clé | clé de `shared/Boutique` en vente ; offre du jour seulement si elle est du jour ; pass pas déjà possédé ; article à hasard refusé si `restreint`. N'ouvre que la fenêtre d'achat de Roblox |
@@ -100,7 +100,7 @@ Un module ou une fonction absente est ignoré : le serveur avance seul, la chass
 Autres événements : `etat`, `message`, `horsLigne`, **`vente` {`total`}** → `Hud.vente(data)`,
 `achat` (`palier`, `affiche`, `haltere`, `canon`, `oeuf`, `cadeau`, `objectif`).
 `etat` : `animaux`, `palier`, `themes`, `index`, `force`, `haltere`, `canon`, `haltereMontre`, `canonMontre`, `affiche`, `meilleurRevenu`,
-`lancers`, `quotidienne`, `calendrier` (cadeaux déjà pris), `enclos3`, `rebirths`, `passes[clé]`, `restreint`. `index["e;t;m"] = true` pour chaque variante déjà obtenue.
+`lancers`, `quotidienne`, `calendrier` (cadeaux déjà pris), `enclos3`, `rebirths`, `baseUnique` (revenu qu'un animal unique multiplie), `passes[clé]`, `restreint`. `index["e;t;m"] = true` pour chaque variante déjà obtenue.
 
 Attribut `Affiche` du joueur (niveau) : lu par `client/Visiteurs` pour le nombre de visiteurs de son propre zoo
 (ceux des autres ne sont pas créés),
@@ -127,7 +127,8 @@ Fonctions : `chancesOeufs(chance)` (parts, total 1), `chances(chance)` (% des tr
 l'éclosion dure `ECLOSION_BASE + ECLOSION_PAS × oeuf`. Supprimés : `famille`, `tirerRarete`, `tirerPoids`.
 Chance achetée = pass à vie multipliés entre eux × meilleure chance temporaire × (au canon) meilleur canon unique.
 **La chance se paie donc en Robux** : les % exacts, avant et après, sont montrés avant l'achat (`client/Boutiques`), et la vente est
-fermée dans les pays où `PolicyService` interdit les objets au hasard payants. À déclarer dans le questionnaire de maturité.
+fermée dans les pays où `PolicyService` interdit les objets au hasard payants. Même règle pour les œufs du marché et les offres d'argent.
+Le marché montre toutes les issues (animal × matière × taille) avant l'achat ; `Format.pourcent` garde 5 chiffres significatifs, avec `Format.ARRONDI` à côté. À déclarer dans le questionnaire de maturité.
 
 ## Boutique Robux (`shared/Boutique`, `server/Achats`)
 17 articles en vente sur l'univers 10797176989 : 6 pass (chance ×2, ×5, ×10 ; canons 101 à 103), 11 produits (5 animaux uniques,
@@ -215,7 +216,7 @@ Profil nettoyé au chargement (`Economie.nettoyer`) ; les animaux inconnus sont 
 Chargement raté en jeu publié : profil provisoire, rien n'est écrit, le joueur est prévenu.
 
 ## Test (Studio seulement)
-`game.ServerStorage.TestStudio:Invoke(joueur, champ, valeur)`, champ = `argent`, `force`, `palier`, `haltere`,
+`game.ServerStorage.TestStudio:Invoke(joueur, champ, valeur)`, champ = `argent`, `restreint` (vrai/faux), `force`, `palier`, `haltere`,
 `canon`, `rebirths`, `calendrier` ; `"article", clé` simule un achat payé ; `"demain"` fait revenir le cadeau du jour.
 
 ## Codes de triche (tchat, `server/Triche`)

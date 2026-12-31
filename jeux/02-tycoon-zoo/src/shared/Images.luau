@@ -18,12 +18,19 @@ local Images: { [string]: string? } = {
 	boutique = "rbxassetid://120021162933898",
 	cran = "rbxassetid://131660765444126", -- contour en blocs, 9 parties (outils-3d/interface_voxel.py)
 	plot = "rbxassetid://89185166954254", -- un plot vu de dessus, à répéter
-	gemme = "rbxassetid://123222860077740", -- boutique en Robux
-	chance = "rbxassetid://128928823687549",
-	calendrier = "rbxassetid://131827407784634",
+	chance = "rbxassetid://88123884429535", -- trèfles : vert, violet (×5), doré (×10)
+	chance5 = "rbxassetid://130388247121926",
+	chance10 = "rbxassetid://119998395713813",
+	canon = "rbxassetid://71219116695970",
+	offre = "rbxassetid://77048779555138",
 	rebirth = "rbxassetid://111763910926199",
 	admin = "rbxassetid://108280161102134",
 	reglages = "rbxassetid://95578746870147", -- écrou des paramètres
+	-- éclat animé des grandes annonces, 4 images par planche (outils-3d/eclat.py)
+	eclat1 = "rbxassetid://86280657572189",
+	eclat2 = "rbxassetid://122167284584372",
+	eclat3 = "rbxassetid://105377669348378",
+	eclat4 = "rbxassetid://83168394694905",
 }
 
 return Images

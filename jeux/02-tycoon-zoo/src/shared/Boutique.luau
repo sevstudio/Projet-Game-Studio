@@ -3,7 +3,8 @@
 	          Roblox (client/Boutiques) ; `prix` sert à créer l'article et de repli à l'écran.
 	          Pass = pour toujours, un seul achat ; produit = achetable plusieurs fois.
 	          id = numéro de l'article sur Roblox (nil : pas en vente). Ne jamais en inventer.
-	          hasard = l'article change des chances de tirage : interdit dans certains pays (PolicyService).
+	          hasard = l'article change des chances de tirage, ou donne de l'argent du jeu qui peut payer des
+	          œufs au hasard : interdit dans certains pays (PolicyService).
 	Origine : ÉCRIT
 	Auteur  : Romain Lesur
 	Date    : 2026-12-31
@@ -27,7 +28,7 @@ Boutique.ANIMAUX = {
 Boutique.CHANCES = {
 	{ cle = "chance2", genre = "chance", pass = true, hasard = true, mult = 2, prix = 199, nom = "Chance ×2", couleur = rgb(76, 200, 60) },
 	{ cle = "chance5", genre = "chance", pass = true, hasard = true, mult = 5, prix = 499, nom = "Chance ×5", couleur = rgb(46, 150, 255) },
-	{ cle = "chance10", genre = "chance", pass = true, hasard = true, mult = 10, prix = 999, nom = "Chance ×10", couleur = rgb(255, 170, 30) },
+	{ cle = "chance10", genre = "chance", pass = true, hasard = true, mult = 10, prix = 999, nom = "Chance ×10", couleur = rgb(226, 60, 160) },
 }
 
 -- Canons uniques : modèles canon_101 à canon_103. Seul le plus chanceux possédé compte, au canon seulement.
@@ -42,9 +43,9 @@ Boutique.CANONS = {
 Boutique.OFFRES = {
 	{ cle = "jour_c2_1h", genre = "temps", hasard = true, mult = 2, duree = 3600, prix = 29, nom = "Chance ×2 pendant 1 h", couleur = rgb(76, 200, 60) },
 	{ cle = "jour_c2_3h", genre = "temps", hasard = true, mult = 2, duree = 3 * 3600, prix = 69, nom = "Chance ×2 pendant 3 h", couleur = rgb(20, 180, 170) },
-	{ cle = "jour_argent2", genre = "argent", secondes = 2 * 3600, prix = 39, nom = "2 h de revenu", couleur = rgb(255, 170, 30) },
+	{ cle = "jour_argent2", genre = "argent", hasard = true, secondes = 2 * 3600, prix = 39, nom = "2 h de revenu", couleur = rgb(255, 170, 30) },
 	{ cle = "jour_c5_1h", genre = "temps", hasard = true, mult = 5, duree = 3600, prix = 79, nom = "Chance ×5 pendant 1 h", couleur = rgb(46, 150, 255) },
-	{ cle = "jour_argent8", genre = "argent", secondes = 8 * 3600, prix = 99, nom = "8 h de revenu", couleur = rgb(235, 70, 150) },
+	{ cle = "jour_argent8", genre = "argent", hasard = true, secondes = 8 * 3600, prix = 99, nom = "8 h de revenu", couleur = rgb(235, 70, 150) },
 	{ cle = "jour_c10_30m", genre = "temps", hasard = true, mult = 10, duree = 1800, prix = 79, nom = "Chance ×10 pendant 30 min", couleur = rgb(160, 60, 235) },
 }
 

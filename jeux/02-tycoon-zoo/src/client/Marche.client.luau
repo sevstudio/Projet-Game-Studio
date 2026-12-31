@@ -75,7 +75,7 @@ while true do
 		end
 	end
 	if ici ~= dans then
-		if dans and Ui.ouverte() == (if dans:GetAttribute("Rayon") == OEUFS then "Boutique d'œufs" else "Boutique") then
+		if dans and Ui.ouverte() == (if dans:GetAttribute("Rayon") == OEUFS then "Boutique d'œufs" else "Matériel") then
 			Ui.fermer()
 		end
 		dans = ici

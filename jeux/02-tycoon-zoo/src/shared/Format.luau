@@ -74,4 +74,17 @@ function Format.chance(n: number): string
 	return if n < 1000 then (string.format("%.2f", n):gsub("%.", ",")) else Format.nombre(n)
 end
 
+-- Chance en %. Roblox demande les vraies chances : quatre décimales après le premier chiffre non nul.
+-- court : pour les résumés seulement (« 5,2 % », deux décimales sous 1 %).
+function Format.pourcent(n: number, court: boolean?): string
+	local decimales = if court then (if n < 1 then 2 else 1) elseif n > 0 then math.max(0, 4 - math.floor(math.log10(n))) else 0
+	local texte = string.format("%." .. decimales .. "f", n)
+	if decimales > 0 then
+		texte = texte:gsub("0+$", ""):gsub("%.$", ""):gsub("%.", ",")
+	end
+	return texte .. " %"
+end
+
+Format.ARRONDI = "Pourcentages arrondis : leur total peut ne pas faire exactement 100 %."
+
 return Format

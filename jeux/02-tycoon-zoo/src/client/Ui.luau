@@ -221,6 +221,19 @@ function Ui.bouton(parent: Instance, texte: string, couleur: Color3, surClic: ()
 	return b
 end
 
+-- Pastille rouge au coin d'un bouton : « 1 » (un cadeau attend), « ! ».
+function Ui.pastille(b: Instance, texte: string): TextLabel
+	local p = Ui.texte(b, texte, 18)
+	p.AutomaticSize = Enum.AutomaticSize.None
+	p.Position = UDim2.new(1, -17, 0, -9)
+	p.Size = UDim2.fromOffset(26, 26)
+	p.BackgroundTransparency = 0
+	p.BackgroundColor3 = Ui.ROUGE
+	p.ZIndex = 21
+	Ui.contour(p, 2)
+	return p
+end
+
 -- Carte colorée (rareté, biome…) : une brique à plots, contour noir.
 function Ui.carte(parent: Instance, couleur: Color3, largeur: number, hauteur: number): Frame
 	local f = Ui.nouveau("Frame", { BackgroundColor3 = couleur, BorderSizePixel = 0, Size = UDim2.fromOffset(largeur, hauteur) }, parent)
@@ -386,9 +399,12 @@ local fenetre: Frame? = nil
 local voile: TextButton? = nil -- assombrit le jeu derrière la fenêtre ; le toucher la ferme
 local contenu: ScrollingFrame? = nil
 local remplissage: ((ScrollingFrame) -> ())? = nil
+local colonne: Frame? = nil -- onglets à gauche du contenu (Boutique)
+local remplirColonne: ((Frame) -> ())? = nil
 local fermable = true
 local titreOuvert: string? = nil
 local LARGEUR, HAUTEUR = 760, 540 -- au plus
+local ONGLETS = 98 -- largeur de la colonne d'onglets
 
 -- Titre de la fenêtre ouverte, nil sinon.
 function Ui.ouverte(): string?
@@ -400,7 +416,7 @@ function Ui.fermer(force: boolean?)
 	if not f or (not fermable and not force) then
 		return
 	end
-	fenetre, contenu, remplissage = nil, nil, nil
+	fenetre, contenu, remplissage, colonne = nil, nil, nil, nil
 	GuiService.SelectedObject = nil
 	GuiService.TouchControlsEnabled = true
 	f:Destroy()
@@ -413,8 +429,8 @@ end
 -- Manette : on garde le même bouton sélectionné quand la fenêtre est redessinée.
 local function boutons(): { GuiObject }
 	local liste = {}
-	if contenu then
-		for _, d in contenu:GetDescendants() do
+	for _, partie in { contenu :: Instance?, colonne :: Instance? } do
+		for _, d in partie:GetDescendants() do
 			if d:IsA("TextButton") then
 				table.insert(liste, d)
 			end
@@ -430,8 +446,8 @@ local function selectionner(rang: number?)
 	end
 end
 
--- Redessine la fenêtre ouverte (après un nouvel état).
-function Ui.rafraichir()
+-- Redessine la fenêtre ouverte (après un nouvel état). haut : revient en haut (autre onglet).
+function Ui.rafraichir(haut: boolean?)
 	local c, f = contenu, remplissage
 	if not c or not f or UserInputService:GetFocusedTextBox() then -- on n'efface pas un champ en cours de frappe
 		return
@@ -444,11 +460,15 @@ function Ui.rafraichir()
 		end
 	end
 	f(c)
-	c.CanvasPosition = position
+	if colonne and remplirColonne then
+		colonne:ClearAllChildren()
+		remplirColonne(colonne)
+	end
+	c.CanvasPosition = if haut then Vector2.zero else position
 	selectionner(rang)
 end
 
-function Ui.ouvrir(titre: string, remplir: (ScrollingFrame) -> (), bloquante: boolean?, couleur: Color3?, icone: string?)
+function Ui.ouvrir(titre: string, remplir: (ScrollingFrame) -> (), bloquante: boolean?, couleur: Color3?, icone: string?, onglets: ((Frame) -> ())?)
 	-- la fenêtre du premier œuf ne se laisse pas remplacer
 	if Ui.enChasse or (fenetre and not fermable and not bloquante) then
 		return
@@ -471,7 +491,7 @@ function Ui.ouvrir(titre: string, remplir: (ScrollingFrame) -> (), bloquante: bo
 		Active = true,
 		ZIndex = 5,
 	}, Ui.gui)
-	Ui.nouveau("UISizeConstraint", { MaxSize = Vector2.new(LARGEUR, HAUTEUR) }, f)
+	Ui.nouveau("UISizeConstraint", { MaxSize = Vector2.new(LARGEUR + (if onglets then ONGLETS else 0), HAUTEUR) }, f)
 	-- le bandeau dépasse du corps de chaque côté
 	local corps = Ui.nouveau("Frame", { Position = UDim2.fromOffset(20, 30), Size = UDim2.new(1, -40, 1, -34), BackgroundColor3 = Ui.FOND, BorderSizePixel = 0 }, f)
 	Ui.plots(corps, 40)
@@ -509,8 +529,8 @@ function Ui.ouvrir(titre: string, remplir: (ScrollingFrame) -> (), bloquante: bo
 	local c = Ui.nouveau("ScrollingFrame", {
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
-		Position = UDim2.fromOffset(30, 66),
-		Size = UDim2.new(1, -60, 1, -76),
+		Position = UDim2.fromOffset(if onglets then 30 + ONGLETS else 30, 66),
+		Size = UDim2.new(1, if onglets then -60 - ONGLETS else -60, 1, -76),
 		CanvasSize = UDim2.new(),
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
 		ScrollBarThickness = 8,
@@ -520,20 +540,26 @@ function Ui.ouvrir(titre: string, remplir: (ScrollingFrame) -> (), bloquante: bo
 	}, f)
 	local liste = Ui.nouveau("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }, c)
 	Ui.nouveau("UIPadding", { PaddingRight = UDim.new(0, 12), PaddingLeft = UDim.new(0, 4), PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 6) }, c)
-	fenetre, contenu, remplissage = f, c, remplir
+	fenetre, contenu, remplissage, remplirColonne = f, c, remplir, onglets
+	if onglets then
+		colonne = Ui.nouveau("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(28, 66), Size = UDim2.new(0, ONGLETS - 6, 1, -76), ZIndex = 2 }, f)
+	end
 	GuiService.TouchControlsEnabled = false -- joystick et saut passaient devant les boutons d'achat
 	-- hauteur ajustée au contenu (les longues listes défilent)
 	local function ajuster()
 		local echelle = f:FindFirstChildOfClass("UIScale")
 		local hauteur = liste.AbsoluteContentSize.Y / (if echelle then echelle.Scale else 1) + 92
 		local place = Ui.gui.AbsoluteSize.Y
-		hauteur = math.min(hauteur, HAUTEUR, place * 0.96)
+		hauteur = math.min(if onglets then HAUTEUR else hauteur, HAUTEUR, place * 0.96) -- à onglets : taille fixe
 		f.Size = UDim2.new(0.92, 0, 0, hauteur)
 		-- au milieu de l'écran entier, pas seulement de la zone sous la barre du haut
 		f.Position = UDim2.new(0.5, 0, 0.5, -math.min(Ui.gui.AbsolutePosition.Y / 2, (place - hauteur) / 2))
 	end
 	liste:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(ajuster)
 	remplir(c)
+	if onglets then
+		onglets(colonne :: Frame)
+	end
 	ajuster()
 	if not Ui.reduit() then
 		Ui.rebond(f, 0.6)

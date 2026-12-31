@@ -39,14 +39,18 @@ function Economie.prixVente(a): number
 	return math.floor(Economie.revenuAnimal(a) * Reglages.VENTE_SECONDES)
 end
 
--- Les uniques suivent le joueur : × le meilleur animal normal obtenu depuis le dernier rebirth, même vendu.
+-- Revenu qu'un unique multiplie : celui du meilleur animal normal obtenu depuis le dernier rebirth, même vendu.
+function Economie.baseUnique(profil): number
+	return math.max(profil.meilleurAnimal, Economie.revenuAnimal({ e = Economie.especeDe(1, 1), t = "normal", m = "normal" }))
+end
+
 function Economie.majUniques(profil)
 	for _, a in profil.animaux do
 		if not Especes.parId[a.e].mult then
 			profil.meilleurAnimal = math.max(profil.meilleurAnimal, Economie.revenuAnimal(a))
 		end
 	end
-	local base = math.max(profil.meilleurAnimal, Economie.revenuAnimal({ e = Economie.especeDe(1, 1), t = "normal", m = "normal" }))
+	local base = Economie.baseUnique(profil)
 	for _, a in profil.animaux do
 		local mult = Especes.parId[a.e].mult
 		if mult then

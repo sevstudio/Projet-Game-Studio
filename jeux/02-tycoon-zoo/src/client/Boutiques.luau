@@ -1,6 +1,6 @@
 --[[
-	Rôle    : fenêtres « Premium » (Robux : animaux uniques, chances à vie, canons uniques), « Offres du
-	          jour », « Cadeaux » (calendrier gratuit) et « Rebirth », plus leurs annonces à l'écran.
+	Rôle    : la fenêtre « Boutique » (Robux), ses cinq onglets à gauche (animaux uniques, canons uniques,
+	          chances à vie, offres du jour, cadeau du jour gratuit) et « Rebirth », plus leurs annonces.
 	          Elles demandent ; le serveur ouvre l'achat et livre (server/Achats). Le prix affiché est celui
 	          de Roblox. Les chances exactes sont montrées avant tout achat qui les change.
 	Origine : ÉCRIT, d'après la veille du coffre (Monster Egg, Store, Daily Rewards, Rebirth)
@@ -8,6 +8,7 @@
 	Date    : 2026-12-31
 ]]
 
+local ContentProvider = game:GetService("ContentProvider")
 local MarketplaceService = game:GetService("MarketplaceService")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
@@ -16,6 +17,7 @@ local Boutique = require(Shared.Boutique)
 local Economie = require(Shared.Economie)
 local Especes = require(Shared.Especes)
 local Format = require(Shared.Format)
+local Images = require(Shared.Images)
 local Progression = require(Shared.Progression)
 local Reglages = require(Shared.Reglages)
 local Variantes = require(Shared.Variantes)
@@ -79,6 +81,11 @@ local function boutonPrix(parent: Instance, o, couleur: Color3?): TextButton
 	return b
 end
 
+-- Trèfle vert, violet ou doré selon la puissance.
+local function trefle(mult: number): string
+	return if mult >= 10 then "chance10" elseif mult >= 5 then "chance5" else "chance"
+end
+
 local function titre(c: Instance, texte: string, couleur: Color3, ordre: number)
 	local f = Ui.carte(c, couleur, 100, 38)
 	f.Size, f.LayoutOrder = UDim2.new(1, 0, 0, 38), ordre
@@ -114,7 +121,7 @@ local function effetChance(parent: Instance, o, position: UDim2, taille: UDim2)
 	local bulle = Ui.nouveau("Frame", { BackgroundColor3 = NOIR, BackgroundTransparency = 0.45, BorderSizePixel = 0, Position = position, Size = taille, ZIndex = 3 }, parent)
 	for i, l in { { "Légendaire", Economie.chances(avant)[3], Economie.chances(apres)[3] }, { "Œuf Légende", Economie.chancesOeufs(avant)[5] * 100, Economie.chancesOeufs(apres)[5] * 100 } } do
 		O.etiquette(bulle, l[1] :: string, 14, UDim2.fromOffset(4, 3 + (i - 1) * 19), UDim2.new(0.42, -4, 0, 18), Ui.OR).TextXAlignment = Enum.TextXAlignment.Left
-		O.etiquette(bulle, O.pourcent(l[2] :: number) .. " > " .. O.pourcent(l[3] :: number), 14, UDim2.new(0.42, 2, 0, 3 + (i - 1) * 19), UDim2.new(0.58, -6, 0, 18), VERT_CLAIR).TextXAlignment = Enum.TextXAlignment.Right
+		O.etiquette(bulle, "≈ " .. Format.pourcent(l[2] :: number, true) .. " > " .. Format.pourcent(l[3] :: number, true), 14, UDim2.new(0.42, 2, 0, 3 + (i - 1) * 19), UDim2.new(0.58, -6, 0, 18), VERT_CLAIR).TextXAlignment = Enum.TextXAlignment.Right
 	end
 end
 
@@ -122,7 +129,7 @@ end
 local function details(articles: { any }, retour: () -> ())
 	Ui.ouvrir("Chances exactes", function(c)
 		local zone = joueur:GetAttribute("Zone") or 1
-		Ui.texte(c, ("Au canon, dans ta zone %d, avec ton meilleur canon et la jauge à 20. Un cerceau ajoute encore de 5 à 25 %% de chance. Chiffres arrondis."):format(zone), 16).LayoutOrder = 1
+		Ui.texte(c, ("Au canon, dans ta zone %d, avec ton meilleur canon et la jauge à 20. Un cerceau ajoute encore de 5 à 25 %% de chance. "):format(zone) .. Format.ARRONDI, 16).LayoutOrder = 1
 		local colonnes = { { nom = "Toi", chance = chanceCanon(joueur:GetAttribute("ChanceCanon") or 1) } }
 		for _, o in articles do
 			table.insert(colonnes, { nom = "×" .. o.mult .. (if o.genre == "temps" then " " .. o.nom:match("pendant (.+)") else ""), chance = chanceCanon(plusAvec(o)) })
@@ -154,7 +161,7 @@ local function details(articles: { any }, retour: () -> ())
 			local f = Ui.nouveau("Frame", { BackgroundColor3 = if k == 0 then Ui.VIOLET elseif k % 2 == 0 then Ui.CASE else Ui.CASE:Lerp(NOIR, 0.2), BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, 28), LayoutOrder = 2 + k }, c)
 			O.etiquette(f, if l then l.nom else "Chaque lancer donne…", 16, UDim2.fromOffset(8, 3), UDim2.new(0.34, -12, 1, -6), l and l.couleur and O.clair(l.couleur)).TextXAlignment = Enum.TextXAlignment.Left
 			for j, col in colonnes do
-				O.etiquette(f, if l then O.pourcent(l.lire(col.chance)) else col.nom, 16, UDim2.new(0.34 + (j - 1) * large, 2, 0, 3), UDim2.new(large, -4, 1, -6), if j > 1 then VERT_CLAIR else nil)
+				O.etiquette(f, if l then Format.pourcent(l.lire(col.chance)) else col.nom, 16, UDim2.new(0.34 + (j - 1) * large, 2, 0, 3), UDim2.new(large, -4, 1, -6), if j > 1 then VERT_CLAIR else nil)
 			end
 		end
 		Ui.texte(c, "L'œuf est tiré d'abord ; il décide ensuite des chances de l'animal, de sa taille et de sa matière. Tes chances à vie se multiplient entre elles et avec ton canon ; une seule chance temporaire à la fois, la plus forte.", 15).LayoutOrder = 40
@@ -162,11 +169,12 @@ local function details(articles: { any }, retour: () -> ())
 	end, false, Ui.VIOLET, "chance")
 end
 
-------------------------------------------------------------------------------------- Premium
+------------------------------------------------------------------ Animaux, canons et chances
 
 -- Animal unique : son œuf qui tourne, l'animal devant, ce qu'il rapporte, le prix.
 local function carteUnique(parent: Instance, o, ordre: number, vedette: boolean?)
 	local e = Especes.parId[o.cle]
+	local gain = Economie.borne(Ui.etat.baseUnique * e.mult) -- le revenu qu'aura l'animal chez ce joueur
 	local h = if vedette then 190 else 176
 	local carte = Ui.carte(parent, e.accent:Lerp(rgb(40, 60, 130), 0.35), 270, h)
 	carte.LayoutOrder = ordre
@@ -174,16 +182,18 @@ local function carteUnique(parent: Instance, o, ordre: number, vedette: boolean?
 		carte.Size = UDim2.new(1, 0, 0, h)
 	end
 	O.etiquette(carte, e.nom, if vedette then 28 else 19, UDim2.fromOffset(10, 5), UDim2.new(1, -20, 0, if vedette then 32 else 24))
-	O.oeufTournant(carte, 1, 5, UDim2.new(0.25, 0, 0, if vedette then 98 else 78), UDim2.fromOffset(if vedette then 200 else 130, if vedette then 200 else 140), o.cle)
+	O.oeufTournant(carte, 1, 5, UDim2.new(0.25, 0, 0, if vedette then 98 else 72), UDim2.fromOffset(if vedette then 200 else 130, if vedette then 200 else 140), o.cle)
 	local v = Ui.miniature(carte, o.cle)
 	v.AnchorPoint, v.Position, v.Size, v.ZIndex = Vector2.new(0.5, 0.5), UDim2.new(if vedette then 0.55 else 0.7, 0, 0, if vedette then 104 else 80), UDim2.fromOffset(if vedette then 230 else 160, if vedette then 230 else 160), 2
 	if vedette then
-		O.etiquette(carte, "Cet œuf donne toujours cet animal !", 17, UDim2.new(0.7, 0, 0, 46), UDim2.new(0.3, -10, 0, 44))
-		O.etiquette(carte, "×" .. e.mult .. " ton meilleur animal", 19, UDim2.new(0.7, 0, 0, 92), UDim2.new(0.3, -10, 0, 34), VERT_CLAIR)
+		O.etiquette(carte, "+" .. Format.nombre(gain) .. " $/s", 36, UDim2.new(0.7, 0, 0, 36), UDim2.new(0.3, -10, 0, 42), VERT_CLAIR)
+		O.etiquette(carte, "soit " .. Format.argent(gain * 3600) .. " par heure", 17, UDim2.new(0.7, 0, 0, 78), UDim2.new(0.3, -10, 0, 22), Ui.OR)
+		O.etiquette(carte, "×" .. e.mult .. " ton meilleur animal", 16, UDim2.new(0.7, 0, 0, 101), UDim2.new(0.3, -10, 0, 22))
 		local b = boutonPrix(carte, o)
 		b.Position, b.Size = UDim2.new(0.7, 0, 1, -58), UDim2.new(0.3, -12, 0, 48)
 	else
-		O.etiquette(carte, "×" .. e.mult .. " ton meilleur animal", 15, UDim2.new(0, 8, 1, -48), UDim2.new(0.52, -10, 0, 40), VERT_CLAIR)
+		O.etiquette(carte, "+" .. Format.nombre(gain) .. " $/s", 26, UDim2.new(0, 8, 1, -56), UDim2.new(0.52, -12, 0, 30), VERT_CLAIR)
+		O.etiquette(carte, "×" .. e.mult .. " ton meilleur animal", 13, UDim2.new(0, 8, 1, -27), UDim2.new(0.52, -12, 0, 18))
 		local b = boutonPrix(carte, o)
 		b.Position, b.Size = UDim2.new(0.52, 0, 1, -52), UDim2.new(0.48, -10, 0, 44)
 	end
@@ -199,7 +209,7 @@ local function cartePass(parent: Instance, o, ordre: number)
 	O.etiquette(carte, if canon then o.mult .. "x plus de chance !" else "Pour toujours !", 16, UDim2.fromOffset(6, 31), UDim2.new(1, -12, 0, 20), Ui.OR)
 	local cadre = Ui.nouveau("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(6, 52), Size = UDim2.new(1, -12, 0, 96), ZIndex = 2 }, carte)
 	if not (canon and Modeles.vue(cadre, "canon", o.rang)) then
-		Ui.icone(cadre, "chance", 92)
+		Ui.icone(cadre, trefle(o.mult), 92)
 		O.etiquette(cadre, "×" .. o.mult, 42, UDim2.new(0.5, -10, 0, 48), UDim2.new(0.5, 6, 0, 46))
 	end
 	effetChance(carte, o, UDim2.new(0, 8, 0, 150), UDim2.new(1, -16, 0, 42))
@@ -216,149 +226,191 @@ local function cartePass(parent: Instance, o, ordre: number)
 	b.Position, b.Size, b.TextSize, b.ZIndex = UDim2.new(0, 8, 1, -54), UDim2.new(1, -16, 0, 46), 22, 3
 end
 
-function Boutiques.premium()
-	Ui.ouvrir("Premium", function(c)
-		if not Ui.etat then
-			return
-		end
-		titre(c, "Animaux uniques, introuvables dans le jeu", Ui.ROSE, 1)
-		local animaux = Boutique.ANIMAUX
-		carteUnique(c, animaux[#animaux], 2, true)
-		local deux = O.grille(c, UDim2.new(0.5, -5, 0, 176), 3)
-		for i = 1, #animaux - 1 do
-			carteUnique(deux, animaux[i], i)
-		end
-		if Ui.etat.restreint then
-			Ui.texte(c, "Les chances et les canons uniques ne sont pas vendus dans ton pays.", 17).LayoutOrder = 4
-			return
-		end
-		for i, r in { { "Chance à vie, sur tous tes œufs", Ui.ORANGE, Boutique.CHANCES }, { "Canons uniques, ultra chanceux", Ui.VIOLET, Boutique.CANONS } } do
-			titre(c, r[1] :: string, r[2] :: Color3, 10 * i)
-			local trois = O.grille(c, UDim2.new(1 / 3, -7, 0, 252), 10 * i + 1)
-			for k, o in r[3] :: { any } do
-				cartePass(trois, o, k)
-			end
-			local b = Ui.bouton(c, "Voir toutes les chances exactes", Ui.CASE, function()
-				details(r[3] :: { any }, Boutiques.premium)
-			end)
-			b.Size, b.LayoutOrder = UDim2.new(1, 0, 0, 44), 10 * i + 2
-		end
-		Ui.texte(c, "Un seul canon unique compte à la fois : le plus chanceux que tu possèdes.", 15).LayoutOrder = 30
-	end, false, rgb(196, 60, 250), "gemme")
+local function animaux(c: Instance)
+	titre(c, "Animaux uniques, introuvables dans le jeu", Ui.ROSE, 1)
+	local liste = Boutique.ANIMAUX
+	carteUnique(c, liste[#liste], 2, true)
+	local deux = O.grille(c, UDim2.new(0.5, -5, 0, 176), 3)
+	for i = 1, #liste - 1 do
+		carteUnique(deux, liste[i], i)
+	end
+	Ui.texte(c, "L'œuf donne toujours l'animal montré. Son revenu grandit avec toi, et tes visiteurs et rebirths l'augmentent encore.", 15).LayoutOrder = 4
+end
+
+-- Rayon de pass (canons ou chances) : trois cartes et le tableau des chances.
+local function pass(c: Instance, nom: string, couleur: Color3, liste: { any }, note: string)
+	titre(c, nom, couleur, 1)
+	if Ui.etat.restreint then
+		Ui.texte(c, "Les chances et les canons uniques ne sont pas vendus dans ton pays.", 17).LayoutOrder = 2
+		return
+	end
+	local trois = O.grille(c, UDim2.new(1 / 3, -7, 0, 252), 2)
+	for k, o in liste do
+		cartePass(trois, o, k)
+	end
+	local b = Ui.bouton(c, "Détails : toutes les chances exactes", Ui.CASE, function()
+		details(liste, Boutiques.revenir)
+	end)
+	b.Size, b.LayoutOrder = UDim2.new(1, 0, 0, 44), 3
+	Ui.texte(c, note, 15).LayoutOrder = 4
 end
 
 ------------------------------------------------------------------------------ Offres du jour
 
-function Boutiques.offres()
-	Ui.ouvrir("Offres du jour", function(c)
-		if not Ui.etat then
-			return
+local function offres(c: Instance)
+	titre(c, "Offres du jour, à petit prix", Ui.TURQUOISE, 1)
+	local t = Ui.texte(c, "", 20, Ui.OR)
+	t.LayoutOrder = 2
+	horloge(t, function()
+		return "Nouvelles offres dans " .. duree(avantDemain())
+	end)
+	local trois = O.grille(c, UDim2.new(1 / 3, -7, 0, 262), 3)
+	local chances = {}
+	for i, o in Boutique.duJour(os.time() // 86400) do
+		local bloque = o.hasard and Ui.etat.restreint
+		local carte = Ui.carte(trois, if bloque then Ui.GRIS else o.couleur, 180, 262)
+		carte.LayoutOrder = i
+		O.etiquette(carte, o.nom, 19, UDim2.fromOffset(6, 5), UDim2.new(1, -12, 0, 44))
+		local cadre = Ui.nouveau("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(6, 52), Size = UDim2.new(1, -12, 0, 100), ZIndex = 2 }, carte)
+		Ui.icone(cadre, if o.mult then trefle(o.mult) else "argent", 96)
+		if o.mult then
+			O.etiquette(cadre, "×" .. o.mult, 42, UDim2.new(0.5, -10, 0, 52), UDim2.new(0.5, 6, 0, 46))
+			if not bloque then
+				table.insert(chances, o)
+				effetChance(carte, o, UDim2.new(0, 8, 0, 156), UDim2.new(1, -16, 0, 42))
+			end
+		else
+			local gain = math.max(Reglages.CADEAU_MIN, (joueur:GetAttribute("Revenu") or 0) * o.secondes)
+			O.etiquette(carte, "+" .. Format.argent(gain), 24, UDim2.new(0, 8, 0, 160), UDim2.new(1, -16, 0, 34), VERT_CLAIR)
 		end
-		local t = Ui.texte(c, "", 20, Ui.OR)
-		t.LayoutOrder = 1
-		horloge(t, function()
-			return "Nouvelles offres dans " .. duree(avantDemain())
+		if bloque then
+			O.etiquette(carte, "Pas vendu dans ton pays", 16, UDim2.new(0, 8, 1, -54), UDim2.new(1, -16, 0, 44))
+		else
+			local b = boutonPrix(carte, o)
+			b.Position, b.Size = UDim2.new(0, 8, 1, -56), UDim2.new(1, -16, 0, 48)
+		end
+	end
+	if #chances > 0 then
+		local b = Ui.bouton(c, "Détails : toutes les chances exactes", Ui.CASE, function()
+			details(chances, Boutiques.revenir)
 		end)
-		local trois = O.grille(c, UDim2.new(1 / 3, -7, 0, 262), 2)
-		local chances = {}
-		for i, o in Boutique.duJour(os.time() // 86400) do
-			local bloque = o.hasard and Ui.etat.restreint
-			local carte = Ui.carte(trois, if bloque then Ui.GRIS else o.couleur, 180, 262)
-			carte.LayoutOrder = i
-			O.etiquette(carte, o.nom, 19, UDim2.fromOffset(6, 5), UDim2.new(1, -12, 0, 44))
-			local cadre = Ui.nouveau("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(6, 52), Size = UDim2.new(1, -12, 0, 100), ZIndex = 2 }, carte)
-			Ui.icone(cadre, if o.hasard then "chance" else "argent", 96)
-			if o.hasard then
-				O.etiquette(cadre, "×" .. o.mult, 42, UDim2.new(0.5, -10, 0, 52), UDim2.new(0.5, 6, 0, 46))
-				if not bloque then
-					table.insert(chances, o)
-					effetChance(carte, o, UDim2.new(0, 8, 0, 156), UDim2.new(1, -16, 0, 42))
-				end
-			else
-				local gain = math.max(Reglages.CADEAU_MIN, (joueur:GetAttribute("Revenu") or 0) * o.secondes)
-				O.etiquette(carte, "+" .. Format.argent(gain), 24, UDim2.new(0, 8, 0, 160), UDim2.new(1, -16, 0, 34), VERT_CLAIR)
-			end
-			if bloque then
-				O.etiquette(carte, "Pas vendu dans ton pays", 16, UDim2.new(0, 8, 1, -54), UDim2.new(1, -16, 0, 44))
-			else
-				local b = boutonPrix(carte, o)
-				b.Position, b.Size = UDim2.new(0, 8, 1, -56), UDim2.new(1, -16, 0, 48)
-			end
-		end
-		if #chances > 0 then
-			local b = Ui.bouton(c, "Voir toutes les chances exactes", Ui.CASE, function()
-				details(chances, Boutiques.offres)
-			end)
-			b.Size, b.LayoutOrder = UDim2.new(1, 0, 0, 44), 3
-			Ui.texte(c, "Le temps ne s'écoule que pendant que tu joues.", 15).LayoutOrder = 4
-		end
-	end, false, Ui.TURQUOISE, "cadeau")
+		b.Size, b.LayoutOrder = UDim2.new(1, 0, 0, 44), 4
+		Ui.texte(c, "Le temps ne s'écoule que pendant que tu joues.", 15).LayoutOrder = 5
+	end
 end
 
 ---------------------------------------------------------------------------------- Calendrier
 
-function Boutiques.calendrier()
-	Ui.ouvrir("Cadeaux", function(c)
-		local etat = Ui.etat
-		if not etat then
-			return
+local function calendrier(c: Instance)
+	local etat = Ui.etat
+	titre(c, "Cadeau du jour, gratuit !", Ui.ORANGE, 1)
+	local dispo, total = etat.quotidienne, #Boutique.CALENDRIER
+	-- pris dans la semaine en cours ; la semaine finie reste affichée jusqu'au lendemain
+	local pris = etat.calendrier % total
+	if pris == 0 and etat.calendrier > 0 and not dispo then
+		pris = total
+	end
+	local t = Ui.texte(c, "", 20, Ui.OR)
+	t.LayoutOrder = 2
+	horloge(t, function()
+		return if dispo then "Ton cadeau du jour est prêt !" else "Prochain cadeau dans " .. duree(avantDemain())
+	end)
+	local cadre = O.vide(c, 258, 3)
+	for i, cadeau in Boutique.CALENDRIER do
+		local grand, eu, pret = i == total, i <= pris, dispo and i == pris + 1
+		local b = Ui.nouveau("TextButton", {
+			Name = "Jour" .. i, Text = "", AutoButtonColor = pret, BorderSizePixel = 0,
+			BackgroundColor3 = if pret then Ui.OR elseif eu then rgb(70, 150, 60) elseif grand then Ui.VIOLET else rgb(60, 120, 200),
+			Position = if grand then UDim2.new(0.62, 4, 0, 3) else UDim2.new((i - 1) % 3 * 0.205, 3, 0, 3 + (i - 1) // 3 * 128),
+			Size = if grand then UDim2.new(0.38, -7, 0, 250) else UDim2.new(0.205, -8, 0, 122),
+		}, cadre)
+		Ui.plots(b, 24)
+		Ui.contour(b, if pret then 5 else 3, if pret then BLANC else nil)
+		O.etiquette(b, "Jour " .. i, if grand then 26 else 17, UDim2.fromOffset(4, 4), UDim2.new(1, -8, 0, if grand then 30 else 21))
+		local image = Ui.nouveau("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(0, if grand then 36 else 26), Size = UDim2.new(1, 0, 0, if grand then 160 else 58), ZIndex = 2 }, b)
+		local texte
+		if cadeau.animal and not etat.index[cadeau.animal .. ";normal;normal"] then
+			O.oeufTournant(image, 1, 5, UDim2.fromScale(0.27, 0.5), UDim2.fromOffset(120, 160), cadeau.animal)
+			local v = Ui.miniature(image, cadeau.animal)
+			v.AnchorPoint, v.Position, v.Size = Vector2.new(0.5, 0.5), UDim2.fromScale(0.68, 0.55), UDim2.fromOffset(180, 180)
+			texte = Especes.parId[cadeau.animal].nom .. "\n+" .. Format.nombre(Economie.borne(etat.baseUnique * Especes.parId[cadeau.animal].mult)) .. " $/s"
+		elseif cadeau.mult then
+			Ui.icone(image, trefle(cadeau.mult), 54)
+			texte = ("Chance ×%d\n%d min"):format(cadeau.mult, cadeau.duree // 60)
+		else
+			Ui.icone(image, "argent", if grand then 130 else 54)
+			texte = "+" .. Format.argent(math.max(Reglages.CADEAU_MIN, (joueur:GetAttribute("Revenu") or 0) * cadeau.secondes))
 		end
-		local dispo, total = etat.quotidienne, #Boutique.CALENDRIER
-		-- pris dans la semaine en cours ; la semaine finie reste affichée jusqu'au lendemain
-		local pris = etat.calendrier % total
-		if pris == 0 and etat.calendrier > 0 and not dispo then
-			pris = total
-		end
-		local t = Ui.texte(c, "", 20, Ui.OR)
-		t.LayoutOrder = 1
-		horloge(t, function()
-			return if dispo then "Ton cadeau du jour est prêt !" else "Prochain cadeau dans " .. duree(avantDemain())
-		end)
-		local cadre = O.vide(c, 258, 2)
-		for i, cadeau in Boutique.CALENDRIER do
-			local grand, eu, pret = i == total, i <= pris, dispo and i == pris + 1
-			local b = Ui.nouveau("TextButton", {
-				Name = "Jour" .. i, Text = "", AutoButtonColor = pret, BorderSizePixel = 0,
-				BackgroundColor3 = if pret then Ui.OR elseif eu then rgb(70, 150, 60) elseif grand then Ui.VIOLET else rgb(60, 120, 200),
-				Position = if grand then UDim2.new(0.62, 4, 0, 3) else UDim2.new((i - 1) % 3 * 0.205, 3, 0, 3 + (i - 1) // 3 * 128),
-				Size = if grand then UDim2.new(0.38, -7, 0, 250) else UDim2.new(0.205, -8, 0, 122),
-			}, cadre)
-			Ui.plots(b, 24)
-			Ui.contour(b, if pret then 5 else 3, if pret then BLANC else nil)
-			O.etiquette(b, "Jour " .. i, if grand then 26 else 17, UDim2.fromOffset(4, 4), UDim2.new(1, -8, 0, if grand then 30 else 21))
-			local image = Ui.nouveau("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(0, if grand then 36 else 26), Size = UDim2.new(1, 0, 0, if grand then 160 else 58), ZIndex = 2 }, b)
-			local texte
-			if cadeau.animal and not etat.index[cadeau.animal .. ";normal;normal"] then
-				O.oeufTournant(image, 1, 5, UDim2.fromScale(0.27, 0.5), UDim2.fromOffset(120, 160), cadeau.animal)
-				local v = Ui.miniature(image, cadeau.animal)
-				v.AnchorPoint, v.Position, v.Size = Vector2.new(0.5, 0.5), UDim2.fromScale(0.68, 0.55), UDim2.fromOffset(180, 180)
-				texte = Especes.parId[cadeau.animal].nom .. "\nUnique !"
-			elseif cadeau.mult then
-				Ui.icone(image, "chance", 54)
-				texte = ("Chance ×%d\n%d min"):format(cadeau.mult, cadeau.duree // 60)
-			else
-				Ui.icone(image, "argent", if grand then 130 else 54)
-				texte = "+" .. Format.argent(math.max(Reglages.CADEAU_MIN, (joueur:GetAttribute("Revenu") or 0) * cadeau.secondes))
-			end
-			O.etiquette(b, if pret then "PRENDRE !" else texte, if grand then 21 else 15, UDim2.new(0, 3, 1, if grand then -52 else -37), UDim2.new(1, -6, 0, if grand then 46 else 33), if eu then VERT_CLAIR else nil)
-			if eu then -- coche verte
-				local coche = Ui.nouveau("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, Position = UDim2.new(1, -16, 0, 14), Size = UDim2.fromOffset(34, 30), ZIndex = 5 }, b)
-				for z, bord in { 3, 0 } do
-					for _, x in { { 6, 13, 14 }, { 19, 9, 25 } } do
-						Ui.nouveau("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x[1] + 2, x[2] + 4), Size = UDim2.fromOffset(7 + 2 * bord, x[3] + 2 * bord), Rotation = if x[1] == 6 then -45 else 45, BackgroundColor3 = if z == 1 then Ui.NOIR else Ui.VERT, BorderSizePixel = 0, ZIndex = z }, coche)
-					end
+		O.etiquette(b, if pret then "PRENDRE !" else texte, if grand then 21 else 15, UDim2.new(0, 3, 1, if grand then -52 else -37), UDim2.new(1, -6, 0, if grand then 46 else 33), if eu then VERT_CLAIR else nil)
+		if eu then -- coche verte
+			local coche = Ui.nouveau("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, Position = UDim2.new(1, -16, 0, 14), Size = UDim2.fromOffset(34, 30), ZIndex = 5 }, b)
+			for z, bord in { 3, 0 } do
+				for _, x in { { 6, 13, 14 }, { 19, 9, 25 } } do
+					Ui.nouveau("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x[1] + 2, x[2] + 4), Size = UDim2.fromOffset(7 + 2 * bord, x[3] + 2 * bord), Rotation = if x[1] == 6 then -45 else 45, BackgroundColor3 = if z == 1 then Ui.NOIR else Ui.VERT, BorderSizePixel = 0, ZIndex = z }, coche)
 				end
 			end
-			if pret then
-				Ui.rebond(b, 0.85)
-				b.Activated:Connect(function()
-					Ui.son("REUSSITE", 1.2, 0.5)
-					Ui.envoyer("quotidienne")
-				end)
-			end
 		end
-		Ui.texte(c, "Un cadeau par jour. Un jour manqué ne te fait rien perdre.", 16).LayoutOrder = 3
-	end, false, Ui.ORANGE, "calendrier")
+		if pret then
+			Ui.rebond(b, 0.85)
+			b.Activated:Connect(function()
+				Ui.son("REUSSITE", 1.2, 0.5)
+				Ui.envoyer("quotidienne")
+			end)
+		end
+	end
+	Ui.texte(c, "Un cadeau par jour. Un jour manqué ne te fait rien perdre.", 16).LayoutOrder = 4
+end
+
+------------------------------------------------------------------------------------ Boutique
+
+local RAYONS = {
+	{ nom = "Animaux", icone = "patte", couleur = Ui.ROSE, remplir = animaux },
+	{ nom = "Canons", icone = "canon", couleur = Ui.VIOLET, remplir = function(c)
+		pass(c, "Canons uniques, ultra chanceux", Ui.VIOLET, Boutique.CANONS, "Un seul canon unique compte à la fois : le plus chanceux que tu possèdes.")
+	end },
+	{ nom = "Chances", icone = "chance", couleur = Ui.BLEU, remplir = function(c)
+		pass(c, "Chance à vie, sur tous tes œufs", Ui.BLEU, Boutique.CHANCES, "Les chances à vie se multiplient entre elles et avec ton canon.")
+	end },
+	{ nom = "Offres", icone = "offre", couleur = Ui.TURQUOISE, remplir = offres },
+	{ nom = "Cadeau", icone = "cadeau", couleur = Ui.ORANGE, remplir = calendrier },
+}
+local rayon = 1
+
+-- Carrés à gauche : logo et nom ; celui qui est ouvert est cerné de blanc.
+local function onglets(colonne: Frame)
+	for i, r in RAYONS do
+		-- toute la case se touche : sur téléphone, le carré seul est trop petit pour le doigt
+		local case = Ui.nouveau("TextButton", { Name = r.nom, Text = "", BackgroundTransparency = 1, Position = UDim2.fromScale(0, (i - 1) / #RAYONS), Size = UDim2.fromScale(1, 1 / #RAYONS) }, colonne)
+		local b = Ui.nouveau("Frame", { BackgroundColor3 = if i == rayon then r.couleur else r.couleur:Lerp(NOIR, 0.35), BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, -9, 1, -9) }, case)
+		Ui.nouveau("UIAspectRatioConstraint", {}, b)
+		Ui.plots(b, 26)
+		Ui.contour(b, 4, if i == rayon then BLANC else nil)
+		local image = Ui.icone(b, r.icone, 60)
+		image.Size, image.Position = UDim2.fromScale(0.74, 0.74), UDim2.fromScale(0.5, 0.4)
+		O.etiquette(b, r.nom, 17, UDim2.new(0, -5, 0.73, 0), UDim2.new(1, 10, 0.27, 0)).ZIndex = 3
+		if r.remplir == calendrier and Ui.etat.quotidienne then
+			Ui.pastille(b, "1")
+		end
+		Ui.animer(case)
+		case.Activated:Connect(function()
+			Ui.son("CLIC", 1)
+			rayon = i
+			Ui.rafraichir(true)
+		end)
+	end
+end
+
+function Boutiques.revenir() -- sur l'onglet quitté
+	if Ui.etat then
+		Ui.ouvrir("Boutique", function(c)
+			RAYONS[rayon].remplir(c)
+		end, false, rgb(196, 60, 250), "boutique", onglets)
+	end
+end
+
+function Boutiques.boutique()
+	rayon = 1
+	Boutiques.revenir()
 end
 
 ------------------------------------------------------------------------------------- Rebirth
@@ -401,21 +453,34 @@ end
 
 ------------------------------------------------------------------------------------ Annonces
 
--- Grande annonce au milieu : l'icône tombe devant des rayons qui tournent. Pour ce qui dure toujours.
+-- Éclat animé derrière l'icône (outils-3d/eclat.py) : 16 images, quatre par planche, blanches pour être teintées.
+local ECLAT, ECLAT_IMAGES, ECLAT_FPS = { Images.eclat1, Images.eclat2, Images.eclat3, Images.eclat4 }, 16, 24
+task.spawn(function() -- déjà là quand l'annonce part
+	ContentProvider:PreloadAsync(ECLAT)
+end)
+
+local DUREE = 3.4 -- secondes d'annonce
+
+local function imageEclat(label: ImageLabel, n: number)
+	local k = n % 4
+	label.Image = ECLAT[n // 4 + 1]
+	label.ImageRectOffset = Vector2.new(k % 2 * 512, k // 2 * 512)
+end
+
+-- Grande annonce au milieu : l'icône tombe devant l'éclat, qui jaillit, tourne, puis rentre. Pour ce qui dure toujours.
 local function grande(icone: string, haut: string, bas: string, couleur: Color3, son: string)
 	Ui.fermer(true)
+	local e = math.min(1, Ui.gui.AbsoluteSize.Y / 700) -- téléphone : tout tient dans la hauteur
 	local calme = Ui.reduit()
 	local fond = Ui.nouveau("Frame", { Name = "GrandeAnnonce", Position = UDim2.fromOffset(-300, -300), Size = UDim2.new(1, 600, 1, 600), BackgroundColor3 = NOIR, BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 40 }, Ui.gui)
 	TweenService:Create(fond, TweenInfo.new(0.25), { BackgroundTransparency = 0.35 }):Play()
-	local soleil = Ui.nouveau("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.45), Size = UDim2.fromOffset(10, 10), BackgroundTransparency = 1 }, fond)
-	for i = 1, 6 do
-		Ui.nouveau("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(46, 900), Rotation = i * 30, BackgroundColor3 = couleur, BackgroundTransparency = 0.45, BorderSizePixel = 0 }, soleil)
-	end
-	local centre = Ui.nouveau("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42), Size = UDim2.fromOffset(170, 170), BackgroundTransparency = 1, ZIndex = 3 }, fond)
-	Ui.icone(centre, icone, 170)
-	for k, l in { { haut, 64, couleur:Lerp(BLANC, 0.35), 84 }, { bas, 30, BLANC, 156 } } do
-		local t = Ui.texte(fond, l[1] :: string, l[2] :: number, l[3] :: Color3)
-		t.AnchorPoint, t.Position, t.Size, t.ZIndex = Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0.42, l[4] :: number), UDim2.new(1, -640, 0, 40), 4
+	local eclat = Ui.nouveau("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42), Size = UDim2.fromOffset(620 * e, 620 * e), BackgroundTransparency = 1, ImageColor3 = couleur, ImageRectSize = Vector2.new(512, 512) }, fond)
+	imageEclat(eclat, if calme then ECLAT_IMAGES - 1 else 0)
+	local centre = Ui.nouveau("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42), Size = UDim2.fromOffset(170 * e, 170 * e), BackgroundTransparency = 1, ZIndex = 3 }, fond)
+	Ui.icone(centre, icone, 170 * e)
+	for k, l in { { haut, 64, BLANC, 150 }, { bas, 30, couleur:Lerp(BLANC, 0.55), 222 } } do
+		local t = Ui.texte(fond, l[1] :: string, (l[2] :: number) * e, l[3] :: Color3)
+		t.AnchorPoint, t.Position, t.Size, t.ZIndex = Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0.42, (l[4] :: number) * e), UDim2.new(1, -640, 0, 40 * e), 4
 		Ui.rebond(t, 0.2 * k)
 	end
 	Ui.son(son, 4, 0.6)
@@ -425,11 +490,13 @@ local function grande(icone: string, haut: string, bas: string, couleur: Color3,
 	local boucle
 	boucle = RunService.RenderStepped:Connect(function()
 		local t = os.clock() - debut
-		if t > 3.2 or not fond.Parent then
+		if t > DUREE or not fond.Parent then
 			boucle:Disconnect()
 			fond:Destroy()
 		elseif not calme then
-			soleil.Rotation = t * 40
+			-- à l'endroit au début, à l'envers à la fin
+			imageEclat(eclat, math.clamp(math.floor(math.min(t, DUREE - t) * ECLAT_FPS), 0, ECLAT_IMAGES - 1))
+			eclat.Rotation = t * 22
 			centre.Position = UDim2.new(0.5, 0, 0.42, -500 * math.max(0, 1 - t * 3) ^ 2)
 			centre.Rotation = math.sin(t * 5) * 6
 		end
@@ -443,7 +510,7 @@ local function passagere(data)
 	plaque.Name, plaque.AnchorPoint, plaque.ZIndex = "ChancePassagere", Vector2.new(0.5, 0.5), 40
 	plaque.Position = UDim2.new(1, 200, 0.32, 0)
 	local cadre = Ui.nouveau("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(8, 6), Size = UDim2.fromOffset(80, 80), ZIndex = 2 }, plaque)
-	Ui.icone(cadre, "chance", 80)
+	Ui.icone(cadre, trefle(data.mult), 80)
 	O.etiquette(plaque, "Chance ×" .. data.mult, 34, UDim2.fromOffset(98, 8), UDim2.new(1, -108, 0, 42))
 	O.etiquette(plaque, "+" .. duree(data.duree) .. " de jeu", 21, UDim2.fromOffset(98, 52), UDim2.new(1, -108, 0, 28), Ui.OR)
 	Ui.son("PASSAGE", 1, 0.5)
@@ -468,7 +535,7 @@ function Boutiques.chance(data)
 	if data.duree then
 		passagere(data)
 	else
-		grande("chance", "CHANCE ×" .. data.mult, "POUR TOUJOURS !", Ui.OR, "HARPE")
+		grande(trefle(data.mult), "CHANCE ×" .. data.mult, "POUR TOUJOURS !", Ui.OR, "HARPE")
 	end
 end
 
@@ -478,6 +545,6 @@ end
 
 ------------------------------------------------------------------------------ Tuiles du HUD
 
-Hud.brancher({ premium = Boutiques.premium, offres = Boutiques.offres, calendrier = Boutiques.calendrier, rebirth = Boutiques.rebirth })
+Hud.brancher({ boutique = Boutiques.boutique, rebirth = Boutiques.rebirth })
 
 return Boutiques

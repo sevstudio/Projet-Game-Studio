@@ -136,8 +136,8 @@ local function envoyerEtat(player: Player)
 		animaux = p.animaux, palier = p.palier, themes = p.themes, index = p.index,
 		force = p.force, haltere = p.haltere, canon = p.canon, haltereMontre = Economie.montre(p, "haltere"), canonMontre = Economie.montre(p, "canon"), affiche = p.affiche, meilleurRevenu = p.meilleurRevenu,
 		lancers = p.lancers,
-		quotidienne = p.quotidienne ~= jour(), calendrier = p.calendrier, enclos3 = p.enclos3, rebirths = p.rebirths,
-		passes = s.passes, restreint = s.restreint ~= false, -- true : pas de chance ni de canon à vendre
+		quotidienne = p.quotidienne ~= jour(), calendrier = p.calendrier, enclos3 = p.enclos3, rebirths = p.rebirths, baseUnique = Economie.baseUnique(p),
+		passes = s.passes, restreint = s.restreint ~= false, -- true : ni chance, ni canon, ni argent, ni œuf du marché à vendre
 		musique = p.musique, voirAutres = p.voirAutres,
 	})
 end
@@ -316,6 +316,10 @@ if RunService:IsStudio() then
 			s.profil.quotidienne = ""
 			changer(player)
 			return true
+		elseif s and champ == "restreint" then -- comme dans un pays où le hasard payant est interdit
+			s.restreint = valeur == true
+			changer(player)
+			return true
 		end
 		if not s or not BORNES[champ] or type(valeur) ~= "number" or valeur ~= valeur then
 			return false
@@ -431,6 +435,10 @@ end
 function demandes.acheterOeuf(player)
 	local p = sessions[player].profil
 	if player:GetAttribute("EnChasse") then
+		return
+	end
+	if sessions[player].restreint ~= false then -- achat au hasard : interdit dans certains pays
+		message(player, "Les œufs du marché ne sont pas vendus dans ton pays. Au canon, ils sont gratuits !")
 		return
 	end
 	if inventairePlein(p) then

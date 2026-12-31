@@ -86,29 +86,16 @@ local function ouvrir(nom: string): () -> ()
 	end
 end
 
-tuile(gauche, 1, "gemme", "Premium", rgb(196, 60, 250), ouvrir("premium"))
-tuile(gauche, 2, "cadeau", "Offres", Ui.TURQUOISE, ouvrir("offres"))
-tuile(gauche, 3, "boutique", "Boutique", Ui.ROSE, Fenetres.boutique)
-local cadeau = tuile(gauche, 4, "calendrier", "Cadeaux", Ui.ORANGE, ouvrir("calendrier"))
-tuile(gauche, 5, "index", "Index", Ui.BLEU, Fenetres.index)
-local rebirth = tuile(gauche, 6, "rebirth", "Rebirth", Ui.VIOLET, ouvrir("rebirth"))
+local boutique = tuile(gauche, 1, "boutique", "Boutique", Ui.ROSE, ouvrir("boutique"))
+tuile(gauche, 2, "force", "Matériel", Ui.ORANGE, Fenetres.boutique)
+tuile(gauche, 3, "index", "Index", Ui.BLEU, Fenetres.index)
+local rebirth = tuile(gauche, 4, "rebirth", "Rebirth", Ui.VIOLET, ouvrir("rebirth"))
 tuile(droite, 1, "oeuf", "Œufs", Ui.VIOLET, Fenetres.stand, true)
 tuile(droite, 2, "patte", "Zoo", Ui.TURQUOISE, Fenetres.zoo, true)
 local admin = tuile(droite, 3, "admin", "Admin", Ui.OR, ouvrir("admin"), true)
 
-local function alerte(b: TextButton): TextLabel
-	local p = Ui.texte(b, "!", 18)
-	p.AutomaticSize = Enum.AutomaticSize.None
-	p.Position = UDim2.new(1, -17, 0, -9)
-	p.Size = UDim2.fromOffset(26, 26)
-	p.BackgroundTransparency = 0
-	p.BackgroundColor3 = Ui.ROUGE
-	p.ZIndex = 21
-	p.Visible = false
-	Ui.contour(p, 2)
-	return p
-end
-local pastille, pret = alerte(cadeau), alerte(rebirth)
+local pastille, pret = Ui.pastille(boutique, "1"), Ui.pastille(rebirth, "!") -- cadeau du jour à prendre, rebirth possible
+pastille.Visible, pret.Visible = false, false
 
 ------------------------------------------------------------------------------- Bas de l'écran
 
@@ -348,7 +335,7 @@ function Hud.etat()
 	majAchat()
 	local dispo = Ui.etat.quotidienne
 	if dispo and not pastille.Visible then
-		Ui.rebond(cadeau, 0.3)
+		Ui.rebond(boutique, 0.3)
 	end
 	pastille.Visible = dispo
 	pret.Visible = Economie.peutRebirth({ force = joueur:GetAttribute("Force") or 0, rebirths = Ui.etat.rebirths })
@@ -487,7 +474,7 @@ local function placer()
 	gauche.Position = UDim2.new(0, 12, if petit then 0.36 else 0.42, 0)
 	local ecart = if petit then 12 else 16
 	colonnes.CellSize, colonnes.CellPadding = UDim2.fromOffset(cote, cote), UDim2.fromOffset(ecart, ecart)
-	gauche.Size = UDim2.fromOffset(cote * 2 + ecart, cote * 3 + 2 * ecart)
+	gauche.Size = UDim2.fromOffset(cote * 2 + ecart, cote * 2 + ecart)
 	droite.Position = UDim2.new(1, -14, if petit and tactile then 0.3 else 0.42, 0)
 	droite.Size = UDim2.fromOffset(cote, cote * 3 + 52)
 	echelleBourse.Scale = if petit then 0.7 else 1

@@ -37,12 +37,6 @@ local function etatActuel()
 	return etat
 end
 
-local function pourcent(n: number): string
-	-- deux décimales sous 1 % : 0,08 % ne doit pas s'afficher 0,1 %
-	local texte = if n < 1 then string.format("%.2f", n) else (string.format("%.1f", n):gsub("%.0$", ""))
-	return (texte:gsub("%.", ",")) .. " %"
-end
-
 -- Couleur éclaircie : lisible en texte sur sa propre teinte.
 local function clair(couleur: Color3): Color3
 	return couleur:Lerp(Color3.new(1, 1, 1), 0.5)
@@ -234,6 +228,36 @@ local function vus(index, espece: string): number
 	return n
 end
 
+-- Chance des œufs du marché, la même qu'au serveur (demandes.acheterOeuf).
+local function chanceMarche(zone: number): number
+	return Economie.chanceZone(zone) * Reglages.CHANCE_ACHAT * (Ui.joueur:GetAttribute("ChanceOeuf") or 1)
+end
+
+-- Tout ce qui peut sortir d'un œuf du marché : chaque animal, dans chaque taille et chaque matière. Total 100 %.
+local function detailsOeuf()
+	Ui.ouvrir("Détails des chances", function(c)
+		local etat = etatActuel()
+		if not etat then
+			return
+		end
+		local rang = Progression.zoneMax(etat.force)
+		local chance = chanceMarche(rang)
+		Ui.texte(c, "Œuf de la zone " .. Progression.zone(rang).nom .. " : tous les résultats possibles, avec ta chance du moment. " .. Format.ARRONDI, 16).LayoutOrder = 1
+		for i, r in Reglages.RARETES do
+			local espece = Especes.parId[Economie.especeDe(rang, i)]
+			for k = 0, #Variantes.ORDRE_MATIERES do
+				local m = Variantes.ORDRE_MATIERES[k]
+				local f = Ui.nouveau("Frame", { BackgroundColor3 = if k == 0 then r.couleur:Lerp(Color3.new(), 0.5) elseif k % 2 == 0 then Ui.CASE else Ui.CASE:Lerp(Color3.new(), 0.2), BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, 28), LayoutOrder = i * 10 + k }, c)
+				etiquette(f, if m then Variantes.MATIERES[m].nom else r.nom .. " : " .. espece.nom, 16, UDim2.fromOffset(8, 3), UDim2.new(0.28, -12, 1, -6), m and clair(Variantes.MATIERES[m].couleur)).TextXAlignment = Enum.TextXAlignment.Left
+				for j, t in Variantes.ORDRE_TAILLES do
+					etiquette(f, if m then Format.pourcent(100 / Economie.unSur(chance, { e = espece.id, t = t, m = m })) else Variantes.TAILLES[t].nom, 16, UDim2.new(0.28 + (j - 1) * 0.18, 2, 0, 3), UDim2.new(0.18, -4, 1, -6))
+				end
+			end
+		end
+		gros(c, "Retour", Ui.BLEU, 90, Fenetres.stand)
+	end, false, Ui.VIOLET, "chance")
+end
+
 -- L'œuf de la boutique : la zone, ses trois animaux avec leurs chances (celles du tirage), le prix.
 function Fenetres.stand()
 	Ui.ouvrir("Boutique d'œufs", function(c)
@@ -243,13 +267,17 @@ function Fenetres.stand()
 		end
 		local rang = Progression.zoneMax(etat.force)
 		local zone = Progression.zone(rang)
+		if etat.restreint then
+			Ui.texte(c, "Les œufs du marché ne sont pas vendus dans ton pays. Au canon, ils sont gratuits !", 20).LayoutOrder = 1
+			return
+		end
 		Ui.texte(c, "Au canon, c'est gratuit et tu as plus de chance !", 16).LayoutOrder = 1
 		local carte = Ui.carte(c, zone.couleur:Lerp(Color3.new(), 0.3), 540, 198)
 		carte.Size = UDim2.new(1, 0, 0, 198)
 		carte.LayoutOrder = 2
 		etiquette(carte, zone.emoji .. " Œuf de la zone " .. zone.nom, 24, UDim2.fromOffset(10, 6), UDim2.new(1, -20, 0, 28))
 		oeufTournant(carte, rang, 3, UDim2.new(0.13, 0, 0, 90), UDim2.new(0.24, 0, 0, 104))
-		for i, chance in Economie.chances(Economie.chanceZone(rang) * Reglages.CHANCE_ACHAT * (Ui.joueur:GetAttribute("ChanceOeuf") or 1)) do
+		for i, chance in Economie.chances(chanceMarche(rang)) do
 			local r = Reglages.RARETES[i]
 			local espece = Especes.parId[Economie.especeDe(rang, i)]
 			local connu = vus(etat.index, espece.id) > 0
@@ -257,7 +285,7 @@ function Fenetres.stand()
 			Ui.contour(case)
 			local v = Ui.miniature(case, espece.id, not connu)
 			v.AnchorPoint, v.Position, v.Size = Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 17), UDim2.fromOffset(66, 66)
-			etiquette(case, pourcent(chance), 18, UDim2.fromOffset(3, 1), UDim2.new(1, -6, 0, 21))
+			etiquette(case, Format.pourcent(chance), 18, UDim2.fromOffset(3, 1), UDim2.new(1, -6, 0, 21))
 			etiquette(case, r.nom, 15, UDim2.new(0, 3, 1, -23), UDim2.new(1, -6, 0, 19), clair(r.couleur))
 		end
 		local b = Ui.bouton(carte, "Acheter : " .. Format.argent(Economie.prixOeuf(etat)), if (Ui.joueur:GetAttribute("Argent") or 0) >= Economie.prixOeuf(etat) then Ui.VERT else Ui.GRIS, function()
@@ -267,6 +295,9 @@ function Fenetres.stand()
 		b.Size = UDim2.new(1, -20, 0, 46)
 		b.TextSize = 24
 		b.ZIndex = 2
+		local d = Ui.bouton(c, "Détails : toutes les chances, tailles et matières", Ui.VIOLET, detailsOeuf)
+		d.Size, d.LayoutOrder = UDim2.new(1, 0, 0, 44), 3
+		Ui.texte(c, Format.ARRONDI, 15).LayoutOrder = 4
 	end, false, Ui.ORANGE, "oeuf")
 end
 
@@ -323,7 +354,7 @@ end
 -- n : ouvre directement ce rayon (étals du marché).
 function Fenetres.boutique(n: number?)
 	rayon, defile = n or rayon, nil
-	Ui.ouvrir("Boutique", function(c)
+	Ui.ouvrir("Matériel", function(c)
 		local etat = Ui.etat
 		if not etat then
 			return
@@ -377,7 +408,7 @@ function Fenetres.boutique(n: number?)
 				end)
 			end
 		end)
-	end, false, Ui.ORANGE, "boutique")
+	end, false, Ui.ORANGE, "force")
 end
 
 -- Toutes les zones, de la plus loin atteinte à la dernière : ce qui vient donne envie de s'entraîner.
@@ -565,6 +596,6 @@ function Fenetres.horsLigne(data, prendre: () -> ())
 end
 
 -- Pour les autres fenêtres (Boutiques, Administration).
-Fenetres.outils = { etiquette = etiquette, gros = gros, grille = grille, vide = vide, confirmer = confirmer, oeufTournant = oeufTournant, pourcent = pourcent, clair = clair }
+Fenetres.outils = { etiquette = etiquette, gros = gros, grille = grille, vide = vide, confirmer = confirmer, oeufTournant = oeufTournant, clair = clair }
 
 return Fenetres

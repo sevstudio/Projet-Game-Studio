@@ -130,6 +130,19 @@ class Icone:
         for dx, dz, a in ((-1.05, 0.3, 28), (-0.4, 0.88, 9), (0.4, 0.88, -9), (1.05, 0.3, -28)):
             self.boule((x + dx * e, y, z + dz * e), (0.58 * e, 0.55 * e, 0.8 * e), rgb, r=(0, -a, 0))
 
+    def plaque(self, pts, ep, rgb, M, b=0.12):
+        """Contour (x, z) face à la caméra, épaissi vers l'avant (-y), arête de devant arrondie."""
+        bm = bmesh.new()
+        fond = [bm.verts.new((x, 0, z)) for x, z in pts]
+        devant = [bm.verts.new((x, -ep, z)) for x, z in pts]
+        bm.faces.new(fond)
+        face = bm.faces.new(devant[::-1])
+        for k in range(len(pts)):
+            bm.faces.new((fond[k], fond[k - 1], devant[k - 1], devant[k]))
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+        bmesh.ops.bevel(bm, geom=face.edges[:], offset=b, segments=3, affect="EDGES", profile=0.5)
+        self._poser(bm, rgb, M)
+
     def eclat(self, c, t, r=(0, -35, 0)):
         self.boule(c, (t[0], t[1], t[2]), (255, 255, 255), r=r)
 
@@ -259,17 +272,70 @@ def gemme(i):  # boutique en Robux
     i.eclat((-0.85, -1.75, -0.1), (0.24, 0.2, 0.8), r=(0, 24, 0))
 
 
-def chance(i):  # trèfle à quatre feuilles
-    i.boite((0.75, 0.2, -1.75), (0.36, 0.36, 1.9), (30, 130, 60), r=(0, -28, 0), b=0.1)
+def coeur(e):
+    """Contour d'un cœur, pointe à l'origine, lobes vers +z, hauteur ≈ 2,2 × e."""
+    n = 400
+    pts = [Vector((e * 1.12 * math.sin(t) ** 3 * 16 / 13, e * (13 * math.cos(t) - 5 * math.cos(2 * t) - 2 * math.cos(3 * t) - math.cos(4 * t) + 17) / 13))
+           for t in (math.tau * (k + 0.5) / n for k in range(n))]
+    loin, garde = 0.0, []  # points à pas égal : sinon l'arrondi se froisse au creux et à la pointe
+    for k, p in enumerate(pts):
+        loin += (p - pts[k - 1]).length
+        if loin >= 0.16 * e and 0.05 * n < k < 0.95 * n:
+            garde.append((p.x, p.y))
+            loin = 0.0
+    return garde
+
+
+def trefle(i, rgb, clair, fonce):
+    """Quatre feuilles en cœur, épaisses, avec un cœur clair et des plots : le « Server Luck » de la veille."""
+    i.tore((1.5, 0.2, -1.5), 1.5, 0.27, fonce, r=(0, 180, 0), arc=math.pi / 2)
     for k in range(4):
         i.couche()
-        a = math.radians(45 + 90 * k)
-        for d in (-0.5, 0.5):
-            x, z = math.sin(a) * 1.25 + math.cos(a) * d, math.cos(a) * 1.25 - math.sin(a) * d
-            i.boule((x, 0, z), (1.6, 0.8, 1.6), VERT)
-        i.boule((math.sin(a) * 0.75, -0.1, math.cos(a) * 0.75), (1.2, 0.7, 1.2), VERT)
+        M = Matrix.Rotation(math.radians(45 + 90 * k), 4, "Y")
+        i.plaque(coeur(1.0), 0.7, rgb, M @ Matrix.Translation((0, 0, 0.1)), b=0.13)
+        i.plaque(coeur(0.66), 0.16, clair, M @ Matrix.Translation((0, -0.66, 0.46)), b=0.06)
+        for x, z in ((-0.42, 1.42), (0.42, 1.42), (0, 0.98)):
+            i.plaque([(x + a, z + b) for a, b in ((-0.17, -0.17), (0.17, -0.17), (0.17, 0.17), (-0.17, 0.17))], 0.14, rgb, M @ Matrix.Translation((0, -0.8, 0)), b=0.04)
+    for x, z, r in ((-1.95, 1.05, 45), (0.72, 2.0, 62)):
+        i.boule((x, -0.8, z), (0.22, 0.14, 0.62), (255, 255, 255), r=(0, r, 0))
+
+
+def chance(i):
+    trefle(i, (44, 180, 66), (128, 236, 96), (24, 116, 52))
+
+
+def chance5(i):
+    trefle(i, (150, 62, 236), (214, 138, 255), (92, 34, 160))
+
+
+def chance10(i):
+    trefle(i, (255, 176, 20), (255, 236, 110), (206, 104, 16))
+
+
+def canon(i):
+    i.cylindre((0.35, 0, 0.55), 1.0, 3.6, (70, 84, 128), r=(0, 58, 0), b=0.3)
+    i.boule((-1.2, 0, -0.42), (2.1, 2.0, 2.1), (70, 84, 128))
     i.couche()
-    i.boule((0, -0.45, 0), (0.75, 0.4, 0.75), ORC)
+    i.cylindre((1.72, 0, 1.41), 1.28, 0.75, ORC, r=(0, 58, 0), b=0.18)
+    i.cylindre((2.03, 0, 1.6), 0.86, 0.12, ENCRE, r=(0, 58, 0), b=0)
+    i.cylindre((-0.1, 0, 0.27), 1.1, 0.42, OR, r=(0, 58, 0), b=0.1)
+    i.couche()
+    i.cylindre((-0.55, -1.25, -1.05), 1.3, 0.5, ROUGE, r=(90, 0, 0), b=0.16)
+    i.couche()
+    i.cylindre((-0.55, -1.6, -1.05), 0.62, 0.3, ORC, r=(90, 0, 0), b=0.1)
+    i.eclat((0.3, -1.05, 1.35), (1.1, 0.12, 0.24), r=(0, -32, 0))
+
+
+def offre(i):  # étiquette de prix
+    i.tore((-1.35, 0.1, 2.05), 0.62, 0.12, BLANC, r=(0, 20, 0))
+    i.couche()
+    M = Matrix.Rotation(math.radians(-32), 4, "Y")
+    i.plaque([(-1.5, -2.1), (1.5, -2.1), (1.5, 1.1), (0.65, 2.2), (-0.65, 2.2), (-1.5, 1.1)], 0.7, ROUGE, M, b=0.18)
+    i.couche()
+    for x, z in ((-0.62, 0.35), (0.62, -1.05)):
+        i.plaque([(x + 0.46 * math.cos(a), z + 0.46 * math.sin(a)) for a in (math.tau * k / 20 for k in range(20))], 0.2, ORC, M @ Matrix.Translation((0, -0.65, 0)), b=0.06)
+    i.plaque([(-0.82, -1.35), (-0.45, -1.55), (0.82, 0.65), (0.45, 0.85)], 0.2, ORC, M @ Matrix.Translation((0, -0.65, 0)), b=0.06)
+    i.plaque([(0.3 * math.cos(a), 1.5 + 0.3 * math.sin(a)) for a in (math.tau * k / 20 for k in range(20))], 0.1, ENCRE, M @ Matrix.Translation((0, -0.65, 0)), b=0.02)
 
 
 def calendrier(i):
@@ -319,10 +385,10 @@ def admin(i):  # couronne
 
 
 ICONES = dict(argent=argent, index=index, reserve=reserve, cadeau=cadeau, oeuf=oeuf, patte=patte, force=force, boutique=boutique,
-              gemme=gemme, chance=chance, calendrier=calendrier, rebirth=rebirth, admin=admin)
+              gemme=gemme, chance=chance, chance5=chance5, chance10=chance10, canon=canon, offre=offre, calendrier=calendrier, rebirth=rebirth, admin=admin)
 # lacet, tangage de caméra
 VUES = dict(argent=(22, 0.62), index=(-18, 0.22), reserve=(30, 0.5), cadeau=(30, 0.45), oeuf=(0, 0.15), patte=(14, 0.12),
-            force=(24, 0.3), boutique=(-16, 0.25), gemme=(10, 0.3), chance=(10, 0.15), calendrier=(-16, 0.22), rebirth=(0, 0.12), admin=(12, 0.3))
+            force=(24, 0.3), boutique=(-16, 0.25), gemme=(10, 0.3), chance=(12, 0.16), chance5=(12, 0.16), chance10=(12, 0.16), canon=(-14, 0.3), offre=(14, 0.16), calendrier=(-16, 0.22), rebirth=(0, 0.12), admin=(12, 0.3))
 ROTATIONS = dict(index=(0, 8, 0), force=(0, -32, 0), patte=(0, 12, 0), oeuf=(0, 14, 0), argent=(0, -8, 0))
 
 
@@ -404,13 +470,13 @@ def icones(temp, lesquelles=None):
     bords = {n: rendre(sc, n, temp) for n in lesquelles or ICONES}
     assert max(bords.values()) < 0.01, ("icône coupée par le bord", bords)
     # planche de contrôle sur fond gris
-    planche = np.zeros((2048, 2048, 4), np.float32)
+    planche = np.zeros((2560, 2048, 4), np.float32)
     planche[:] = (0.45, 0.48, 0.56, 1)
     for n, nom in enumerate(ICONES):
         f = SORTIE / f"{nom}.png"
         if f.exists():
             a = V["lire"](f)
-            y, x = (3 - n // 4) * 512, n % 4 * 512
+            y, x = (4 - n // 4) * 512, n % 4 * 512
             dessus(planche[y:y + 512, x:x + 512], a[..., :3], a[..., 3])
     V["ecrire"](planche, temp / "planche_icones.png")
     return bords

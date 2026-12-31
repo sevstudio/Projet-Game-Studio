@@ -17,10 +17,10 @@ SORTIE.mkdir(exist_ok=True)
 ARTICLES = {
     "u_axolotl": ("oeuf_u_axolotl", (110, 200, 255), ""), "u_kitsune": ("oeuf_u_kitsune", (90, 60, 160), ""), "u_ours": ("oeuf_u_ours", (60, 170, 230), ""),
     "u_dragon": ("oeuf_u_dragon", (150, 60, 220), ""), "u_lion": ("oeuf_u_lion", (60, 40, 120), ""),
-    "chance2": ("chance", (255, 206, 40), "x2"), "chance5": ("chance", (46, 150, 255), "x5"), "chance10": ("chance", (226, 60, 160), "x10"),
+    "chance2": ("chance", (255, 206, 40), "x2"), "chance5": ("chance5", (46, 150, 255), "x5"), "chance10": ("chance10", (226, 60, 160), "x10"),
     "canon101": ("canon_101", (40, 110, 70), "x3"), "canon102": ("canon_102", (70, 40, 90), "x7"), "canon103": ("canon_103", (90, 60, 190), "x15"),
-    "jour_c2_1h": ("chance", (20, 180, 170), "x2 1h"), "jour_c2_3h": ("chance", (20, 140, 200), "x2 3h"), "jour_c5_1h": ("chance", (120, 80, 230), "x5 1h"),
-    "jour_c10_30m": ("chance", (235, 90, 40), "x10 30min"), "jour_argent2": ("argent", (255, 170, 30), "2h"), "jour_argent8": ("argent", (235, 70, 150), "8h"),
+    "jour_c2_1h": ("chance", (20, 180, 170), "x2 1h"), "jour_c2_3h": ("chance", (20, 140, 200), "x2 3h"), "jour_c5_1h": ("chance5", (46, 150, 255), "x5 1h"),
+    "jour_c10_30m": ("chance10", (160, 60, 235), "x10 30min"), "jour_argent2": ("argent", (255, 170, 30), "2h"), "jour_argent8": ("argent", (235, 70, 150), "8h"),
 }
 plot = Image.open(ASSETS / "icones/plot.png").convert("RGBA")
 for cle, (nom, fond, texte) in ARTICLES.items():

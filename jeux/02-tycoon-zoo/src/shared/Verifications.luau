@@ -27,6 +27,10 @@ return function()
 	egal(Format.nombre(2500), "2,5K", "milliers")
 	egal(Format.nombre(999999), "1M", "arrondi au rang suivant")
 	egal(Format.nombre(30e6), "30M", "millions")
+	egal(Format.pourcent(70), "70 %", "chance ronde")
+	egal(Format.pourcent(100 / 3), "33,333 %", "chance : quatre rangs après le premier chiffre")
+	egal(Format.pourcent(0.00123456), "0,0012346 %", "petite chance")
+	egal(Format.pourcent(100 / 3, true), "33,3 %", "chance en résumé")
 	egal(Format.nombre(2.5e36), "2,5Ud", "après Dc")
 	egal(Format.nombre(8e45), "8Qad", "revenu à la zone 70")
 	egal(Format.nombre(999.9e63), "1,00e66", "dernier suffixe dépassé")
@@ -119,6 +123,9 @@ return function()
 			end
 		end
 		assert(math.abs(oeufs - 1) < 1e-9 and math.abs(rangs - 100) < 1e-9 and math.abs(tout - 1) < 1e-9, "chances ×" .. chance .. " = 100 %")
+	end
+	for _, o in Boutique.OFFRES do
+		assert(o.hasard, "offre " .. o.cle .. " : l'argent du jeu paie des œufs au hasard, elle suit les mêmes règles")
 	end
 	assert(math.abs(Economie.chancesOeufs(1)[5] - 0.01) < 1e-9, "œuf 5 : 1 % sans chance")
 	assert(Economie.chancesOeufs(100)[5] > Economie.chancesOeufs(10)[5], "la chance aide le plus bel œuf")
