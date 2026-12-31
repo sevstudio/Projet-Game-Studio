@@ -280,36 +280,51 @@ Ui.nouveau("TextButton", { Text = "", BackgroundTransparency = 1, Position = for
 	Fenetres.zones()
 end)
 
--- Chance des achats et des cadeaux, au-dessus de la bourse : « ×10  42:18 » (le temps restant de la temporaire).
-local chance = Ui.nouveau("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(0, -46), Size = UDim2.fromOffset(200, 40), Visible = false }, bourse)
-local trefle = Ui.nouveau("Frame", { BackgroundTransparency = 1, Size = UDim2.fromOffset(38, 38) }, chance)
-Ui.icone(trefle, "chance", 38)
-local chanceTexte = Ui.texte(chance, "", 22, VERT_ARGENT)
-chanceTexte.AutomaticSize = Enum.AutomaticSize.None
-chanceTexte.Position, chanceTexte.Size = UDim2.fromOffset(46, 4), UDim2.new(1, -46, 0, 32)
-chanceTexte.TextXAlignment = Enum.TextXAlignment.Left
-function Hud.placeChance(): UDim2
-	local p = trefle.AbsolutePosition + trefle.AbsoluteSize / 2 - Ui.gui.AbsolutePosition
+-- Bonus des achats et des cadeaux, empilés au-dessus de la bourse : « ×10  42:18 » (le temps restant du temporaire).
+-- valeur, reste : attributs du joueur ; rien : valeur sans bonus ; signe : devant la valeur.
+local BONUS = {
+	{ nom = "chance", valeur = "ChanceCanon", reste = "ChanceReste", rien = 1, signe = "×", couleur = VERT_ARGENT },
+	{ nom = "argent", valeur = "ArgentTemps", reste = "ArgentReste", rien = 1, signe = "×", couleur = VERT_ARGENT },
+	{ nom = "force", valeur = "ForceTemps", reste = "ForceReste", rien = 0, signe = "+", couleur = Ui.ORANGE },
+}
+local lignesBonus: { [string]: Frame } = {}
+for _, b in BONUS do
+	local ligne = Ui.nouveau("Frame", { Name = "Bonus_" .. b.nom, BackgroundTransparency = 1, Size = UDim2.fromOffset(200, 30), Visible = false }, bourse)
+	local cadre = Ui.nouveau("Frame", { Name = "Icone", BackgroundTransparency = 1, Position = UDim2.fromOffset(4, 0), Size = UDim2.fromOffset(30, 30) }, ligne)
+	Ui.icone(cadre, b.nom, 30)
+	local texte = Ui.texte(ligne, "", 20, b.couleur)
+	texte.AutomaticSize = Enum.AutomaticSize.None
+	texte.Position, texte.Size = UDim2.fromOffset(46, 0), UDim2.new(1, -46, 0, 30)
+	texte.TextXAlignment = Enum.TextXAlignment.Left
+	lignesBonus[b.nom] = ligne
+	local function maj()
+		local n, reste = joueur:GetAttribute(b.valeur) or b.rien, joueur:GetAttribute(b.reste) or 0
+		ligne.Visible = n > b.rien
+		texte.Text = b.signe .. Format.nombre(n) .. (if reste > 0 then ("   %d:%02d"):format(reste // 60, reste % 60) else "")
+	end
+	joueur:GetAttributeChangedSignal(b.valeur):Connect(maj)
+	joueur:GetAttributeChangedSignal(b.reste):Connect(maj)
+	maj()
+end
+function Hud.placeBonus(nom: string): UDim2
+	local cadre = lignesBonus[nom].Icone
+	local p = cadre.AbsolutePosition + cadre.AbsoluteSize / 2 - Ui.gui.AbsolutePosition
 	return UDim2.fromOffset(p.X, p.Y)
 end
-function Hud.rebondChance()
-	Ui.rebond(chance, 1.4)
+function Hud.rebondBonus(nom: string)
+	Ui.rebond(lignesBonus[nom], 1.4)
 end
-local function majChance()
-	local n, reste = joueur:GetAttribute("ChanceCanon") or 1, joueur:GetAttribute("ChanceReste") or 0
-	chance.Visible = n > 1
-	chanceTexte.Text = "×" .. Format.nombre(n) .. (if reste > 0 then ("   %d:%02d"):format(reste // 60, reste % 60) else "")
+-- Revenu vraiment gagné chaque seconde, multiplicateur temporaire compris.
+local function revenuActuel(): number
+	return (joueur:GetAttribute("Revenu") or 0) * (joueur:GetAttribute("ArgentTemps") or 1)
 end
-joueur:GetAttributeChangedSignal("ChanceCanon"):Connect(majChance)
-joueur:GetAttributeChangedSignal("ChanceReste"):Connect(majChance)
-majChance()
 
 -- « +X $ » : gros et brillant pour un vrai gain, plus discret pour le revenu de chaque seconde.
 local function plus(montant: number)
 	if not hud.Visible or Ui.reduit() then
 		return
 	end
-	local grand = montant > 3 * (joueur:GetAttribute("Revenu") or 0)
+	local grand = montant > 3 * revenuActuel()
 	local t = Ui.texte(bourse, "+" .. Format.argent(montant), if grand then 38 else 27, if grand then Ui.OR else VERT_ARGENT)
 	t.Position = UDim2.fromOffset(150, HAUT_BOURSE - (if grand then 34 else 20)) -- à droite de la force
 	t.TextXAlignment = Enum.TextXAlignment.Left
@@ -513,11 +528,11 @@ RunService.RenderStepped:Connect(function(dt)
 	-- pendant une vente, le compteur monte billet par billet, sans jamais redescendre
 	local but = if retenu > 0 then math.max(math.min(montre, vrai), vrai - retenu) else vrai
 	montre += (but - montre) * math.min(1, dt * 9)
-	if math.abs(but - montre) < 1 then
+	if math.abs(but - montre) < 1 or montre > but * 1000 then -- grosse somme dépensée ou rebirth : pas dix secondes de descente
 		montre = but
 	end
 	argent.Text = Format.argent(montre)
-	revenu.Text = "+" .. Format.nombre(joueur:GetAttribute("Revenu") or 0) .. " $/s"
+	revenu.Text = "+" .. Format.nombre(revenuActuel()) .. " $/s"
 
 	local n = joueur:GetAttribute("Force") or 0 -- le niveau ; à l'écran, toujours Progression.force
 	local forceMontree = Format.entier(Progression.force(n))
@@ -550,7 +565,14 @@ RunService.RenderStepped:Connect(function(dt)
 	local gene = entraine and bas.AbsolutePosition.X < bourse.AbsolutePosition.X + 200 * echelleBourse.Scale
 	bourse.Position = UDim2.new(0, bourseX, 1, if gene then -56 - (if Hud.cases.Visible then Hud.cases.Size.Y.Offset + 7 else 0) else -10)
 	forceTexte.Visible, forceCadre.Visible = not gene, not gene
-	chance.Position = UDim2.fromOffset(0, if gene then -8 else -46)
+	local haut = if gene then 4 else -31
+	for _, b in BONUS do
+		local ligne = lignesBonus[b.nom]
+		if ligne.Visible then
+			ligne.Position = UDim2.fromOffset(0, haut)
+			haut -= 28 -- trois lignes tiennent sous les boutons de gauche
+		end
+	end
 	lancer.Visible = not entraine and Ui.etat ~= nil
 	local y = if entraine and not Ui.reduit() then math.abs(math.sin(os.clock() * 7)) * -7 else 0
 	haltere.Position = UDim2.new(0.5, 0, 0.5, y)

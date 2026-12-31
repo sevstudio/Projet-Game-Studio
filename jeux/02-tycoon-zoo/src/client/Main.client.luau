@@ -122,6 +122,10 @@ function evenements.chance(data)
 	Boutiques.chance(data)
 end
 
+function evenements.boost(data)
+	Boutiques.boost(data)
+end
+
 function evenements.rebirth(data)
 	Boutiques.faitRebirth(data)
 end

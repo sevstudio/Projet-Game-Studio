@@ -16,7 +16,7 @@ local RunService = game:GetService("RunService")
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Boutique = require(Shared.Boutique)
 local Economie = require(Shared.Economie)
-local Format = require(Shared.Format)
+local Progression = require(Shared.Progression)
 local Profils = require(script.Parent.Profils)
 
 local RECUS_GARDES = 200 -- un reçu pas encore livré revient vite : inutile de garder toute l'histoire
@@ -75,6 +75,8 @@ function Achats.proposer(player: Player, cle: any, jour: number)
 		message(player, "Tu l'as déjà !")
 	elseif table.find(Boutique.OFFRES, o) and not table.find(Boutique.duJour(jour), o) then
 		message(player, "Cette offre est finie")
+	elseif Economie.inutile(s.profil.force, o) then
+		message(player, Economie.inutile(s.profil.force, o))
 	elseif o.pass then
 		MarketplaceService:PromptGamePassPurchase(player, o.id)
 	else
@@ -82,17 +84,26 @@ function Achats.proposer(player: Player, cle: any, jour: number)
 	end
 end
 
--- Met le contenu d'un produit dans le profil, sans jamais attendre.
-local function donner(player: Player, profil, o)
+-- Met le contenu d'un produit dans le profil, sans jamais attendre. Rend l'argent ou la force vraiment gagnés.
+local function donner(player: Player, profil, o): number?
 	if o.genre == "animal" then
 		livrer(player, o.cle)
 	elseif o.genre == "temps" then
-		Economie.ajouterChance(profil, o.mult, o.duree)
+		Economie.ajouterTemps(profil, "chances", o.mult, o.duree)
+	elseif o.genre == "argentTemps" then
+		Economie.ajouterTemps(profil, "argentTemps", o.mult, o.duree)
+	elseif o.genre == "forceTemps" then
+		Economie.ajouterTemps(profil, "forceTemps", Progression.niveau(o.force), o.duree)
 	elseif o.genre == "argent" then
-		local gain = Economie.cadeau(profil, o.secondes)
+		local gain = Economie.gainArgent(Economie.revenu(profil), profil.force, o)
 		profil.argent = Economie.borne(profil.argent + gain)
-		message(player, "Merci ! +" .. Format.argent(gain))
+		return gain
+	elseif o.genre == "force" then
+		local avant = profil.force
+		profil.force = math.min(avant + Progression.niveau(o.force), Progression.NIVEAU_MAX)
+		return Progression.force(profil.force) - Progression.force(avant)
 	end
+	return nil
 end
 
 local function traiter(recu): Enum.ProductPurchaseDecision
@@ -111,8 +122,7 @@ local function traiter(recu): Enum.ProductPurchaseDecision
 		if #s.profil.recus > RECUS_GARDES then
 			table.remove(s.profil.recus, 1)
 		end
-		donner(player, s.profil, o)
-		changer(player, o)
+		changer(player, o, donner(player, s.profil, o))
 	end
 	-- pas écrit : le reçu revient ; s'il revient ici, l'achat est déjà dans le profil et on réessaie d'écrire
 	return if Profils.sauver(player, s.profil) then Enum.ProductPurchaseDecision.PurchaseGranted else plusTard
@@ -137,7 +147,7 @@ function Achats.simuler(player: Player, cle: string): boolean
 	return o ~= nil
 end
 
--- fonctions : livrer(player, espèce), message(player, texte), changer(player, article acheté).
+-- fonctions : livrer(player, espèce), message(player, texte), changer(player, article acheté, argent ou force gagnés).
 function Achats.brancher(lesSessions, fonctions)
 	sessions, livrer, message, changer = lesSessions, fonctions.livrer, fonctions.message, fonctions.changer
 	MarketplaceService.ProcessReceipt = traiter

@@ -169,6 +169,8 @@ return {
 
 	CADEAU_MIN = 500, -- au moins, pour un cadeau compté en secondes de revenu (calendrier, offres du jour)
 
+	ARGENT_FIN_ZONE = 35, -- moitié du jeu : les coffres d'argent de la boutique passent aux montants de la fin
+
 	-- Admins nommés par le créateur (server/Admin) : ils donnent seulement, avec ces limites.
 	ADMIN_DONS = 20, -- par jour
 	ADMIN_ARGENT_SECONDES = 6 * 3600, -- argent d'un don : au plus tant de revenu du receveur

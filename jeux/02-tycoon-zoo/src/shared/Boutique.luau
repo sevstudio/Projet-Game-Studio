@@ -41,12 +41,40 @@ Boutique.CANONS = {
 -- Offres du jour : la première est toujours là, deux autres changent chaque jour (minuit UTC).
 -- duree : secondes de jeu (le temps s'arrête quand on quitte) ; secondes : secondes de revenu.
 Boutique.OFFRES = {
-	{ cle = "jour_c2_1h", genre = "temps", hasard = true, mult = 2, duree = 3600, prix = 29, nom = "Chance ×2 pendant 1 h", couleur = rgb(76, 200, 60) },
-	{ cle = "jour_c2_3h", genre = "temps", hasard = true, mult = 2, duree = 3 * 3600, prix = 69, nom = "Chance ×2 pendant 3 h", couleur = rgb(20, 180, 170) },
-	{ cle = "jour_argent2", genre = "argent", hasard = true, secondes = 2 * 3600, prix = 39, nom = "2 h de revenu", couleur = rgb(255, 170, 30) },
-	{ cle = "jour_c5_1h", genre = "temps", hasard = true, mult = 5, duree = 3600, prix = 79, nom = "Chance ×5 pendant 1 h", couleur = rgb(46, 150, 255) },
-	{ cle = "jour_argent8", genre = "argent", hasard = true, secondes = 8 * 3600, prix = 99, nom = "8 h de revenu", couleur = rgb(235, 70, 150) },
-	{ cle = "jour_c10_30m", genre = "temps", hasard = true, mult = 10, duree = 1800, prix = 79, nom = "Chance ×10 pendant 30 min", couleur = rgb(160, 60, 235) },
+	{ cle = "jour_c2_1h", genre = "temps", hasard = true, mult = 2, duree = 3600, prix = 19, nom = "Chance ×2 pendant 1 h", couleur = rgb(76, 200, 60) },
+	{ cle = "jour_c2_3h", genre = "temps", hasard = true, mult = 2, duree = 3 * 3600, prix = 59, nom = "Chance ×2 pendant 3 h", couleur = rgb(20, 180, 170) },
+	{ cle = "jour_argent2", genre = "argent", hasard = true, secondes = 2 * 3600, prix = 29, nom = "2 h de revenu", couleur = rgb(255, 170, 30) },
+	{ cle = "jour_c5_1h", genre = "temps", hasard = true, mult = 5, duree = 3600, prix = 69, nom = "Chance ×5 pendant 1 h", couleur = rgb(46, 150, 255) },
+	{ cle = "jour_argent8", genre = "argent", hasard = true, secondes = 8 * 3600, prix = 89, nom = "8 h de revenu", couleur = rgb(235, 70, 150) },
+	{ cle = "jour_c10_30m", genre = "temps", hasard = true, mult = 10, duree = 1800, prix = 69, nom = "Chance ×10 pendant 30 min", couleur = rgb(160, 60, 235) },
+}
+
+-- Coffres d'argent : fixe = { montant des trois quarts du jeu, montant de la fin, dès la zone ARGENT_FIN_ZONE } ;
+-- jamais moins que `secondes` de revenu, pour rester utile tout au bout (Economie.gainArgent).
+-- Repères : haltère 73 à 1e41 $, 79 à 1e44, 85 à 1e47, 92 à 1e50, 98 à 1e53, 100 à 1e56.
+Boutique.ARGENTS = {
+	{ cle = "argent_1", genre = "argent", hasard = true, fixe = { 1e41, 1e50 }, secondes = 12 * 3600, prix = 99, nom = "Sac d'argent", couleur = rgb(76, 200, 60) },
+	{ cle = "argent_2", genre = "argent", hasard = true, fixe = { 1e44, 1e53 }, secondes = 48 * 3600, prix = 249, nom = "Coffre d'argent", couleur = rgb(46, 150, 255) },
+	{ cle = "argent_3", genre = "argent", hasard = true, fixe = { 1e47, 1e56 }, secondes = 120 * 3600, prix = 499, nom = "Montagne d'argent", couleur = rgb(255, 170, 30) },
+}
+-- Revenu du zoo multiplié ; le temps s'arrête quand on quitte, comme pour la chance.
+Boutique.ARGENTS_TEMPS = {
+	{ cle = "argent_x2", genre = "argentTemps", hasard = true, mult = 2, duree = 3600, prix = 19, nom = "Argent ×2 pendant 1 h", couleur = rgb(20, 180, 170) },
+	{ cle = "argent_x5", genre = "argentTemps", hasard = true, mult = 5, duree = 1800, prix = 39, nom = "Argent ×5 pendant 30 min", couleur = rgb(235, 70, 150) },
+	{ cle = "argent_x10", genre = "argentTemps", hasard = true, mult = 10, duree = 1800, prix = 69, nom = "Argent ×10 pendant 30 min", couleur = rgb(160, 60, 235) },
+}
+
+-- Force : celle qu'on lit à l'écran (FORCE_AFFICHEE au maximum, 100 000 = 7 zones). Du plus petit au plus gros.
+Boutique.FORCES = {
+	{ cle = "force_1", genre = "force", hasard = true, force = 1e5, prix = 99, nom = "Force +100K", couleur = rgb(76, 200, 60) },
+	{ cle = "force_2", genre = "force", hasard = true, force = 5e5, prix = 399, nom = "Force +500K", couleur = rgb(46, 150, 255) },
+	{ cle = "force_3", genre = "force", hasard = true, force = 1e6, prix = 699, nom = "Force +1M", couleur = rgb(235, 60, 50) },
+}
+-- Force en plus au canon seulement : on vole plus loin tant que le temps dure.
+Boutique.FORCES_TEMPS = {
+	{ cle = "force_t1", genre = "forceTemps", hasard = true, force = 1e5, duree = 900, prix = 19, nom = "+100K pendant 15 min", couleur = rgb(20, 180, 170) },
+	{ cle = "force_t2", genre = "forceTemps", hasard = true, force = 2e5, duree = 900, prix = 39, nom = "+200K pendant 15 min", couleur = rgb(235, 70, 150) },
+	{ cle = "force_t3", genre = "forceTemps", hasard = true, force = 5e5, duree = 900, prix = 69, nom = "+500K pendant 15 min", couleur = rgb(160, 60, 235) },
 }
 
 -- Calendrier de connexion, gratuit : sept cadeaux, puis il recommence. Un jour manqué ne fait rien perdre.
@@ -82,11 +110,23 @@ local IDS: { [string]: number } = {
 	jour_c10_30m = 3757033483,
 	jour_argent2 = 3757033503,
 	jour_argent8 = 3757033530,
+	argent_1 = 3757304503,
+	argent_2 = 3757304883,
+	argent_3 = 3757304908,
+	argent_x2 = 3757304928,
+	argent_x5 = 3757304958,
+	argent_x10 = 3757304986,
+	force_1 = 3757305015,
+	force_2 = 3757305042,
+	force_3 = 3757305071,
+	force_t1 = 3757305085,
+	force_t2 = 3757305113,
+	force_t3 = 3757305138,
 }
 
 Boutique.parCle = {}
 Boutique.parId = {} -- [« pass:<id> » ou « produit:<id> »]
-for _, liste in { Boutique.ANIMAUX, Boutique.CHANCES, Boutique.CANONS, Boutique.OFFRES } do
+for _, liste in { Boutique.ANIMAUX, Boutique.CHANCES, Boutique.CANONS, Boutique.OFFRES, Boutique.ARGENTS, Boutique.ARGENTS_TEMPS, Boutique.FORCES, Boutique.FORCES_TEMPS } do
 	for _, o in liste :: { any } do
 		o.id = IDS[o.cle]
 		Boutique.parCle[o.cle] = o

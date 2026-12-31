@@ -21,6 +21,10 @@ ARTICLES = {
     "canon101": ("canon_101", (40, 110, 70), "x3"), "canon102": ("canon_102", (70, 40, 90), "x7"), "canon103": ("canon_103", (90, 60, 190), "x15"),
     "jour_c2_1h": ("chance", (20, 180, 170), "x2 1h"), "jour_c2_3h": ("chance", (20, 140, 200), "x2 3h"), "jour_c5_1h": ("chance5", (46, 150, 255), "x5 1h"),
     "jour_c10_30m": ("chance10", (160, 60, 235), "x10 30min"), "jour_argent2": ("argent", (255, 170, 30), "2h"), "jour_argent8": ("argent", (235, 70, 150), "8h"),
+    "argent_1": ("argent", (76, 200, 60), "SAC"), "argent_2": ("argent", (46, 150, 255), "COFFRE"), "argent_3": ("argent", (255, 170, 30), "MÉGA"),
+    "argent_x2": ("argent", (20, 180, 170), "x2 1h"), "argent_x5": ("argent", (235, 70, 150), "x5 30min"), "argent_x10": ("argent", (160, 60, 235), "x10 30min"),
+    "force_1": ("force", (76, 200, 60), "+100K"), "force_2": ("force", (46, 150, 255), "+500K"), "force_3": ("force", (235, 60, 50), "+1M"),
+    "force_t1": ("force", (20, 180, 170), "+100K 15min"), "force_t2": ("force", (235, 70, 150), "+200K 15min"), "force_t3": ("force", (160, 60, 235), "+500K 15min"),
 }
 plot = Image.open(ASSETS / "icones/plot.png").convert("RGBA")
 for cle, (nom, fond, texte) in ARTICLES.items():
@@ -35,6 +39,6 @@ for cle, (nom, fond, texte) in ARTICLES.items():
     objet = objet.resize((round(objet.width * k), round(objet.height * k)), Image.LANCZOS)
     im.alpha_composite(objet, ((512 - objet.width) // 2, (430 if texte else 512) // 2 - objet.height // 2 + (20 if texte else 0)))
     if texte:
-        taille = 150 if len(texte) < 4 else 118 if len(texte) < 6 else 84
+        taille = 150 if len(texte) < 4 else 118 if len(texte) < 6 else 84 if len(texte) < 10 else 68
         ImageDraw.Draw(im).text((256, 490), texte, font=ImageFont.truetype("ariblk.ttf", taille), anchor="mb", fill="white", stroke_width=12, stroke_fill=(14, 14, 18))
     im.convert("RGB").save(SORTIE / f"{cle}.png")

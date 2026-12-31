@@ -150,7 +150,7 @@ function Fenetres.zoo()
 		if not etat then
 			return
 		end
-		local revenu = Ui.texte(c, "Revenu : " .. Format.nombre(Ui.joueur:GetAttribute("Revenu") or 0) .. " $/s", 28, rgb(140, 255, 100))
+		local revenu = Ui.texte(c, "Revenu : " .. Format.nombre((Ui.joueur:GetAttribute("Revenu") or 0) * (Ui.joueur:GetAttribute("ArgentTemps") or 1)) .. " $/s", 28, rgb(140, 255, 100))
 		revenu.LayoutOrder = 1
 		gros(c, "Placer les meilleurs", Ui.VERT, 2, function()
 			confirmer("Placer les meilleurs ?", "Tes animaux qui rapportent le plus vont dans les enclos, les autres dans ton inventaire.", "Placer", function()

@@ -1,6 +1,6 @@
 --[[
-	Rôle    : la fenêtre « Boutique » (Robux), ses cinq onglets à gauche (animaux uniques, canons uniques,
-	          chances à vie, offres du jour, cadeau du jour gratuit) et « Rebirth », plus leurs annonces.
+	Rôle    : la fenêtre « Boutique » (Robux), ses onglets à gauche (animaux uniques, canons uniques, chances
+	          à vie, force, argent, offres du jour, cadeau du jour gratuit) et « Rebirth », plus leurs annonces.
 	          Elles demandent ; le serveur ouvre l'achat et livre (server/Achats). Le prix affiché est celui
 	          de Roblox. Les chances exactes sont montrées avant tout achat qui les change.
 	Origine : ÉCRIT, d'après la veille du coffre (Monster Egg, Store, Daily Rewards, Rebirth)
@@ -95,8 +95,14 @@ end
 ------------------------------------------------------------------------------------- Chances
 
 -- « Chance ×N » d'un très bon lancer de ce joueur (jauge à 20, sans cerceau), avec ce que donnent ses achats.
-local function chanceCanon(plus: number): number
-	return Economie.chanceLancer(joueur:GetAttribute("Canon") or 1, Reglages.JAUGE_MAX, 0, joueur:GetAttribute("Zone") or 1, plus)
+local function chanceCanon(plus: number, zone: number?): number
+	return Economie.chanceLancer(joueur:GetAttribute("Canon") or 1, Reglages.JAUGE_MAX, 0, zone or joueur:GetAttribute("ZoneTir") or 1, plus)
+end
+
+-- Zone où mènerait le canon avec cette force en plus (seule la plus grosse force temporaire compte).
+local function zoneAvec(o): number
+	local plus, temps = Progression.niveau(o.force), Progression.niveau(joueur:GetAttribute("ForceTemps") or 0)
+	return Progression.zoneMax((joueur:GetAttribute("Force") or 0) + (if o.duree then math.max(plus, temps) else plus + temps))
 end
 
 -- Ce que deviendrait la chance au canon une fois l'article acheté.
@@ -128,10 +134,14 @@ end
 -- Tableau complet des chances, sans et avec chaque article de la liste. retour : fenêtre d'où l'on vient.
 local function details(articles: { any }, retour: () -> ())
 	Ui.ouvrir("Chances exactes", function(c)
-		local zone = joueur:GetAttribute("Zone") or 1
+		local zone = joueur:GetAttribute("ZoneTir") or 1
 		Ui.texte(c, ("Au canon, dans ta zone %d, avec ton meilleur canon et la jauge à 20. Un cerceau ajoute encore de 5 à 25 %% de chance. "):format(zone) .. Format.ARRONDI, 16).LayoutOrder = 1
 		local colonnes = { { nom = "Toi", chance = chanceCanon(joueur:GetAttribute("ChanceCanon") or 1) } }
 		for _, o in articles do
+			if o.force then -- plus de force : une zone plus loin a plus de chance
+				table.insert(colonnes, { nom = ("+%s (zone %d)"):format(Format.nombre(o.force), zoneAvec(o)), chance = chanceCanon(joueur:GetAttribute("ChanceCanon") or 1, zoneAvec(o)) })
+				continue
+			end
 			table.insert(colonnes, { nom = "×" .. o.mult .. (if o.genre == "temps" then " " .. o.nom:match("pendant (.+)") else ""), chance = chanceCanon(plusAvec(o)) })
 		end
 		local lignes = {}
@@ -257,6 +267,83 @@ local function pass(c: Instance, nom: string, couleur: Color3, liste: { any }, n
 	Ui.texte(c, note, 15).LayoutOrder = 4
 end
 
+----------------------------------------------------------------------------- Force et argent
+
+-- Carte basse : l'icône, le gain en gros, ce qu'il change, le prix.
+local function carteGain(parent: Instance, o, ordre: number, icone: string, gain: string, effet: string)
+	local refus = Economie.inutile(joueur:GetAttribute("Force") or 0, o)
+	local carte = Ui.carte(parent, if refus then Ui.GRIS else o.couleur, 180, 156)
+	carte.Name, carte.LayoutOrder = o.cle, ordre
+	O.etiquette(carte, o.nom, 18, UDim2.fromOffset(6, 4), UDim2.new(1, -12, 0, 24))
+	local cadre = Ui.nouveau("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(6, 30), Size = UDim2.fromOffset(62, 66), ZIndex = 2 }, carte)
+	Ui.icone(cadre, icone, 64)
+	O.etiquette(carte, gain, 30, UDim2.fromOffset(72, 30), UDim2.new(1, -80, 0, 38), VERT_CLAIR)
+	O.etiquette(carte, effet, 16, UDim2.fromOffset(72, 68), UDim2.new(1, -80, 0, 28))
+	if refus then
+		O.etiquette(carte, refus, 16, UDim2.new(0, 8, 1, -52), UDim2.new(1, -16, 0, 44))
+	else
+		local b = boutonPrix(carte, o)
+		b.Position, b.Size = UDim2.new(0, 8, 1, -52), UDim2.new(1, -16, 0, 44)
+	end
+end
+
+-- Deux rangées : pour de bon, puis temporaire et moins cher. montrer(article) : gain et effet écrits sur la carte.
+local function gains(c: Instance, nom: string, couleur: Color3, icone: string, rangees: { { any } }, montrer: (any) -> (string, string)): boolean
+	if Ui.etat.restreint then
+		titre(c, nom, couleur, 1)
+		Ui.texte(c, "Ces articles ne sont pas vendus dans ton pays.", 17).LayoutOrder = 2
+		return false
+	end
+	if Ui.echelleFenetre() == 1 then -- téléphone : sa place va aux cartes
+		titre(c, nom, couleur, 1)
+	end
+	titre(c, "Temporaire, à petit prix", Ui.TURQUOISE, 3)
+	for i, liste in rangees do
+		local trois = O.grille(c, UDim2.new(1 / 3, -7, 0, 156), i * 2)
+		for k, o in liste do
+			carteGain(trois, o, k, icone, montrer(o))
+		end
+	end
+	return true
+end
+
+local function forces(c: Instance)
+	local vendu = gains(c, "Force : vole beaucoup plus loin", Ui.ORANGE, "force", { Boutique.FORCES, Boutique.FORCES_TEMPS }, function(o)
+		local zone = joueur:GetAttribute("ZoneTir") or 1
+		local effet = ("Zone %d > %d"):format(zone, zoneAvec(o))
+		if o.duree and zoneAvec(o) == zone then -- déjà en cours, ou plus petite que celle en cours : du temps en plus
+			effet = "+" .. o.duree // 60 .. " min"
+		end
+		return "+" .. Format.nombre(o.force), effet
+	end)
+	if not vendu then
+		return
+	end
+	local deux = O.grille(c, UDim2.new(0.5, -5, 0, 44), 5)
+	for i, liste in { Boutique.FORCES, Boutique.FORCES_TEMPS } do -- toutes les chances exactes, avant l'achat
+		Ui.bouton(deux, if i == 1 then "Chances exactes" else "Chances exactes (temporaire)", Ui.CASE, function()
+			details(liste, Boutiques.revenir)
+		end).LayoutOrder = i
+	end
+	Ui.texte(c, "La force temporaire compte au canon, et son temps ne s'écoule que pendant que tu joues. Une seule à la fois, la plus grosse. Un rebirth remet ta force à zéro, même achetée ; la temporaire reste.", 15).LayoutOrder = 6
+end
+
+local function argents(c: Instance)
+	local revenu, force = joueur:GetAttribute("Revenu") or 0, joueur:GetAttribute("Force") or 0
+	local rang = joueur:GetAttribute("Haltere") or 1
+	local vendu = gains(c, "Argent : avance à toute vitesse", Ui.VERT, "argent", { Boutique.ARGENTS, Boutique.ARGENTS_TEMPS }, function(o)
+		if o.duree then
+			return "×" .. o.mult, if revenu > 0 then Format.nombre(revenu) .. " > " .. Format.nombre(revenu * o.mult) .. " $/s" else "sur ton revenu"
+		end
+		local gain = Economie.gainArgent(revenu, force, o)
+		local atteint = Economie.haltereAtteint(rang, (joueur:GetAttribute("Argent") or 0) + gain)
+		return "+" .. Format.argent(gain), if atteint > rang then ("Haltère %d > %d"):format(rang, atteint) else Format.nombre(o.secondes / 3600) .. " h de revenu"
+	end)
+	if vendu then
+		Ui.texte(c, "Le temps ne s'écoule que pendant que tu joues. Un seul multiplicateur à la fois, le plus gros. Un rebirth remet ton argent à zéro, même acheté ; le multiplicateur reste.", 15).LayoutOrder = 5
+	end
+end
+
 ------------------------------------------------------------------------------ Offres du jour
 
 local function offres(c: Instance)
@@ -282,7 +369,7 @@ local function offres(c: Instance)
 				effetChance(carte, o, UDim2.new(0, 8, 0, 156), UDim2.new(1, -16, 0, 42))
 			end
 		else
-			local gain = math.max(Reglages.CADEAU_MIN, (joueur:GetAttribute("Revenu") or 0) * o.secondes)
+			local gain = Economie.gainArgent(joueur:GetAttribute("Revenu") or 0, joueur:GetAttribute("Force") or 0, o)
 			O.etiquette(carte, "+" .. Format.argent(gain), 24, UDim2.new(0, 8, 0, 160), UDim2.new(1, -16, 0, 34), VERT_CLAIR)
 		end
 		if bloque then
@@ -373,6 +460,8 @@ local RAYONS = {
 	{ nom = "Chances", icone = "chance", couleur = Ui.BLEU, remplir = function(c)
 		pass(c, "Chance à vie, sur tous tes œufs", Ui.BLEU, Boutique.CHANCES, "Les chances à vie se multiplient entre elles et avec ton canon.")
 	end },
+	{ nom = "Force", icone = "force", couleur = Ui.ROUGE, remplir = forces },
+	{ nom = "Argent", icone = "argent", couleur = Ui.VERT, remplir = argents },
 	{ nom = "Offres", icone = "offre", couleur = Ui.TURQUOISE, remplir = offres },
 	{ nom = "Cadeau", icone = "cadeau", couleur = Ui.ORANGE, remplir = calendrier },
 }
@@ -435,8 +524,8 @@ function Boutiques.rebirth()
 		end
 		local milieu = Ui.nouveau("Frame", { BackgroundTransparency = 1, Position = UDim2.fromScale(0.42, 0), Size = UDim2.fromScale(0.16, 1) }, cadre)
 		Ui.icone(milieu, "rebirth", 84)
-		Ui.texte(c, "TU PERDS : ton argent, ta force, tes haltères, ton affiche et tes animaux normaux.", 19, rgb(255, 92, 92)).LayoutOrder = 2
-		Ui.texte(c, "TU GARDES : tes enclos, tes canons, ton index, tes animaux uniques et tes achats.", 19, VERT_CLAIR).LayoutOrder = 3
+		Ui.texte(c, "TU PERDS : ton argent et ta force (même achetés), tes haltères, ton affiche et tes animaux normaux.", 19, rgb(255, 92, 92)).LayoutOrder = 2
+		Ui.texte(c, "TU GARDES : tes enclos, tes canons, ton index, tes animaux uniques, tes chances et tes bonus de temps.", 19, VERT_CLAIR).LayoutOrder = 3
 		local peut = Economie.peutRebirth({ force = force, rebirths = n })
 		local but = Progression.forceZone(zone)
 		local barre = O.vide(c, 38, 4)
@@ -505,16 +594,17 @@ local function grande(icone: string, haut: string, bas: string, couleur: Color3,
 	end)
 end
 
--- Chance temporaire : une plaque glisse depuis la droite, puis file se ranger dans le compteur du HUD.
-local function passagere(data)
+-- Bonus temporaire : une plaque glisse depuis la droite, puis file se ranger dans son compteur du HUD.
+-- genre : « chance », « argent » ou « force ».
+local function passagere(genre: string, icone: string, texte: string, secondes: number)
 	Ui.fermer(true)
 	local plaque = Ui.carte(Ui.gui, Ui.TURQUOISE, 330, 92)
-	plaque.Name, plaque.AnchorPoint, plaque.ZIndex = "ChancePassagere", Vector2.new(0.5, 0.5), 40
+	plaque.Name, plaque.AnchorPoint, plaque.ZIndex = "BonusPassager", Vector2.new(0.5, 0.5), 40
 	plaque.Position = UDim2.new(1, 200, 0.32, 0)
 	local cadre = Ui.nouveau("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(8, 6), Size = UDim2.fromOffset(80, 80), ZIndex = 2 }, plaque)
-	Ui.icone(cadre, trefle(data.mult), 80)
-	O.etiquette(plaque, "Chance ×" .. data.mult, 34, UDim2.fromOffset(98, 8), UDim2.new(1, -108, 0, 42))
-	O.etiquette(plaque, "+" .. duree(data.duree) .. " de jeu", 21, UDim2.fromOffset(98, 52), UDim2.new(1, -108, 0, 28), Ui.OR)
+	Ui.icone(cadre, icone, 80)
+	O.etiquette(plaque, texte, 34, UDim2.fromOffset(98, 8), UDim2.new(1, -108, 0, 42))
+	O.etiquette(plaque, "+" .. duree(secondes) .. " de jeu", 21, UDim2.fromOffset(98, 52), UDim2.new(1, -108, 0, 28), Ui.OR)
 	Ui.son("PASSAGE", 1, 0.5)
 	Ui.son("DING", 1.5, 0.5)
 	local calme = Ui.reduit()
@@ -523,21 +613,33 @@ local function passagere(data)
 	task.delay(1.9, function()
 		if not calme then
 			local vol = TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-			TweenService:Create(plaque, vol, { Position = Hud.placeChance() }):Play()
+			TweenService:Create(plaque, vol, { Position = Hud.placeBonus(genre) }):Play()
 			TweenService:Create(echelle, vol, { Scale = 0.25 }):Play()
 			task.wait(0.5)
 		end
 		plaque:Destroy()
-		Hud.rebondChance()
+		Hud.rebondBonus(genre)
 	end)
 end
 
 -- Événement « chance » du serveur : sans durée, elle est à vie.
 function Boutiques.chance(data)
 	if data.duree then
-		passagere(data)
+		passagere("chance", trefle(data.mult), "Chance ×" .. data.mult, data.duree)
 	else
 		grande(trefle(data.mult), "CHANCE ×" .. data.mult, "POUR TOUJOURS !", Ui.OR, "HARPE")
+	end
+end
+
+-- Événement « boost » du serveur : argent ou force achetés, temporaires s'ils ont une durée.
+function Boutiques.boost(data)
+	local force = data.genre == "force"
+	if data.duree then
+		passagere(data.genre, data.genre, if force then "Force +" .. Format.nombre(data.valeur) else "Argent ×" .. data.valeur, data.duree)
+	elseif force then
+		grande("force", "FORCE +" .. Format.nombre(data.valeur), "Ton canon t'emmène à la zone " .. data.zone, Ui.ORANGE, "HARPE")
+	else
+		grande("argent", "+" .. Format.argent(data.valeur), "À dépenser tout de suite !", Ui.VERT, "HARPE")
 	end
 end
 

@@ -229,7 +229,7 @@ return function()
 	end
 	local profil = Economie.nettoyer({
 		argent = 0 / 0, force = 2.5, forceXp = 0 / 0, haltere = 999, canon = 0, haltereMis = 500, canonMis = 5, lancers = 0, objectif = 0, objectifFait = 0, meilleurRevenu = 0, affiche = 0, palier = 0, horodatage = 0, prochainId = 1,
-		rebirths = 0, enclos3 = false, meilleurAnimal = 0, recordArgent = 0, recordForce = 0, calendrier = 0, dons = 0, chances = { ["2"] = 60, x = 1 },
+		rebirths = 0, enclos3 = false, meilleurAnimal = 0, recordArgent = 0, recordForce = 0, calendrier = 0, dons = 0, chances = { ["2"] = 60, x = 1 }, argentTemps = {}, forceTemps = { ["69"] = 30, y = "z" },
 		themes = { "inconnu" }, ecartes = {}, musique = 7,
 		animaux = { a7 = { e = "lapin", t = "geant", z = 2 }, a2 = { e = "disparu", p = 1, z = 1 } },
 	})
@@ -279,8 +279,33 @@ return function()
 	egal(Economie.chancePlus({}, {}, true), 1, "aucun achat : chance inchangée")
 	egal(Economie.chancePlus({ chance2 = true, chance10 = true, canon101 = true, canon103 = true }, { ["2"] = 5, ["5"] = 0 }, true), 2 * 10 * 15 * 2, "chances multipliées, meilleur canon seulement")
 	egal(Economie.chancePlus({ chance2 = true, canon103 = true }, {}, false), 2, "le canon ne compte pas en boutique")
-	Economie.ajouterChance(profil, 5, 30)
-	egal(Economie.chanceTemps(profil.chances), 5, "la plus forte chance d'abord")
+	Economie.ajouterTemps(profil, "chances", 5, 30)
+	egal(Economie.tempsEnCours(profil.chances), 5, "la plus forte chance d'abord")
+	-- force et argent de la boutique
+	egal(profil.forceTemps.y, nil, "force temporaire abîmée retirée")
+	profil.force = 5
+	egal(Economie.forceTir(profil), 74, "force temporaire : 7 zones plus loin")
+	profil.force = 680
+	egal(Economie.forceTir(profil), Progression.NIVEAU_MAX, "force temporaire : jamais au-delà du maximum")
+	profil.forceTemps = {}
+	egal(Economie.forceTir(profil), 680, "sans bonus, la vraie force")
+	for _, liste in { Boutique.FORCES, Boutique.FORCES_TEMPS } do
+		for _, o in liste do
+			egal(Progression.force(Progression.niveau(o.force)), o.force, "la force vendue est exactement celle affichée")
+			egal(Economie.inutile(0, o), nil, "au début, toute la force est à vendre")
+			assert(Economie.inutile(Progression.NIVEAU_MAX, o), "force au maximum : rien à vendre")
+		end
+	end
+	egal(Economie.inutile(630, Boutique.FORCES[1]), nil, "près du maximum, le plus petit reste à vendre")
+	assert(Economie.inutile(630, Boutique.FORCES[2]), "près du maximum, pas de gros pack payé pour rien")
+	for i, o in Boutique.ARGENTS do
+		egal(Economie.gainArgent(1, 0, o), o.fixe[1], "coffre : trois quarts du jeu au début")
+		egal(Economie.gainArgent(1, Progression.forceZone(Reglages.ARGENT_FIN_ZONE), o), o.fixe[2], "coffre : fin du jeu dès la moitié")
+		egal(Economie.gainArgent(1e54, Progression.NIVEAU_MAX, o), math.floor(1e54 * o.secondes), "coffre : jamais moins que son temps de revenu")
+		assert(i == 1 or o.fixe[1] > Boutique.ARGENTS[i - 1].fixe[1], "coffres du plus petit au plus gros")
+	end
+	egal(Economie.haltereAtteint(1, 1e39), 69, "sac d'argent du début : haltère 69")
+	egal(Economie.haltereAtteint(100, 1e300), 100, "haltères : pas au-delà du dernier")
 	for _, o in Boutique.ANIMAUX do
 		assert(Especes.parId[o.cle].mult, "animal unique inconnu : " .. o.cle)
 	end

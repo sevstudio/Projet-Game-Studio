@@ -124,6 +124,39 @@ function Economie.cadeau(profil, secondes: number): number
 	return Economie.borne(math.floor(math.max(Reglages.CADEAU_MIN, Economie.revenu(profil) * secondes)))
 end
 
+-- Argent d'un article (coffre ou heures de revenu) pour ce revenu et cette force.
+function Economie.gainArgent(revenu: number, force: number, o): number
+	local fin = Progression.zoneMax(force) >= Reglages.ARGENT_FIN_ZONE
+	local minimum = if o.fixe then o.fixe[if fin then 2 else 1] else Reglages.CADEAU_MIN
+	return Economie.borne(math.floor(math.max(minimum, revenu * o.secondes)))
+end
+
+-- Meilleur haltère qu'on peut s'offrir avec cet argent, quand on a déjà l'haltère de ce rang.
+function Economie.haltereAtteint(rang: number, argent: number): number
+	while Progression.HALTERES[rang + 1] and argent >= Progression.HALTERES[rang + 1].prix do
+		rang += 1
+		argent -= Progression.HALTERES[rang].prix
+	end
+	return rang
+end
+
+-- Pourquoi ne pas vendre cette force : elle dépasserait le maximum et serait payée pour rien. nil : à vendre.
+function Economie.inutile(force: number, o): string?
+	if not o.force then
+		return nil
+	end
+	local reste = Progression.NIVEAU_MAX - force
+	if reste <= 0 then
+		return "Force déjà au maximum"
+	end
+	for _, autre in if o.duree then Boutique.FORCES_TEMPS else Boutique.FORCES do
+		if autre.force < o.force and Progression.niveau(autre.force) >= reste then
+			return "Un plus petit te suffit"
+		end
+	end
+	return nil
+end
+
 -- Ajoute de l'xp au profil et rend le nombre de niveaux gagnés.
 function Economie.entrainer(profil, xp: number): number
 	profil.forceXp += xp
@@ -210,7 +243,7 @@ end
 -- Chance ajoutée par les achats et les cadeaux. passes : [clé] = true ; chances : [« mult »] = secondes restantes ;
 -- auCanon : les canons uniques comptent aussi (le meilleur seulement).
 function Economie.chancePlus(passes, chances, auCanon: boolean): number
-	local n, canon = Economie.chanceTemps(chances), 1
+	local n, canon = Economie.tempsEnCours(chances), 1
 	for _, o in Boutique.CHANCES do
 		n *= if passes[o.cle] then o.mult else 1
 	end
@@ -220,19 +253,29 @@ function Economie.chancePlus(passes, chances, auCanon: boolean): number
 	return if auCanon then n * canon else n
 end
 
--- La plus forte chance temporaire en cours (elle seule s'use), et ses secondes restantes.
-function Economie.chanceTemps(chances): (number, number)
-	local mult, reste = 1, 0
-	for m, secondes in chances do
-		if secondes > 0 and tonumber(m) > mult then
-			mult, reste = tonumber(m), secondes
+-- Bonus temporaires du profil : « chances » et « argentTemps » (multiplicateurs), « forceTemps » (niveaux en plus).
+-- Chacun est une liste [« valeur »] = secondes restantes.
+Economie.TEMPORAIRES = { "chances", "argentTemps", "forceTemps" }
+
+-- La plus forte valeur en cours d'une liste (elle seule s'use), et ses secondes restantes. Rien : 1 et 0.
+function Economie.tempsEnCours(liste): (number, number)
+	local valeur, reste = 1, 0
+	for v, secondes in liste do
+		if secondes > 0 and tonumber(v) > valeur then
+			valeur, reste = tonumber(v), secondes
 		end
 	end
-	return mult, reste
+	return valeur, reste
 end
 
-function Economie.ajouterChance(profil, mult: number, secondes: number)
-	profil.chances[tostring(mult)] = (profil.chances[tostring(mult)] or 0) + secondes
+function Economie.ajouterTemps(profil, champ: string, valeur: number, secondes: number)
+	profil[champ][tostring(valeur)] = (profil[champ][tostring(valeur)] or 0) + secondes
+end
+
+-- Niveau de force au canon : la vraie, plus la temporaire.
+function Economie.forceTir(profil): number
+	local plus, reste = Economie.tempsEnCours(profil.forceTemps)
+	return math.min(profil.force + (if reste > 0 then plus else 0), Progression.NIVEAU_MAX)
 end
 
 -- « chance ×N » d'un lancer : canon (rang), valeur de la jauge (1 à JAUGE_MAX), somme des bonus de cerceaux, zone,
@@ -524,11 +567,14 @@ function Economie.nettoyer(profil)
 	profil.recordForce = entier(profil.recordForce, Progression.NIVEAU_MAX)
 	profil.calendrier = entier(profil.calendrier, 1e9)
 	profil.dons = entier(profil.dons, 1e9)
-	for mult, secondes in profil.chances do
-		if type(mult) ~= "string" or not tonumber(mult) or type(secondes) ~= "number" then
-			profil.chances[mult] = nil
-		else
-			profil.chances[mult] = Economie.borne(secondes)
+	for _, champ in Economie.TEMPORAIRES do
+		local liste = profil[champ]
+		for valeur, secondes in liste do
+			if type(valeur) ~= "string" or not tonumber(valeur) or type(secondes) ~= "number" then
+				liste[valeur] = nil
+			else
+				liste[valeur] = Economie.borne(secondes)
+			end
 		end
 	end
 	profil.lancers = entier(profil.lancers, 1e12)

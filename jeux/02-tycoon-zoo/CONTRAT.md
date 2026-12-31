@@ -127,15 +127,18 @@ Fonctions : `chancesOeufs(chance)` (parts, total 1), `chances(chance)` (% des tr
 l'éclosion dure `ECLOSION_BASE + ECLOSION_PAS × oeuf`. Supprimés : `famille`, `tirerRarete`, `tirerPoids`.
 Chance achetée = pass à vie multipliés entre eux × meilleure chance temporaire × (au canon) meilleur canon unique.
 **La chance se paie donc en Robux** : les % exacts, avant et après, sont montrés avant l'achat (`client/Boutiques`), et la vente est
-fermée dans les pays où `PolicyService` interdit les objets au hasard payants. Même règle pour les œufs du marché et les offres d'argent.
+fermée dans les pays où `PolicyService` interdit les objets au hasard payants. Même règle pour les œufs du marché, l'argent et la force (elle change la zone, donc les chances).
 Le marché montre toutes les issues (animal × matière × taille) avant l'achat ; `Format.pourcent` garde 5 chiffres significatifs, avec `Format.ARRONDI` à côté. À déclarer dans le questionnaire de maturité.
 
 ## Boutique Robux (`shared/Boutique`, `server/Achats`)
-17 articles en vente sur l'univers 10797176989 : 6 pass (chance ×2, ×5, ×10 ; canons 101 à 103), 11 produits (5 animaux uniques,
-6 offres du jour). Numéros dans `Boutique.IDS`. Un produit est livré et **sauvegardé** avant de répondre à Roblox ; un reçu déjà
+29 articles en vente sur l'univers 10797176989 : 6 pass (chance ×2, ×5, ×10 ; canons 101 à 103), 23 produits (5 animaux uniques,
+6 offres du jour, 3 coffres d'argent, 3 multiplicateurs d'argent, 3 forces, 3 forces temporaires). Numéros dans `Boutique.IDS`. Un produit est livré et **sauvegardé** avant de répondre à Roblox ; un reçu déjà
 livré ne donne rien de plus. Les pass sont relus chez Roblox à l'arrivée, jamais écrits dans la sauvegarde. Dans Studio, les pass
 du créateur ne sont pas comptés (Roblox les lui donne tous : chance ×1 500) ; `TestStudio` les simule.
-Événements : `chance {mult, duree?}` (sans durée = à vie), `rebirth {n}`, `admins {{id, nom}}`, `horsLigne {gain, secondes}`.
+Bonus temporaires du profil : `chances`, `argentTemps`, `forceTemps`, chacun `{[« valeur »] = secondes}` ; seule la plus forte valeur compte
+et s'use, en jeu seulement (`Economie.tempsEnCours`). La force temporaire ne sert qu'au canon (`Economie.forceTir`) ; `argentTemps` ne
+multiplie que le revenu de chaque seconde. Le serveur refuse une force qui dépasserait le maximum (`Economie.inutile`).
+Événements : `boost {genre, valeur, duree?, zone?}` (argent ou force achetés), `chance {mult, duree?}` (sans durée = à vie), `rebirth {n}`, `admins {{id, nom}}`, `horsLigne {gain, secondes}`.
 
 ## Classements (`server/Records`)
 `TycoonZooTopArgent_v1` et `TycoonZooTopForce_v1` (OrderedDataStore) : le plus d'argent et la plus grande force jamais atteints, tous
@@ -159,7 +162,7 @@ Entraînement : aucune demande. Quand la racine du propriétaire est sur le tapi
 
 ## Attributs du joueur
 `Argent`, `Revenu`, `Force` (**niveau** 0 à 690 ; à l'écran : `Progression.force(niveau)`, 0 à 1 000 000), `ForceXp`, `ForceBesoin` (0 au maximum), `ForceGain` (xp par levée), `Haltere`, `Canon`,
-`Zone` (la plus loin atteinte), `Rebirths`, `Admin` (`createur`, `admin` ou rien), `ChanceCanon`, `ChanceOeuf`, `ChanceTemps`, `ChanceReste` (secondes de jeu), `Entraine`, `EntraineDebut`, `Terrain` (1 à 4), `EnChasse`, **`EnMain`** (« e;t;m » ou « »),
+`Zone` (la plus loin atteinte), `Rebirths`, `Admin` (`createur`, `admin` ou rien), `ChanceCanon`, `ChanceOeuf`, `ChanceTemps`, `ChanceReste` (secondes de jeu), `ArgentTemps`, `ArgentReste`, `ForceTemps` (force affichée), `ForceReste`, `ZoneTir` (zone du canon, force temporaire comprise), `Entraine`, `EntraineDebut`, `Terrain` (1 à 4), `EnChasse`, **`EnMain`** (« e;t;m » ou « »),
 `ObjectifGenre`, `ObjectifFait`, `ObjectifTotal`, `ObjectifPrix`.
 Boutons (tag `BoutonAchat`, galet rond, achat à 5,2 studs du centre) : `Achat`, `Nom`, `Prix`, `Bloque`. La carte au-dessus
 (nom et prix) est dessinée par `client/Decor` ; un clic dessus envoie `acheterHaltere` ou `acheterCanon`. Animaux (tag `Animal`) : `Id`, `Min`, `Max`.

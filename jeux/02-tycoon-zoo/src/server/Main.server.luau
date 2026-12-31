@@ -111,7 +111,9 @@ local function majAttributs(player: Player)
 	local s = sessions[player]
 	local p = s.profil
 	local but = objectif(p)
-	local temps, reste = Economie.chanceTemps(p.chances)
+	local temps, reste = Economie.tempsEnCours(p.chances)
+	local argentTemps, argentReste = Economie.tempsEnCours(p.argentTemps)
+	local forceTemps, forceReste = Economie.tempsEnCours(p.forceTemps)
 	for nom, valeur in {
 		Argent = p.argent, Revenu = Economie.revenu(p),
 		Force = p.force, ForceXp = p.forceXp, ForceBesoin = if p.force < Progression.NIVEAU_MAX then Progression.xpNiveau(p.force) else 0, ForceGain = Economie.gainLevee(p),
@@ -120,6 +122,9 @@ local function majAttributs(player: Player)
 		-- chance des achats et cadeaux : au canon, sur les œufs de la boutique, puis la part temporaire
 		ChanceCanon = Economie.chancePlus(s.passes, p.chances, true), ChanceOeuf = Economie.chancePlus(s.passes, p.chances, false),
 		ChanceTemps = temps, ChanceReste = math.ceil(reste), Rebirths = p.rebirths,
+		-- Revenu est sans le multiplicateur temporaire ; ForceTemps est la force affichée, ZoneTir la zone du canon
+		ArgentTemps = argentTemps, ArgentReste = math.ceil(argentReste),
+		ForceTemps = if forceReste > 0 then Progression.force(forceTemps) else 0, ForceReste = math.ceil(forceReste), ZoneTir = Progression.zoneMax(Economie.forceTir(p)),
 	} do
 		player:SetAttribute(nom, valeur) -- n'envoie rien si la valeur n'a pas changé
 	end
@@ -235,12 +240,19 @@ Achats.brancher(sessions, {
 		-- jamais refusé, même inventaire plein : c'est payé
 		ajouterAnimal(player, { e = espece, t = "normal", m = "normal" }, #Reglages.OEUFS)
 	end,
-	changer = function(player: Player, o)
+	changer = function(player: Player, o, gain: number?)
 		local p = sessions[player].profil
 		if o.genre == "canon" then
 			p.canonMis = o.rang -- le nouveau se montre aussitôt
 			message(player, o.nom .. " : " .. o.mult .. "x plus de chance !")
 			envoyer(player, "achat", "canon")
+		elseif o.genre == "argentTemps" or o.genre == "forceTemps" then
+			envoyer(player, "boost", { genre = if o.force then "force" else "argent", valeur = o.force or o.mult, duree = o.duree })
+		elseif o.genre == "argent" or o.genre == "force" then
+			envoyer(player, "boost", { genre = o.genre, valeur = gain, zone = Progression.zoneMax(p.force) })
+			if o.genre == "argent" then
+				envoyer(player, "achat", "cadeau")
+			end
 		elseif o.mult and o.genre ~= "animal" then
 			envoyer(player, "chance", { mult = o.mult, duree = o.duree }) -- sans durée : pour toujours
 		else
@@ -450,7 +462,7 @@ function demandes.lancer(player)
 	local p = s.profil
 	if inventairePlein(p) then
 		message(player, "Inventaire plein : place ou vends un animal")
-	elseif Chasse.lancer(player, s.terrain, p.force, p.canon, Economie.montre(p, "canon"), Economie.chancePlus(s.passes, p.chances, true), p.lancers == 0) then
+	elseif Chasse.lancer(player, s.terrain, Economie.forceTir(p), p.canon, Economie.montre(p, "canon"), Economie.chancePlus(s.passes, p.chances, true), p.lancers == 0) then
 		tenir(player, nil)
 	end
 end
@@ -513,7 +525,7 @@ function demandes.quotidienne(player)
 	if cadeau.animal and not p.index[cadeau.animal .. ";normal;normal"] then
 		ajouterAnimal(player, { e = cadeau.animal, t = "normal", m = "normal" }, #Reglages.OEUFS)
 	elseif cadeau.mult then
-		Economie.ajouterChance(p, cadeau.mult, cadeau.duree)
+		Economie.ajouterTemps(p, "chances", cadeau.mult, cadeau.duree)
 		envoyer(player, "chance", { mult = cadeau.mult, duree = cadeau.duree })
 	else
 		local gain = Economie.cadeau(p, cadeau.secondes)
@@ -875,7 +887,8 @@ task.spawn(function()
 	end
 end)
 
--- Revenus, chance temporaire, classement, sauvegarde régulière.
+-- Revenus, bonus temporaires, classement, sauvegarde régulière.
+local FINIS = { chances = "Ta chance ×%d est finie", argentTemps = "Ton argent ×%d est fini", forceTemps = "Ta force en plus est finie" }
 local dernier = os.clock()
 local depuisSauvegarde = 0
 while true do
@@ -887,12 +900,14 @@ while true do
 	for player, s in sessions do
 		local ok, err = pcall(function() -- une erreur chez un joueur ne fige pas les autres
 			local revenu = Economie.revenu(s.profil)
-			s.profil.argent = Economie.borne(s.profil.argent + revenu * dt)
-			local mult, reste = Economie.chanceTemps(s.profil.chances)
-			if mult > 1 then -- ne s'use qu'en jeu
-				s.profil.chances[tostring(mult)] = math.max(0, reste - dt)
-				if reste <= dt then
-					message(player, "Ta chance ×" .. mult .. " est finie")
+			s.profil.argent = Economie.borne(s.profil.argent + revenu * Economie.tempsEnCours(s.profil.argentTemps) * dt)
+			for _, champ in Economie.TEMPORAIRES do -- ne s'usent qu'en jeu
+				local valeur, reste = Economie.tempsEnCours(s.profil[champ])
+				if reste > 0 then
+					s.profil[champ][tostring(valeur)] = math.max(0, reste - dt)
+					if reste <= dt then
+						message(player, FINIS[champ]:format(valeur))
+					end
 				end
 			end
 			majAttributs(player)
