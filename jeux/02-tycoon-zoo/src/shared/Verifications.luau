@@ -130,13 +130,50 @@ return function()
 	-- (canon, jauge, bonus, zone)
 	egal(Economie.chanceLancer(1, 20, 0, 1), 2, "jauge au maximum : chance doublée")
 	assert(Economie.chanceLancer(1, 20, 0, 2) > Economie.chanceLancer(1, 20, 0, 1), "la chance monte avec la zone")
-	local bonus = 0
-	for i, c in Reglages.CERCEAUX do
-		bonus += c.bonus
-		local avant = if i > 1 then Reglages.CERCEAUX[i - 1].part else 0
-		assert((c.part - avant) * Economie.dureeVol(1) * Reglages.VOL_VITESSE > 1.7, "cerceau hors de portée")
+	for i, part in Reglages.CERCEAUX do
+		local avant = if i > 1 then Reglages.CERCEAUX[i - 1] else 0
+		assert((part - avant) * Reglages.VOL_MIN * Reglages.VOL_VITESSE > 1.7, "cerceau hors de portée")
 	end
-	assert(#Reglages.CERCEAUX <= 3 and bonus <= 0.25, "trois cerceaux au plus, petit bonus")
+	egal(#Reglages.CERCEAUX, 3, "trois cerceaux")
+	for i, b in Reglages.CERCEAU_BONUS do
+		assert(math.abs(b.bonus - 0.05 * i) < 1e-9 and (i == 1 or b.poids < Reglages.CERCEAU_BONUS[i - 1].poids), "cerceaux : de 5 à 25 %, de plus en plus rares")
+	end
+	egal(#Reglages.CERCEAU_BONUS, 5, "cinq bonus de cerceau")
+	egal(Economie.tirerBonus(0), 0.05, "cerceau courant")
+	egal(Economie.tirerBonus(0.93), 0.20, "cerceau à 20 %")
+	egal(Economie.tirerBonus(0.95), 0.25, "cerceau le plus rare")
+	-- vol : de plus en plus rapide avec le canon, jamais trop court
+	assert(math.abs(Economie.dureeVol(1, 1) - 6.3) < 1e-9 and Economie.dureeVol(70, 1) == 27, "premier canon : durée d'origine")
+	assert(Economie.dureeVol(70, 100) < 9.5, "canon 100 : moins de 10 s jusqu'au bout")
+	for k = 1, 100 do
+		assert(Economie.dureeVol(1, k) >= Reglages.VOL_MIN and (k == 1 or Economie.dureeVol(70, k) < Economie.dureeVol(70, k - 1)), "vol trop court ou pas plus rapide")
+	end
+	-- jauge : trop faible, une zone avant, jamais plus
+	egal(Economie.zoneTir(12, 2), 11, "tir à 2 : une zone avant")
+	egal(Economie.zoneTir(12, Reglages.JAUGE_FAIBLE), 11, "limite du tir faible")
+	egal(Economie.zoneTir(12, Reglages.JAUGE_FAIBLE + 1), 12, "tir suffisant")
+	egal(Economie.zoneTir(12, 14), 12, "tir à 14 : sa zone")
+	egal(Economie.zoneTir(1, 1), 1, "pas de zone avant la première")
+	-- force affichée
+	egal(Progression.NIVEAU_MAX, 690, "dernier niveau")
+	egal(Progression.force(0), 0, "force de départ")
+	egal(Progression.force(690), 1e6, "un million à la dernière zone")
+	egal(Progression.force(9999), 1e6, "jamais plus d'un million")
+	for n = 1, 690 do
+		assert(Progression.force(n) > Progression.force(n - 1), "la force monte à chaque niveau")
+	end
+	egal(Progression.niveau(1), 1, "au moins un niveau")
+	egal(Progression.niveau(1e6), 690, "niveau du million")
+	egal(Progression.niveau(1e60), 690, "niveau plafonné")
+	egal(Format.entier(1e6), "1 000 000", "million en chiffres")
+	egal(Format.entier(14493), "14 493", "milliers en chiffres")
+	egal(Format.entier(0), "0", "zéro en chiffres")
+	local fort = { force = 689, forceXp = 0 }
+	egal(Economie.entrainer(fort, 1e30), 1, "un seul niveau avant le maximum")
+	egal(fort.force + fort.forceXp, 690, "arrêt au maximum, sans reste")
+	-- haltère montré
+	egal(Economie.montre({ haltere = 7, haltereMis = 0 }, "haltere"), 7, "le meilleur par défaut")
+	egal(Economie.montre({ haltere = 7, haltereMis = 3 }, "haltere"), 3, "l'ancien choisi")
 	for _, t in { Reglages.DUREE_TIRAGE, Reglages.DUREE_ADOPTION } do
 		egal(#t, #Reglages.OEUFS, "une durée par palier d'œuf")
 	end
@@ -175,7 +212,7 @@ return function()
 	egal(Economie.capacite(0, 2), 0, "zone 2 fermée")
 	egal(Economie.capacite(3, 2), 5, "zone 2 agrandie")
 	local profil = Economie.nettoyer({
-		argent = 0 / 0, force = 2.5, forceXp = 0 / 0, haltere = 999, canon = 0, lancers = 0, objectif = 0, objectifFait = 0, meilleurRevenu = 0, affiche = 0, palier = 0, horodatage = 0, prochainId = 1,
+		argent = 0 / 0, force = 2.5, forceXp = 0 / 0, haltere = 999, canon = 0, haltereMis = 500, canonMis = 5, lancers = 0, objectif = 0, objectifFait = 0, meilleurRevenu = 0, affiche = 0, palier = 0, horodatage = 0, prochainId = 1,
 		themes = { "inconnu" }, ecartes = {}, musique = 7,
 		animaux = { a7 = { e = "lapin", t = "geant", z = 2 }, a2 = { e = "disparu", p = 1, z = 1 } },
 	})
@@ -185,6 +222,7 @@ return function()
 	egal(profil.musique, 1, "volume borné")
 	egal(profil.haltere, 100, "haltère borné")
 	egal(profil.canon, 1, "canon de départ")
+	egal(profil.haltereMis + profil.canonMis, 101, "on ne montre que ce qu'on a")
 	egal(profil.themes[1], "prairie", "décor inconnu")
 	egal(profil.animaux.a2, nil, "espèce inconnue écartée")
 	egal(profil.animaux.a7.t .. profil.animaux.a7.m, "normalnormal", "variante abîmée")

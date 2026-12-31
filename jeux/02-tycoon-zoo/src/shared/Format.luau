@@ -42,6 +42,11 @@ function Format.nombre(n: number): string
 	return (texte:gsub("%.", ",")) .. SUFFIXES[rang]
 end
 
+-- Tous les chiffres, par groupes de trois : « 14 493 ».
+function Format.entier(n: number): string
+	return (string.format("%d", math.floor(n)):reverse():gsub("(%d%d%d)", "%1 "):reverse():gsub("^ ", ""))
+end
+
 function Format.argent(n: number): string
 	return Format.nombre(math.floor(n)) .. " $" -- l'argent reste entier
 end

@@ -109,12 +109,12 @@ end
 
 local function semerCerceaux(duree: number): { any }
 	local liste, x = {}, 0
-	for i, c in Reglages.CERCEAUX do
+	for i, part in Reglages.CERCEAUX do
 		local avant = x
 		repeat -- toujours un vrai déplacement, toujours à portée (1,5 s au moins entre deux cerceaux)
 			x = alea:NextNumber(-0.85, 0.85)
 		until math.abs(x - avant) >= 0.3
-		liste[i] = { t = c.part * duree, x = x, bonus = c.bonus }
+		liste[i] = { t = part * duree, x = x, bonus = Economie.tirerBonus(alea:NextNumber()) }
 	end
 	return liste
 end
@@ -186,9 +186,9 @@ local function volPuisNid(player: Player, c)
 	local zone = Progression.zone(c.zone)
 	c.bonus = 0
 	c.chance = Economie.chanceLancer(c.canon, c.valeur, 0, c.zone)
-	envoyer(player, "jaugeFin", { valeur = c.valeur, chance = Economie.chanceLancer(c.canon, c.valeur, 0, 1) })
+	envoyer(player, "jaugeFin", { valeur = c.valeur, chance = Economie.chanceLancer(c.canon, c.valeur, 0, 1), court = if c.court then zone.nom else nil })
 
-	local duree = Economie.dureeVol(c.zone)
+	local duree = Economie.dureeVol(c.zone, c.canon)
 	local cerceaux = semerCerceaux(duree)
 	local debut = workspace:GetServerTimeNow() + Reglages.PAUSE_TIR
 	envoyer(player, "vol", {
@@ -249,6 +249,10 @@ end
 local function tirer(player: Player, c, valeur: number)
 	c.phase = "vol"
 	c.valeur = valeur
+	if not c.premiere then -- le tout premier lancer ne punit pas
+		local zone = Economie.zoneTir(c.zone, valeur)
+		c.court, c.zone = zone < c.zone, zone
+	end
 	task.spawn(volPuisNid, player, c)
 end
 
@@ -291,8 +295,9 @@ end
 
 -------------------------------------------------------------------------------- Le départ
 
--- La zone est la plus loin permise par la force : le joueur ne choisit rien.
-function Chasse.lancer(player: Player, terrain: number, force: number, canon: number, premiere: boolean): boolean
+-- La zone est la plus loin permise par la force (une de moins si le tir est trop faible).
+-- canon : le meilleur possédé, il donne chance et vitesse ; montre : celui qu'on voit.
+function Chasse.lancer(player: Player, terrain: number, force: number, canon: number, montre: number, premiere: boolean): boolean
 	local r = racine(player)
 	if enCours[player] or not r then
 		return false
@@ -308,12 +313,12 @@ function Chasse.lancer(player: Player, terrain: number, force: number, canon: nu
 		local zone, pied, bouche = Progression.zone(c.zone), Carte.pied(terrain), Carte.bouche(terrain)
 		poser(player, c, CFrame.lookAlong(pied + DEBOUT, -Vector3.zAxis), false)
 		envoyer(player, "entreeCanon", {
-			canon = canon, zone = c.zone, zoneId = zone.id, nom = zone.nom, duree = Reglages.DUREE_ENTREE,
+			canon = montre, zone = c.zone, zoneId = zone.id, nom = zone.nom, duree = Reglages.DUREE_ENTREE,
 			pied = pied, bouche = bouche, origine = Piste.aire(c.zone),
 		})
 		if patienter(player, c, Reglages.DUREE_ENTREE, 0) then
 			poser(player, c, bouche, true)
-			jauge(player, c, "lancer", { periode = Reglages.PERIODE_LANCER, duree = Reglages.TEMPS_LANCER, max = Reglages.JAUGE_MAX })
+			jauge(player, c, "lancer", { periode = Reglages.PERIODE_LANCER, duree = Reglages.TEMPS_LANCER, max = Reglages.JAUGE_MAX, faible = c.zone > 1 and not premiere })
 		end
 	end)
 	return true

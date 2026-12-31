@@ -1,9 +1,9 @@
 --[[
 	Rôle    : construit le monde fixe en voxel, workspace.Monde : quartier des zoos, place des quatre
-	          canons, Boutique, et la piste des 70 zones (sol, arche, lointain ; le détail est posé
+	          canons, marché, et la piste des 70 zones (sol, arche, lointain ; le détail est posé
 	          autour du joueur par client/DecorZones). Depuis la barre de commande :
 	          require(game.ReplicatedStorage.Shared.Monde).construire()
-	          Repères (CollectionService) : AllerCanon, ZoneVente, ZoneRayon, Boutique, Vendeur, MurCanon.
+	          Repères (CollectionService) : AllerCanon, ZoneVente, ZoneRayon, Vendeur, MurCanon.
 	Origine : ÉCRIT
 	Auteur  : Romain Lesur
 	Date    : 2026-12-30
@@ -26,7 +26,7 @@ local V = Vector3.new
 
 local Monde = {}
 
-Monde.VERSION = 6 -- à augmenter quand le décor fixe change : une place enregistrée avant sera reconstruite
+Monde.VERSION = 7 -- à augmenter quand le décor fixe change : une place enregistrée avant sera reconstruite
 
 Monde.LARGEUR = 90
 Monde.LONGUEUR = 160
@@ -38,7 +38,7 @@ end
 
 -- Les quatre canons, au milieu, tournés vers la piste (point au sol).
 function Monde.canon(i: number): Vector3
-	return V((i - 2.5) * 24, 0, -130)
+	return V((i - 2.5) * 44, 0, -130)
 end
 
 function Monde.portail(i: number): Vector3
@@ -168,9 +168,11 @@ end
 -- Canon à œufs : on s'approche pour se faire lancer (vers -Z). p = point au sol.
 local function canon(d: Instance, p: Vector3, i: number)
 	local m = Voxel.modele(d, "Canon", p)
-	Voxel.brique(m, "Plateforme", V(15, 0.8, 16), p + V(0, 0.4, 1), C.grisFonce)
-	for k = -3, 3 do
-		Voxel.deco(m, "Bande", V(1.4, 0.2, 2), p + V(k * 2.1, 0.9, -6), if k % 2 == 0 then C.jaune else C.noir)
+	local teintes = { C.rouge, C.bleu, C.violet, C.orange }
+	Voxel.brique(m, "Bordure", V(30, 0.6, 32), p + V(0, 0.3, 1), teintes[i])
+	Voxel.brique(m, "Plateforme", V(27, 0.8, 29), p + V(0, 0.4, 1), C.grisFonce)
+	for k = -6, 6 do
+		Voxel.deco(m, "Bande", V(1.4, 0.2, 2), p + V(k * 2.1, 0.9, -12), if k % 2 == 0 then C.jaune else C.noir)
 	end
 	for _, x in { -5.4, 5.4 } do
 		-- roue : trois boîtes croisées
@@ -185,7 +187,6 @@ local function canon(d: Instance, p: Vector3, i: number)
 		f(m, "Tube", V(l, l * 0.68, longueur), axe * CFrame.new(0, 0, z), couleur)
 		f(m, "Tube", V(l * 0.68, l, longueur), axe * CFrame.new(0, 0, z), couleur)
 	end
-	local teintes = { C.rouge, C.bleu, C.violet, C.orange }
 	tube(6.4, 4, 2, teintes[i])
 	tube(5.6, 9, -4.5, teintes[i])
 	tube(6.8, 1, 0, C.orPur)
@@ -193,8 +194,8 @@ local function canon(d: Instance, p: Vector3, i: number)
 	tube(7.2, 1.6, -9.6, C.orPur)
 	tube(4.8, 0.4, -10.6, C.noir)
 	Voxel.anime(Voxel.neon(m, "Etincelle", V(1.2, 1.2, 1.2), axe * CFrame.new(0, 0, -12.5), C.jaune), "Flotte", i, { Ampleur = 0.9 })
-	Voxel.drapeau(m, p + V(-7, 0.8, 8), 11, teintes[i])
-	Voxel.drapeau(m, p + V(7, 0.8, 8), 11, teintes[i])
+	Voxel.drapeau(m, p + V(-12.4, 0.8, 14), 11, teintes[i])
+	Voxel.drapeau(m, p + V(12.4, 0.8, 14), 11, teintes[i])
 end
 
 local function terrain(d: Instance, i: number, rng: Random)
@@ -238,15 +239,18 @@ end
 
 ---------------------------------------------------------------------------- Rue et place
 
--- Le marché : trois étals, un vendeur derrière chaque comptoir, un cercle lumineux où se placer.
--- « oeufs » : on y vend l'animal tenu en main (le serveur lit ZoneVente). Les deux autres ouvrent leur rayon.
+-- Le marché : quatre étals, un vendeur derrière chaque comptoir, un cercle lumineux où se placer.
+-- VENDRE : on y vend l'animal tenu en main (le serveur lit ZoneVente). Les autres ouvrent leur rayon (client/Marche).
+-- teinte : même personnage qu'un autre étal, vêtements d'une autre couleur.
 local ETALS = {
-	{ id = "oeufs", texte = "VENDRE" },
-	{ id = "halteres", texte = "HALTÈRES", rayon = 1 },
-	{ id = "canons", texte = "CANONS", rayon = 2 },
+	{ id = "oeufs", vendeur = "oeufs", texte = "VENDRE" },
+	{ id = "halteres", vendeur = "halteres", texte = "HALTÈRES", rayon = 1 },
+	{ id = "canons", vendeur = "canons", texte = "CANONS", rayon = 2 },
+	{ id = "oeufs", vendeur = "halteres", teinte = rgb(255, 190, 90), texte = "ŒUFS", rayon = 3 },
 }
+local ECART_ETALS = 26
 
-local function vendeur(m: Instance, id: string, cf: CFrame)
+local function vendeur(m: Instance, id: string, teinte: Color3?, cf: CFrame)
 	local pack = game:GetService("ReplicatedStorage"):FindFirstChild("ModelesZoo")
 	local source = pack and pack:FindFirstChild("vendeur_" .. id)
 	if not source then
@@ -264,6 +268,11 @@ local function vendeur(m: Instance, id: string, cf: CFrame)
 		end
 		anime:Destroy()
 	end
+	for _, habit in if teinte then rig:GetChildren() else {} do
+		if habit:IsA("Shirt") or habit:IsA("Pants") then
+			habit.Color3 = teinte
+		end
+	end
 	humain.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 	racine.Anchored = true
 	rig:PivotTo(cf * CFrame.new(0, humain.HipHeight + racine.Size.Y / 2, 0) * CFrame.Angles(0, math.pi, 0))
@@ -273,14 +282,24 @@ end
 
 local function boutique(d: Instance, p: Vector3)
 	local m = Voxel.modele(d, "Boutique", p)
-	Blocs.village(m, "v_mur", CFrame.new(p + V(0, 0, -9)))
-	Blocs.mur(m, V(77, 16, 3), CFrame.new(p + V(0, 8, -9)))
+	-- deux murs décalés de deux piliers sur quatre : ils se recouvrent, le second un peu en retrait
+	Blocs.village(m, "v_mur", CFrame.new(p + V(-18.5, 0, -9)))
+	Blocs.village(m, "v_mur", CFrame.new(p + V(18.5, 0, -9.3)))
+	Blocs.mur(m, V(114, 16, 3), CFrame.new(p + V(0, 8, -9)))
 	for i, e in ETALS do
-		local cf = CFrame.new(p + V((i - 2) * 26, 0, 0))
+		local cf = CFrame.new(p + V((i - (#ETALS + 1) / 2) * ECART_ETALS, 0, 0))
 		Blocs.village(m, "v_etal_" .. e.id, cf)
 		Blocs.mur(m, V(17, 12, 10.4), cf * CFrame.new(0, 6, -0.3))
 		Construction.ecrire(Blocs.texte(m, V(13.4, 3.2, 1.1), cf * CFrame.new(0, 14, 4.4)), Enum.NormalId.Back, e.texte)
-		vendeur(m, e.id, cf * CFrame.new(0, 2.2, 1.5))
+		vendeur(m, e.vendeur, e.teinte, cf * CFrame.new(0, 2.2, 1.5))
+		if e.rayon == 3 then -- même étal que VENDRE : un œuf géant ou une pièce d'or au-dessus les distingue
+			Voxel.oeuf(m, cf * V(0, 17.4, 4), C.blanc, C.rose, 1.5, true)
+		elseif not e.rayon then
+			for _, t in { V(5.6, 3.6, 1), V(3.6, 5.6, 1), V(4.8, 4.8, 1) } do
+				Voxel.anime(Voxel.deco(m, "Piece", t, cf * CFrame.new(0, 20.8, 4), C.orPur), "Flotte", 0, { Ampleur = 0.5 })
+			end
+			Voxel.anime(Voxel.deco(m, "Piece", V(1, 3.2, 1.4), cf * CFrame.new(0, 20.8, 4), C.jaune), "Flotte", 0, { Ampleur = 0.5 })
+		end
 		-- cercle lumineux : disque cyan et couronne basse
 		local c = cf * CFrame.new(0, 0, 13.6)
 		local disque = Voxel.neon(m, "Cercle", V(0.2, 13, 13), c * CFrame.new(0, 0.42, 0) * CFrame.Angles(0, 0, math.pi / 2), C.cyan)
@@ -293,7 +312,6 @@ local function boutique(d: Instance, p: Vector3)
 		zone:SetAttribute("Rayon", e.rayon)
 		CollectionService:AddTag(zone, zone.Name)
 	end
-	CollectionService:AddTag(m, "Boutique")
 end
 
 local function stand(d: Instance, id: string, p: Vector3, angle: number)
@@ -348,13 +366,20 @@ local function rue(d: Instance, rng: Random)
 			Voxel.brique(place, "Dalle", V(20, 0.4, 20), V(ix * 20, 0.05, -62 - iz * 20), if (ix + iz) % 2 == 0 then C.creme else C.sable)
 		end
 	end
-	for ix = -3, 3 do
+	for ix = -6, 6 do -- place des canons
 		for iz = 0, 3 do
 			Voxel.brique(place, "Dalle", V(18, 0.4, 14), V(ix * 18, 0.05, -119 - iz * 14), if (ix + iz) % 2 == 0 then rgb(178, 184, 206) else rgb(206, 212, 230))
 		end
 	end
 
-	boutique(d, V(-105, 0.25, -93))
+	for _, x in { -88, -44, 0, 44, 88 } do -- entre les canons
+		Blocs.village(place, "v_bac", CFrame.new(x, 0.25, -118))
+		if x ~= 0 then
+			lampadaire(place, V(x, 0.2, -146))
+		end
+	end
+
+	boutique(d, V(-118, 0.25, -93))
 
 	-- fontaine à l'œuf géant, en face de la boutique
 	local c = V(105, 0.2, -86)
@@ -370,9 +395,10 @@ local function rue(d: Instance, rng: Random)
 	end
 	for _, x in { 84, 126 } do
 		banc(place, CFrame.new(x, 0.2, -86) * CFrame.Angles(0, if x > 105 then math.pi / 2 else -math.pi / 2, 0))
-		arbre(place, V(x, 0.2, -104), 3, 1, rng)
 	end
-	for _, x in { -61, 61, 160 } do
+	arbre(place, V(136, 0.2, -104), 3, 1, rng)
+	arbre(place, V(136, 0.2, -66), 3, 1, rng)
+	for _, x in { -58, 61, 160 } do
 		for z = -58, -98, -8 do
 			Voxel.buisson(place, V(x, 0.2, z), 0.9)
 			Voxel.fleur(place, V(x + 3, 0.2, z + 4), nil, rng)
@@ -380,11 +406,11 @@ local function rue(d: Instance, rng: Random)
 	end
 
 	-- stands : autour de la place et sur le trottoir des zoos
-	stand(place, "p_popcorn", V(-48, 0.2, -98), 0.5)
-	stand(place, "p_glace", V(48, 0.2, -98), -0.5)
-	stand(place, "p_barbe", V(-48, 0.2, -72), 0.8)
-	stand(place, "p_ballons", V(48, 0.2, -72), -0.8)
-	stand(place, "p_citron", V(-160, 0.2, -92), 0.3)
+	stand(place, "p_popcorn", V(-214, 0.2, -66), 0.4)
+	stand(place, "p_glace", V(214, 0.2, -66), -0.4)
+	stand(place, "p_barbe", V(-46, 0.2, -64), 0.8)
+	stand(place, "p_ballons", V(46, 0.2, -64), -0.8)
+	stand(place, "p_citron", V(-187, 0.2, -88), 0.4)
 	stand(place, "p_souvenir", V(148, 0.2, -66), -0.4)
 	stand(place, "p_hotdog", V(-190, 0.2, -62), 0.4)
 	stand(place, "p_donut", V(190, 0.2, -62), -0.4)
@@ -406,11 +432,11 @@ local function rue(d: Instance, rng: Random)
 	local mur = Voxel.brique(d, "MurCanon", V(BORD * 2, 90, 3), V(0, 45, MUR), C.blanc)
 	mur.Transparency, mur.CanQuery, mur.CastShadow = 1, false, false
 	CollectionService:AddTag(mur, "MurCanon")
-	Voxel.barriere(place, V(-BORD, 0, MUR + 3), V(-64, 0, MUR + 3), C.blanc)
-	Voxel.barriere(place, V(64, 0, MUR + 3), V(BORD, 0, MUR + 3), C.blanc)
+	Voxel.barriere(place, V(-BORD, 0, MUR + 3), V(-117, 0, MUR + 3), C.blanc)
+	Voxel.barriere(place, V(117, 0, MUR + 3), V(BORD, 0, MUR + 3), C.blanc)
 
 	-- panneau de classement, à droite, tourné vers le départ
-	local cadre = CFrame.new(76, 0, -124) * CFrame.Angles(0, -0.55, 0)
+	local cadre = CFrame.new(108, 0, -132) * CFrame.Angles(0, -0.5, 0)
 	Blocs.village(d, "v_panneau_classement", cadre)
 	local classement = Blocs.texte(d, V(28.6, 13, 1.2), cadre * CFrame.new(0, 12, 0))
 	classement.Name = "Classement"
@@ -489,7 +515,7 @@ local function alentours(d: Instance, rng: Random)
 		taches(d, rng, 12, math.min(x * 185, x * 310), math.max(x * 185, x * 310), -160, 165, { C.herbeFonce, C.herbeClaire }, nil)
 	end
 	semer(rng, 60, -310, 310, -160, 285, function(x, z)
-		return (math.abs(x) < 200 and z > -124 and z < 165) or (math.abs(x) < 70 and z < 0) or (math.abs(x) < 46 and z > 200)
+		return (math.abs(x) < 200 and z > -124 and z < 165) or (math.abs(x) < 124 and z < 0) or (math.abs(x) < 46 and z > 200)
 	end, function(p, i)
 		if i % 3 == 0 then
 			Voxel.herbe(d, p, C.herbeFonce, rng)

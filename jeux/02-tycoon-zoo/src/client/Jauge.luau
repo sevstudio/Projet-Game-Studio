@@ -135,6 +135,15 @@ for _, n in { 5, 10, 15, 20 } do -- repères à droite du tube, dans la coque
 	t.TextWrapped = false
 end
 
+-- sous ce trait, le tir retombe une zone plus tôt (caché quand il n'y a pas de zone avant)
+local faible = Ui.nouveau("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 0, 0, 12 + (HAUT_TUBE - 24) * (1 - Reglages.JAUGE_FAIBLE / MAX)), Size = UDim2.new(1, 0, 0, 6), BackgroundColor3 = Ui.ROUGE, BorderSizePixel = 0, ZIndex = 6 }, coque)
+local faibleTexte = Ui.texte(faible, "Trop faible :\nzone d'avant", 15, rgb(255, 150, 130))
+faibleTexte.AutomaticSize = Enum.AutomaticSize.None
+faibleTexte.AnchorPoint = Vector2.new(1, 0)
+faibleTexte.Position = UDim2.new(0, -12, 0, 12)
+faibleTexte.Size = UDim2.fromOffset(110, 40)
+faibleTexte.TextXAlignment = Enum.TextXAlignment.Right
+
 -- curseur : une barre blanche bombée, et la bulle du chiffre à gauche
 local curseur = Ui.nouveau("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.new(1, 22, 0, 18), BackgroundColor3 = BLANC, BorderSizePixel = 0, ZIndex = 7 }, coque)
 Ui.nouveau("UICorner", { CornerRadius = ROND }, curseur)
@@ -298,7 +307,15 @@ function Jauge.fin(data)
 			Jauge.figer(0.95)
 		end
 		local p = palier(data.valeur)
-		crier(p[2], p[3], math.floor(data.valeur * 1.5))
+		crier(if data.court then "TROP FAIBLE !" else p[2], p[3], math.floor(data.valeur * 1.5))
+		if data.court then
+			local t = Ui.texte(Ui.gui, "Tu te poses une zone avant : " .. data.court, 34, BLANC)
+			t.AnchorPoint = Vector2.new(0.5, 0.5)
+			t.Position = UDim2.fromScale(0.44, 0.42)
+			t.Size = UDim2.new(0.8, 0, 0, 40)
+			t.ZIndex = 25
+			Debris:AddItem(t, 2.2)
+		end
 		Ui.son(if data.valeur >= 17 then "REUSSITE" else "ACCORD", 2)
 		Canon.armer(data.valeur)
 		return
@@ -327,6 +344,7 @@ function Jauge.montrer(data)
 		Canon.viser()
 		consigne.Text, touche.Text = "TAPE TOUT EN HAUT !", consigneTouche()
 		placerCurseur(0)
+		faible.Visible = data.faible == true
 	else
 		verte.Position, verte.Size = UDim2.fromScale(data.centre, 0), UDim2.fromScale(data.largeur, 1)
 		parfaite.Position, parfaite.Size = UDim2.fromScale(data.centre, 0), UDim2.fromScale(data.largeur * Reglages.PART_PARFAIT, 1)

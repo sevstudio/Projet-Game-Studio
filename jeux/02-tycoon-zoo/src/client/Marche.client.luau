@@ -11,6 +11,7 @@ local Ui = require(script.Parent.Ui)
 local Fenetres = require(script.Parent.Fenetres)
 
 local PROCHE = 24
+local OEUFS = 3 -- rayon de l'étal des œufs (shared/Monde)
 local vendeurs = {} -- [rig] = { repos : orientation d'origine, salut, proche }
 
 local function racine(): BasePart?
@@ -74,12 +75,17 @@ while true do
 		end
 	end
 	if ici ~= dans then
-		if dans and Ui.ouverte() == "Boutique" then
+		if dans and Ui.ouverte() == (if dans:GetAttribute("Rayon") == OEUFS then "Boutique d'œufs" else "Boutique") then
 			Ui.fermer()
 		end
 		dans = ici
 		if ici and not Ui.ouverte() then
-			Fenetres.boutique(ici:GetAttribute("Rayon"))
+			local rayon = ici:GetAttribute("Rayon")
+			if rayon == OEUFS then
+				Fenetres.stand()
+			else
+				Fenetres.boutique(rayon)
+			end
 		end
 	end
 end

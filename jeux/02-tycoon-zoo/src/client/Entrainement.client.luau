@@ -15,6 +15,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local Reglages = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Reglages"))
 local Format = require(ReplicatedStorage.Shared:WaitForChild("Format"))
+local Progression = require(ReplicatedStorage.Shared:WaitForChild("Progression"))
 local Ui = require(script.Parent:WaitForChild("Ui"))
 local Scene = require(script.Parent:WaitForChild("Scene"))
 local Poses = require(script.Parent:WaitForChild("Poses"))
@@ -242,7 +243,7 @@ local function feter(niveau: number)
 	end
 	local cadre = Ui.nouveau("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.3, 45), Size = UDim2.new(0.8, 0, 0, 110), BackgroundTransparency = 1, ZIndex = 9 }, Ui.gui)
 	cri = cadre
-	for i, ligne in { { "NIVEAU SUPÉRIEUR !", 46, OR }, { "FORCE " .. Format.nombre(niveau), 34, Color3.new(1, 1, 1) } } do
+	for i, ligne in { { "NIVEAU SUPÉRIEUR !", 46, OR }, { "FORCE " .. Format.entier(Progression.force(niveau)), 34, Color3.new(1, 1, 1) } } do
 		local t = Ui.texte(cadre, ligne[1] :: string, ligne[2] :: number, ligne[3] :: Color3)
 		t.AutomaticSize = Enum.AutomaticSize.None
 		t.Position = UDim2.fromOffset(0, (i - 1) * 56)

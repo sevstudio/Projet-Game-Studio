@@ -42,12 +42,12 @@ def lire():
     p["OEUFS"] = blocs("OEUFS", rf"chance = {n}, pente = {n}, rang = {n}, variante = {n}")
     p["PALIERS"] = blocs("PALIERS", rf"prix = {n}, zone = {n}, places = {n}")
     p["PRIX_DEBUT"] = [float(x) for x in re.search(r"PRIX_DEBUT = \{([^}]*)\}", texte)[1].split(",") if x.strip()]
-    p["CERCEAUX"] = [b for _, b in blocs("CERCEAUX", rf"part = {n}, bonus = {n}")]
+    p["CERCEAU_BONUS"] = blocs("CERCEAU_BONUS", rf"bonus = {n}, poids = {n}")
     variantes = (SHARED / "Variantes.luau").read_text(encoding="utf8")
     for nom, fin in (("TAILLES", "MATIERES = {"), ("MATIERES", "ORDRE_TAILLES")):
         corps = variantes.split(nom + " = {", 1)[1].split(fin, 1)[0]
         p[nom] = [tuple(map(float, t)) for t in re.findall(rf"mult = {n}, chance = {n}", corps)]
-    assert [len(p[k]) for k in ("RARETES", "TAILLES", "MATIERES", "OEUFS", "PALIERS", "CERCEAUX")] == [3, 4, 7, 5, 10, 3]
+    assert [len(p[k]) for k in ("RARETES", "TAILLES", "MATIERES", "OEUFS", "PALIERS", "CERCEAU_BONUS")] == [3, 4, 7, 5, 10, 5]
     return p
 
 
@@ -88,9 +88,13 @@ class Jeu:
     def zone(self, force):
         return min(NB_ZONES, int(force // self.p["FORCE_PAR_ZONE"]) + 1)
 
+    # cerceaux : somme des bonus attrapés
     def chance(self, zone, canon, jauge, cerceaux):
         c = round(self.p["CANON_CHANCE"] ** (canon - 1), 2)
-        return self.p["CHANCE_ZONE"] ** (zone - 1) * c * (1 + jauge / self.p["JAUGE_MAX"]) * (1 + sum(self.p["CERCEAUX"][:cerceaux]))
+        return self.p["CHANCE_ZONE"] ** (zone - 1) * c * (1 + jauge / self.p["JAUGE_MAX"]) * (1 + cerceaux)
+
+    def vol(self, zone, canon):
+        return max(self.p["VOL_MIN"], (self.p["VOL_BASE"] + self.p["VOL_PAR_ZONE"] * zone) / (1 + self.p["CANON_VITESSE"] * (canon - 1)))
 
     def borne(self):
         p, t, argent, force, xp, zone = self.p, 0.0, 0.0, 0, 0.0, 1
@@ -202,11 +206,11 @@ class Jeu:
             passer(style["court"] if en_serie else style["long"] * (1 + 0.3 * s["zone"]), True)
             if s["zone"] == NB_ZONES and not continuer:
                 break
-            passer(style["scene"] + p["VOL_BASE"] + p["VOL_PAR_ZONE"] * s["zone"], False)
+            passer(style["scene"] + self.vol(s["zone"], s["c"] + 1), False)
             dans_zone, lancers = dans_zone + 1, lancers + 1
             premiers.setdefault("oeuf", s["t"])
             cerceaux = style["cerceaux"](hasard)
-            chance = self.chance(s["zone"], s["c"] + 1, style["jauge"](hasard), cerceaux)
+            chance = self.chance(s["zone"], s["c"] + 1, style["jauge"](hasard), sum(hasard.choices(*zip(*p["CERCEAU_BONUS"]), k=cerceaux)))
             adopter(chance)
             progresser("lancer", 1)
             if cerceaux:

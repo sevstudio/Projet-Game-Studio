@@ -61,6 +61,7 @@ for i = 1, NOMBRE do
 		id = "canon_" .. i,
 		nom = "Canon " .. THEMES[i],
 		chance = math.floor(Reglages.CANON_CHANCE ^ (i - 1) * 100 + 0.5) / 100,
+		vitesse = 1 + Reglages.CANON_VITESSE * (i - 1), -- le vol dure d'autant moins longtemps
 		prix = prix(Reglages.CANON_PRIX, i),
 	}
 end
@@ -75,6 +76,19 @@ end
 -- Force (niveau) demandée par la zone i.
 function Progression.forceZone(i: number): number
 	return Reglages.FORCE_PAR_ZONE * (i - 1)
+end
+
+-- Dernier niveau utile : la zone 70 est ouverte, l'entraînement s'arrête là.
+Progression.NIVEAU_MAX = Progression.forceZone(Progression.NB_ZONES)
+
+-- Force montrée au joueur pour ce niveau : proportionnelle, FORCE_AFFICHEE au dernier.
+function Progression.force(niveau: number): number
+	return math.floor(math.min(niveau / Progression.NIVEAU_MAX, 1) * Reglages.FORCE_AFFICHEE + 0.5)
+end
+
+-- L'inverse (codes de triche) : le niveau qui donne au moins cette force.
+function Progression.niveau(force: number): number
+	return math.min(math.ceil(force * Progression.NIVEAU_MAX / Reglages.FORCE_AFFICHEE), Progression.NIVEAU_MAX)
 end
 
 -- Multiplicateur de revenu des animaux de la zone i.

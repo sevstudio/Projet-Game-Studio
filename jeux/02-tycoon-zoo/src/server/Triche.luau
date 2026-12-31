@@ -16,7 +16,6 @@ local Format = require(Shared.Format)
 local Progression = require(Shared.Progression)
 local Reglages = require(Shared.Reglages)
 
-local FORCE_MAX = 1e4
 local ARGENT_MAX = 1e60 -- de quoi tout payer, encore lisible à l'écran (« 1Nod »)
 
 local Triche = {}
@@ -29,11 +28,11 @@ end
 local codes = {}
 
 function codes.codes()
-	return "/max  •  /force 50  •  /argent 10M"
+	return "/max  •  /force 100000  •  /argent 10M"
 end
 
 function codes.max(p)
-	p.force, p.forceXp = math.max(p.force, Progression.forceZone(Progression.NB_ZONES)), 0
+	p.force, p.forceXp = Progression.NIVEAU_MAX, 0
 	p.haltere, p.canon, p.palier = #Progression.HALTERES, #Progression.CANONS, #Reglages.PALIERS
 	p.affiche = math.max(p.affiche, Reglages.VISITEURS_MAX - Reglages.VISITEURS_MIN)
 	p.argent = math.max(p.argent, ARGENT_MAX)
@@ -43,11 +42,10 @@ end
 
 function codes.force(p, montant)
 	if not montant then
-		return "Écris un nombre : /force 50"
+		return "Écris un nombre : /force 100000"
 	end
-	local avant = p.force
-	p.force = math.min(avant + math.floor(montant), math.max(avant, FORCE_MAX))
-	return "+" .. Format.nombre(p.force - avant) .. " de force"
+	p.force = math.min(p.force + Progression.niveau(montant), Progression.NIVEAU_MAX)
+	return "Force : " .. Format.entier(Progression.force(p.force))
 end
 
 function codes.argent(p, montant)

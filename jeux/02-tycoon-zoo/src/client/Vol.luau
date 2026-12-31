@@ -17,6 +17,7 @@ local Economie = require(Shared.Economie)
 local Format = require(Shared.Format)
 local Piste = require(Shared.Piste)
 local Progression = require(Shared.Progression)
+local Reglages = require(Shared.Reglages)
 local Ui = require(script.Parent.Ui)
 local Scene = require(script.Parent.Scene)
 local Canon = require(script.Parent.Canon)
@@ -36,9 +37,15 @@ local function fois(n: number): string
 	return if n < 100 then (string.format("%.2f", n):gsub("%.", ",")) else Format.nombre(n)
 end
 
--- Couleur d'un cerceau selon son bonus : vert, bleu, puis or pour le plus gros.
-local function teinteCerceau(bonus: number, max: number): Color3
-	return if bonus >= max - 1e-6 then OR elseif bonus > max * 0.5 then rgb(70, 190, 255) else rgb(96, 255, 110)
+-- Couleur d'un cerceau : une par bonus de Reglages.CERCEAU_BONUS, du vert (courant) à l'or (le plus rare).
+local TEINTES = { rgb(96, 255, 110), rgb(70, 190, 255), rgb(190, 100, 255), rgb(255, 120, 60), OR }
+local function teinteCerceau(bonus: number): Color3
+	for i, b in Reglages.CERCEAU_BONUS do
+		if bonus <= b.bonus + 1e-6 then
+			return TEINTES[i]
+		end
+	end
+	return OR
 end
 
 ------------------------------------------------------------------------ Affichage du vol
@@ -147,12 +154,9 @@ end
 
 -- Construits au centre du monde : Vol.demarrer les place devant le joueur à chaque image.
 local function construireCerceaux(s, data)
-	local liste, max = {}, 0
-	for _, c in data.cerceaux do
-		max = math.max(max, c.bonus)
-	end
+	local liste = {}
 	for i, c in data.cerceaux do
-		local couleur = teinteCerceau(c.bonus, max)
+		local couleur = teinteCerceau(c.bonus)
 		local rayon = data.rayon + 1.2 -- le bord intérieur correspond à la limite du serveur
 		local cubes = Scene.cercle(s, CFrame.identity, rayon, 18, 1.3, couleur)
 		for k = 1, 18, 3 do -- plots blancs : on voit l'anneau tourner
@@ -334,7 +338,7 @@ function Vol.demarrer(data)
 			f.BackgroundColor3 = z.couleur
 		end
 		if os.clock() - dernierGain < 0.34 then
-			return -- loin sur la piste, trois zones par seconde : les effets se regroupent
+			return -- loin sur la piste, jusqu'à huit zones par seconde : les effets se regroupent
 		end
 		dernierGain = os.clock()
 		if calme then

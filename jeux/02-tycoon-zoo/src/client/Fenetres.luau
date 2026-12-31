@@ -262,29 +262,59 @@ function Fenetres.stand()
 	end, false, Ui.ORANGE, "oeuf")
 end
 
--- Haltères et canons : deux onglets, une rangée de cartes à faire défiler (celui qu'on a, puis les suivants).
+-- Haltères et canons : deux onglets, une rangée de cartes à faire défiler (tous ceux qu'on a, puis les suivants).
 local APERCU = 12
+local PAS = 190 -- d'une carte à la suivante
 local RAYONS = {
-	{ nom = "Haltères", icone = "force", couleur = Ui.TURQUOISE, attribut = "haltere", liste = Progression.HALTERES, demande = "acheterHaltere", effet = function(h)
+	{ nom = "Haltères", genre = "haltere", mien = "Ton meilleur haltère compte toujours : montre celui que tu préfères.", icone = "force", couleur = Ui.TURQUOISE, liste = Progression.HALTERES, demande = "acheterHaltere", effet = function(h)
 		return "+" .. Format.nombre(h.gain) .. " XP"
 	end },
-	{ nom = "Canons", icone = "oeuf", couleur = Ui.VIOLET, attribut = "canon", liste = Progression.CANONS, demande = "acheterCanon", effet = function(k)
-		return "Chance ×" .. Format.chance(k.chance)
+	{ nom = "Canons", genre = "canon", mien = "Ton meilleur canon compte toujours : montre celui que tu préfères.", icone = "oeuf", couleur = Ui.VIOLET, liste = Progression.CANONS, demande = "acheterCanon", effet = function(k)
+		return "Chance ×" .. Format.chance(k.chance) .. "  Vol ×" .. Format.chance(k.vitesse)
 	end },
 }
 local rayon = 1
+local defile: number? = nil -- où en est la rangée, gardé quand la fenêtre est redessinée
 
 -- Haltère ou canon en 3D ; icône si le modèle manque.
 local function vitrine(parent: Instance, r, rang: number)
 	local cadre = Ui.nouveau("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(6, 48), Size = UDim2.new(1, -12, 1, -148), ZIndex = 2 }, parent)
-	if not Modeles.vue(cadre, r.attribut, rang) then
+	if not Modeles.vue(cadre, r.genre, rang) then
 		Ui.icone(cadre, r.icone, 96)
 	end
 end
 
+-- Carte de l'objet i : à montrer s'il est à nous, à acheter si c'est le suivant.
+local function carteObjet(rangee: Instance, r, i: number): Frame
+	local objet, rang, montre = r.liste[i], Ui.etat[r.genre], Ui.etat[r.genre .. "Montre"]
+	local carte = Ui.carte(rangee, if i == montre then Ui.GRIS else Color3.fromHSV((0.55 + i * 0.09) % 1, 0.72, 1), 178, 262)
+	carte.Position = UDim2.fromOffset(4 + (i - 1) * PAS, 4)
+	etiquette(carte, objet.nom, 20, UDim2.fromOffset(6, 5), UDim2.new(1, -12, 0, 24))
+	etiquette(carte, i .. " / " .. #r.liste, 13, UDim2.fromOffset(6, 29), UDim2.new(1, -12, 0, 16))
+	vitrine(carte, r, i)
+	local bulle = Ui.nouveau("Frame", { BackgroundColor3 = Color3.new(), BackgroundTransparency = 0.45, BorderSizePixel = 0, Position = UDim2.new(0, 8, 1, -98), Size = UDim2.new(1, -16, 0, 28), ZIndex = 3 }, carte)
+	etiquette(bulle, if i < rang then "Pour le style" else r.effet(objet), 17, UDim2.fromOffset(6, 3), UDim2.new(1, -12, 1, -6))
+	-- on achète dans l'ordre : seul le suivant est à vendre
+	local assez = i == rang + 1 and (Ui.joueur:GetAttribute("Argent") or 0) >= objet.prix
+	local b = Ui.bouton(carte, if i == montre then "ÉQUIPÉ" elseif i <= rang then "ÉQUIPER" else Format.argent(objet.prix), if i ~= montre and i <= rang then Ui.BLEU elseif assez then Ui.VERT else Ui.GRIS, function()
+		if i == rang + 1 then
+			Ui.envoyer(r.demande)
+		elseif i > rang then
+			Ui.message("Achète d'abord : " .. r.liste[rang + 1].nom)
+		elseif i ~= montre then
+			Ui.envoyer("equiper", r.genre, i)
+		end
+	end)
+	b.Position = UDim2.new(0, 8, 1, -60)
+	b.Size = UDim2.new(1, -16, 0, 52)
+	b.TextSize = 24
+	b.ZIndex = 3
+	return carte
+end
+
 -- n : ouvre directement ce rayon (étals du marché).
 function Fenetres.boutique(n: number?)
-	rayon = n or rayon
+	rayon, defile = n or rayon, nil
 	Ui.ouvrir("Boutique", function(c)
 		local etat = Ui.etat
 		if not etat then
@@ -294,41 +324,51 @@ function Fenetres.boutique(n: number?)
 		onglets.LayoutOrder = 1
 		for i, r in RAYONS do
 			local b = Ui.bouton(onglets, r.nom, if i == rayon then r.couleur else Ui.CASE, function()
-				rayon = i
+				rayon, defile = i, nil
 				Ui.rafraichir()
 			end)
 			b.LayoutOrder = i
 			b.TextSize = 22
 		end
 		local r = RAYONS[rayon]
-		local rang = etat[r.attribut]
-		local argent = Ui.joueur:GetAttribute("Argent") or 0
-		local rangee = Ui.nouveau("ScrollingFrame", { BackgroundTransparency = 1, BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, 286), CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.X, ScrollBarThickness = 10, ScrollBarImageColor3 = Color3.new(1, 1, 1), ScrollingDirection = Enum.ScrollingDirection.X, LayoutOrder = 2 }, c)
-		Ui.nouveau("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 12), SortOrder = Enum.SortOrder.LayoutOrder }, rangee)
-		Ui.nouveau("UIPadding", { PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4), PaddingTop = UDim.new(0, 4) }, rangee)
-		for i = rang, math.min(rang + APERCU, #r.liste) do
-			local objet = r.liste[i]
-			local carte = Ui.carte(rangee, if i == rang then Ui.GRIS else Color3.fromHSV((0.55 + i * 0.09) % 1, 0.72, 1), 178, 262)
-			carte.LayoutOrder = i
-			etiquette(carte, objet.nom, 20, UDim2.fromOffset(6, 5), UDim2.new(1, -12, 0, 24))
-			etiquette(carte, i .. " / " .. #r.liste, 13, UDim2.fromOffset(6, 29), UDim2.new(1, -12, 0, 16))
-			vitrine(carte, r, i)
-			local bulle = Ui.nouveau("Frame", { BackgroundColor3 = Color3.new(), BackgroundTransparency = 0.45, BorderSizePixel = 0, Position = UDim2.new(0, 8, 1, -98), Size = UDim2.new(1, -16, 0, 28), ZIndex = 3 }, carte)
-			etiquette(bulle, r.effet(objet), 17, UDim2.fromOffset(6, 3), UDim2.new(1, -12, 1, -6))
-			-- on achète dans l'ordre : seul le suivant est à vendre
-			local assez = i == rang + 1 and argent >= objet.prix
-			local b = Ui.bouton(carte, if i == rang then "ÉQUIPÉ" else Format.argent(objet.prix), if assez then Ui.VERT else Ui.GRIS, function()
-				if i == rang + 1 then
-					Ui.envoyer(r.demande)
-				elseif i > rang then
-					Ui.message("Achète d'abord : " .. r.liste[rang + 1].nom)
-				end
-			end)
-			b.Position = UDim2.new(0, 8, 1, -60)
-			b.Size = UDim2.new(1, -16, 0, 52)
-			b.TextSize = 24
-			b.ZIndex = 3
+		if etat[r.genre] > 1 then
+			Ui.texte(c, r.mien, 16).LayoutOrder = 2
 		end
+		local nombre = math.min(etat[r.genre] + APERCU, #r.liste)
+		local rangee = Ui.nouveau("ScrollingFrame", { BackgroundTransparency = 1, BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, 286), CanvasSize = UDim2.fromOffset(nombre * PAS, 0), ScrollBarThickness = 10, ScrollBarImageColor3 = Color3.new(1, 1, 1), ScrollingDirection = Enum.ScrollingDirection.X, LayoutOrder = 3 }, c)
+		-- jusqu'à cent objets en 3D : seules les cartes proches de l'écran existent
+		local cartes = {}
+		local function peupler()
+			local x, large = rangee.CanvasPosition.X, rangee.AbsoluteWindowSize.X
+			for i = 1, nombre do
+				local ici = (i - 1) * PAS
+				local proche = ici > x - 2 * PAS and ici < x + large + PAS
+				if proche and not cartes[i] then
+					cartes[i] = carteObjet(rangee, r, i)
+				elseif not proche and cartes[i] then
+					cartes[i]:Destroy()
+					cartes[i] = nil
+				end
+			end
+		end
+		task.defer(function() -- une fois la rangée mesurée
+			if rangee.Parent then
+				-- à l'ouverture : le précédent, le meilleur, puis ce qui est à acheter. La fenêtre grandit en
+				-- s'ouvrant, ce qui borne le défilement : on vise de nouveau tant que la rangée change de taille
+				local function viser()
+					rangee.CanvasPosition = Vector2.new(defile or math.max(0, (etat[r.genre] - 2) * PAS), 0)
+					peupler()
+				end
+				viser()
+				rangee:GetPropertyChangedSignal("AbsoluteCanvasSize"):Connect(viser)
+				rangee:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
+					if rangee.AbsoluteCanvasSize.X >= nombre * PAS - 1 then
+						defile = rangee.CanvasPosition.X
+					end
+					peupler()
+				end)
+			end
+		end)
 	end, false, Ui.ORANGE, "boutique")
 end
 
@@ -345,7 +385,7 @@ function Fenetres.zones()
 			etiquette(ligne, zone.emoji, 26, UDim2.fromOffset(6, 7), UDim2.fromOffset(34, 30))
 			etiquette(ligne, i .. ". " .. zone.nom, 20, UDim2.fromOffset(46, 9), UDim2.new(0.5, -46, 0, 26)).TextXAlignment = Enum.TextXAlignment.Left
 			etiquette(ligne, "Revenus ×" .. Format.nombre(Progression.multZone(i)), 16, UDim2.new(0.5, 0, 0, 10), UDim2.new(0.25, 0, 0, 24), rgb(140, 255, 100))
-			etiquette(ligne, if i == max then "Tu es ici" elseif ouverte then "Atteinte" else "Niveau " .. Progression.forceZone(i), 17, UDim2.new(0.76, 0, 0, 10), UDim2.new(0.24, -10, 0, 24), if i == max then Ui.OR else nil).TextXAlignment = Enum.TextXAlignment.Right
+			etiquette(ligne, if i == max then "Tu es ici" elseif ouverte then "Atteinte" else "Force " .. Format.entier(Progression.force(Progression.forceZone(i))), 17, UDim2.new(0.76, 0, 0, 10), UDim2.new(0.24, -10, 0, 24), if i == max then Ui.OR else nil).TextXAlignment = Enum.TextXAlignment.Right
 		end
 	end, false, Ui.ORANGE, "force")
 end

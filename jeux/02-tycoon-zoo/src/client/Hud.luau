@@ -121,7 +121,7 @@ local function surBarre(taille: number, couleur: Color3?, position: UDim2, dimen
 end
 local niveau = surBarre(17, nil, UDim2.fromOffset(58, 4), UDim2.new(0.5, -58, 0, 28))
 niveau.TextXAlignment = Enum.TextXAlignment.Left
-local prochaine = surBarre(15, Ui.OR, UDim2.new(0.5, -90, 0, 4), UDim2.fromOffset(180, 28)) -- « Zone 4 au niveau 27 »
+local prochaine = surBarre(15, Ui.OR, UDim2.new(0.5, -90, 0, 4), UDim2.fromOffset(180, 28)) -- « Zone 4 à 43 478 »
 -- toucher la barre ouvre la liste des zones
 Ui.nouveau("TextButton", { Text = "", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 5 }, force).Activated:Connect(function()
 	Ui.son("CLIC", 1)
@@ -154,7 +154,7 @@ Ui.nouveau("UIAspectRatioConstraint", {}, oeufLancer)
 
 local OBJECTIFS = {
 	lancer = "Lance-toi avec le canon",
-	niveau = "Gagne des niveaux de force",
+	niveau = "Augmente ta force",
 	achat = "Achète un haltère ou un canon",
 	cerceau = "Passe dans les cerceaux",
 }
@@ -171,7 +171,7 @@ local ACHATS = {
 		return "+" .. Format.nombre(h.gain) .. " XP par levée"
 	end },
 	{ icone = "oeuf", attribut = "Canon", genre = "canon", liste = Progression.CANONS, demande = "acheterCanon", effet = function(k)
-		return "Chance ×" .. Format.chance(k.chance)
+		return "Chance ×" .. Format.chance(k.chance) .. "  Vol ×" .. Format.chance(k.vitesse)
 	end },
 }
 local banniere = Ui.carte(hud, Ui.BLEU, 400, 62)
@@ -366,7 +366,7 @@ local function exact(n: number): string
 	if n >= 1e6 then
 		return "+" .. Format.argent(n)
 	end
-	return "+" .. (string.format("%d", math.floor(n)):reverse():gsub("(%d%d%d)", "%1 "):reverse():gsub("^ ", "")) .. " $"
+	return "+" .. Format.entier(n) .. " $"
 end
 
 -- Vente : les billets s'ajoutent un à un et le compteur du milieu monte jusqu'au total exact.
@@ -461,15 +461,20 @@ RunService.RenderStepped:Connect(function(dt)
 	end
 	argent.Text = Format.argent(montre)
 	revenu.Text = "+" .. Format.nombre(joueur:GetAttribute("Revenu") or 0) .. " $/s"
-	forceTexte.Text = Format.nombre(joueur:GetAttribute("Force") or 0)
 
-	local n = joueur:GetAttribute("Force") or 0
+	local n = joueur:GetAttribute("Force") or 0 -- le niveau ; à l'écran, toujours Progression.force
+	local forceMontree = Format.entier(Progression.force(n))
+	forceTexte.Text = forceMontree
 	local xp, besoin = joueur:GetAttribute("ForceXp") or 0, joueur:GetAttribute("ForceBesoin") or 0
 	local entraine = joueur:GetAttribute("Entraine") == true
-	niveau.Text = "Niveau " .. n
+	niveau.Text = "Force " .. forceMontree
 	local zone = joueur:GetAttribute("Zone") or 1
-	prochaine.Text = if zone < Progression.NB_ZONES then ("Zone %d au niv. %s"):format(zone + 1, Format.nombre(Progression.forceZone(zone + 1))) else ""
-	regler(if besoin > 0 then xp / besoin else 0, Format.nombre(math.floor(xp)) .. " / " .. Format.nombre(besoin))
+	prochaine.Text = if zone < Progression.NB_ZONES then ("Zone %d à %s"):format(zone + 1, Format.entier(Progression.force(Progression.forceZone(zone + 1)))) else ""
+	if besoin > 0 then
+		regler(xp / besoin, Format.nombre(math.floor(xp)) .. " / " .. Format.nombre(besoin))
+	else
+		regler(1, "MAXIMUM")
+	end
 	local genre = joueur:GetAttribute("ObjectifGenre")
 	objectif.Text = if genre
 		then ("%s : %d/%d  (+%s)"):format(OBJECTIFS[genre] or genre, joueur:GetAttribute("ObjectifFait") or 0, joueur:GetAttribute("ObjectifTotal") or 0, Format.argent(joueur:GetAttribute("ObjectifPrix") or 0))

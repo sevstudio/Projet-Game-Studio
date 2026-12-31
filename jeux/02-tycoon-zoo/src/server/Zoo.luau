@@ -1,7 +1,7 @@
 --[[
 	Rôle    : construit le contenu d'un terrain d'après le profil du propriétaire : enclos, animaux,
 	          coin haltère devant le zoo, boutons au sol, façade. Seules les parties qui ont changé sont
-	          reconstruites (les animaux inchangés restent). La vente et les œufs sont à la grande boutique.
+	          reconstruites (les animaux inchangés restent). La vente et les œufs sont au marché.
 	Origine : ÉCRIT
 	Auteur  : Romain Lesur
 	Date    : 2026-12-30
@@ -117,7 +117,8 @@ local function repere(dossier, tag: string, cf: CFrame, i: number, attribut: str
 	CollectionService:AddTag(p, tag)
 end
 
-local function coinHaltere(dossier, o: Vector3, i: number, rang: number)
+-- rang : le meilleur, il donne l'xp ; montre : celui qu'on voit.
+local function coinHaltere(dossier, o: Vector3, i: number, rang: number, montre: number)
 	local c = o + COIN_HALTERE
 	-- la surface d'effet : BasePart directe du zoo (contrat : nom, tag, attributs)
 	local tapis = Voxel.brique(dossier, "ZoneForce", V(11, 0.4, 11), c + V(0, 0.4, 0), rgb(110, 220, 66))
@@ -136,14 +137,14 @@ local function coinHaltere(dossier, o: Vector3, i: number, rang: number)
 		end
 	end
 	-- la barre flotte au milieu (animée par le client)
-	repere(dossier, "PlaceHaltere", CFrame.new(c + V(0, 6.2, 0)), i, "Haltere", rang)
+	repere(dossier, "PlaceHaltere", CFrame.new(c + V(0, 6.2, 0)), i, "Haltere", montre)
 
 	local h = Progression.HALTERES[rang]
 	-- petit panneau à côté de la zone, tourné vers le joueur qui arrive
 	local pied = CFrame.new(c + V(9.6, 0.25, 1.5)) * CFrame.Angles(0, 0.3, 0)
 	Blocs.village(m, "v_panneau_haltere", pied * DOS)
 	local f = Blocs.texte(m, V(6, 2, 1.5), pied * CFrame.new(0, 3.75, 0))
-	local t = Construction.ecrire(f, Enum.NormalId.Front, h.nom .. "\n+" .. Format.nombre(h.gain) .. " XP par levée\n" .. Reglages.FORCE_PAR_ZONE .. " niveaux = +1 zone", C.jaune)
+	local t = Construction.ecrire(f, Enum.NormalId.Front, h.nom .. "\n+" .. Format.nombre(h.gain) .. " XP par levée\nPlus de force = plus loin", C.jaune)
 	t.Size = UDim2.fromScale(1, 0.84) -- trois lignes : le cadre du panneau mordait la dernière
 end
 
@@ -249,12 +250,13 @@ function Zoo.construire(dossier: Folder, i: number, profil, proprietaire: Player
 	end)
 	enseigne.Text = "Zoo de " .. proprietaire.DisplayName .. "\n" .. Format.nombre(Economie.revenu(profil)) .. " $/s"
 
-	partie(dossier, parties, "haltere", profil.haltere, function(d)
-		coinHaltere(d, o, i, profil.haltere)
+	local haltere, canon = Economie.montre(profil, "haltere"), Economie.montre(profil, "canon")
+	partie(dossier, parties, "haltere", profil.haltere .. ":" .. haltere, function(d)
+		coinHaltere(d, o, i, profil.haltere, haltere)
 	end)
-	partie(dossier, parties, "canon", profil.canon, function(d)
-		repere(d, "PlaceCanon", Carte.canon(i), i, "Canon", profil.canon)
-		repere(d, "VitrineCanon", CFrame.new(o + VITRINE_CANON), i, "Canon", profil.canon) -- à côté du zoo, pour frimer
+	partie(dossier, parties, "canon", canon, function(d)
+		repere(d, "PlaceCanon", Carte.canon(i), i, "Canon", canon)
+		repere(d, "VitrineCanon", CFrame.new(o + VITRINE_CANON), i, "Canon", canon) -- à côté du zoo, pour frimer
 	end)
 	for achat, b in { haltere = { BOUTON_HALTERE, Progression.HALTERES }, canon = { BOUTON_CANON, Progression.CANONS } } do
 		local suivant = b[2][profil[achat] + 1]

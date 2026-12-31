@@ -55,11 +55,14 @@ function Economie.entrainer(profil, xp: number): number
 	profil.forceXp += xp
 	local n = 0
 	local besoin = Progression.xpNiveau(profil.force)
-	while profil.forceXp >= besoin and besoin < Reglages.PLAFOND do
+	while profil.forceXp >= besoin and profil.force < Progression.NIVEAU_MAX do
 		profil.forceXp -= besoin
 		profil.force += 1
 		n += 1
 		besoin = Progression.xpNiveau(profil.force)
+	end
+	if profil.force >= Progression.NIVEAU_MAX then
+		profil.forceXp = 0
 	end
 	return n
 end
@@ -82,6 +85,13 @@ function Economie.etapeTuto(p, force: number, entraine: boolean): string?
 		return if entraine then "arreter" else "relancer"
 	end
 	return if p.palier == 0 then "palier" elseif p.affiche == 0 then "affiche" else nil
+end
+
+-- Rang de l'haltère ou du canon que le joueur montre (genre : « haltere » ou « canon »). Seulement l'apparence :
+-- l'xp, la chance et la vitesse viennent toujours du meilleur possédé.
+function Economie.montre(profil, genre: string): number
+	local choisi = profil[genre .. "Mis"]
+	return if choisi > 0 then choisi else profil[genre]
 end
 
 function Economie.coutAffiche(niveau: number): number
@@ -205,9 +215,25 @@ end
 
 ------------------------------------------------------------------------------- Jauge et vol
 
--- Durée du vol jusqu'à la zone (secondes) : toutes les zones défilent dessous.
-function Economie.dureeVol(zone: number): number
-	return Reglages.VOL_BASE + Reglages.VOL_PAR_ZONE * zone
+-- Durée du vol jusqu'à la zone (secondes) : toutes les zones défilent dessous, plus vite avec un meilleur canon.
+function Economie.dureeVol(zone: number, canon: number): number
+	return math.max(Reglages.VOL_MIN, (Reglages.VOL_BASE + Reglages.VOL_PAR_ZONE * zone) / Progression.CANONS[canon].vitesse)
+end
+
+-- Zone où se pose un tir de cette valeur : la sienne, ou juste celle d'avant s'il est trop faible.
+function Economie.zoneTir(zone: number, valeur: number): number
+	return if valeur <= Reglages.JAUGE_FAIBLE then math.max(1, zone - 1) else zone
+end
+
+local PARTS_BONUS = {}
+for i, b in Reglages.CERCEAU_BONUS do
+	PARTS_BONUS[i] = b.poids
+end
+parts(PARTS_BONUS)
+
+-- Bonus de chance d'un cerceau (0,05 à 0,25).
+function Economie.tirerBonus(alea: number): number
+	return Reglages.CERCEAU_BONUS[choisir(PARTS_BONUS, alea)].bonus
 end
 
 -- Valeur affichée par la jauge de lancer : 1 (en bas) à JAUGE_MAX (tout en haut).
@@ -352,10 +378,12 @@ function Economie.nettoyer(profil)
 		return math.floor(math.min(Economie.borne(v), max))
 	end
 	profil.argent = Economie.borne(profil.argent)
-	profil.force = entier(profil.force, 1e6)
+	profil.force = entier(profil.force, Progression.NIVEAU_MAX) -- au-delà, un niveau n'apportait rien
 	profil.forceXp = Economie.borne(profil.forceXp)
 	profil.haltere = math.max(1, entier(profil.haltere, #Progression.HALTERES))
 	profil.canon = math.max(1, entier(profil.canon, #Progression.CANONS))
+	profil.haltereMis = entier(profil.haltereMis, profil.haltere) -- 0 : le meilleur
+	profil.canonMis = entier(profil.canonMis, profil.canon)
 	profil.lancers = entier(profil.lancers, 1e12)
 	profil.objectif = math.max(1, entier(profil.objectif, 1e12))
 	profil.objectifFait = entier(profil.objectifFait, 1e12)

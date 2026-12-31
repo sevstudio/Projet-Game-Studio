@@ -92,7 +92,11 @@ local function jour(): string
 end
 
 local function objectif(profil)
-	return Reglages.OBJECTIFS[(profil.objectif - 1) % #Reglages.OBJECTIFS + 1]
+	local but = Reglages.OBJECTIFS[(profil.objectif - 1) % #Reglages.OBJECTIFS + 1]
+	-- au maximum, plus de niveau à gagner ni d'objet à acheter : on demande un lancer à la place
+	local fini = (but.genre == "niveau" and profil.force >= Progression.NIVEAU_MAX)
+		or (but.genre == "achat" and profil.haltere >= #Progression.HALTERES and profil.canon >= #Progression.CANONS)
+	return if fini then Reglages.OBJECTIFS[1] else but
 end
 
 local function prixObjectif(profil): number
@@ -104,7 +108,7 @@ local function majAttributs(player: Player)
 	local but = objectif(p)
 	for nom, valeur in {
 		Argent = p.argent, Revenu = Economie.revenu(p),
-		Force = p.force, ForceXp = p.forceXp, ForceBesoin = Progression.xpNiveau(p.force), ForceGain = Progression.HALTERES[p.haltere].gain,
+		Force = p.force, ForceXp = p.forceXp, ForceBesoin = if p.force < Progression.NIVEAU_MAX then Progression.xpNiveau(p.force) else 0, ForceGain = Progression.HALTERES[p.haltere].gain,
 		Haltere = p.haltere, Canon = p.canon, Zone = Progression.zoneMax(p.force), Affiche = p.affiche,
 		ObjectifGenre = but.genre, ObjectifFait = p.objectifFait, ObjectifTotal = but.total, ObjectifPrix = prixObjectif(p),
 	} do
@@ -119,7 +123,7 @@ local function envoyerEtat(player: Player)
 	sessions[player].jour = jour()
 	envoyer(player, "etat", {
 		animaux = p.animaux, palier = p.palier, themes = p.themes, index = p.index,
-		force = p.force, haltere = p.haltere, canon = p.canon, affiche = p.affiche, meilleurRevenu = p.meilleurRevenu,
+		force = p.force, haltere = p.haltere, canon = p.canon, haltereMontre = Economie.montre(p, "haltere"), canonMontre = Economie.montre(p, "canon"), affiche = p.affiche, meilleurRevenu = p.meilleurRevenu,
 		lancers = p.lancers,
 		quotidienne = p.quotidienne ~= jour(),
 		musique = p.musique, voirAutres = p.voirAutres,
@@ -226,6 +230,7 @@ local function acheterBouton(player: Player, achat: string)
 			return
 		end
 		p.haltere += 1
+		p.haltereMis = 0 -- le nouveau se montre aussitôt
 		message(player, suivant.nom .. " : +" .. Format.nombre(suivant.gain) .. " XP par levée !")
 	elseif achat == "canon" then
 		local suivant = Progression.CANONS[p.canon + 1]
@@ -233,7 +238,8 @@ local function acheterBouton(player: Player, achat: string)
 			return
 		end
 		p.canon += 1
-		message(player, suivant.nom .. " : +" .. math.floor((Reglages.CANON_CHANCE - 1) * 100 + 0.5) .. " % de chance !")
+		p.canonMis = 0
+		message(player, suivant.nom .. " : +" .. math.floor((Reglages.CANON_CHANCE - 1) * 100 + 0.5) .. " % de chance, et tu voles plus vite !")
 	elseif achat == "affiche" then
 		if p.affiche >= Reglages.AFFICHE_MAX or not payer(player, Economie.coutAffiche(p.affiche)) then
 			return
@@ -255,7 +261,7 @@ end
 -- game.ServerStorage.TestStudio:Invoke(player, "argent", 1e6). N'existe pas en jeu publié.
 if RunService:IsStudio() then
 	local BORNES = {
-		argent = { 0, Reglages.PLAFOND }, force = { 0, 1e4 }, palier = { 0, #Reglages.PALIERS },
+		argent = { 0, Reglages.PLAFOND }, force = { 0, Progression.NIVEAU_MAX }, palier = { 0, #Reglages.PALIERS },
 		haltere = { 1, #Progression.HALTERES }, canon = { 1, #Progression.CANONS },
 	}
 	local outil = Instance.new("BindableFunction")
@@ -374,10 +380,6 @@ function demandes.acheterOeuf(player)
 	if player:GetAttribute("EnChasse") then
 		return
 	end
-	if not dans(player, "Boutique", Reglages.DISTANCE_INTERACTION) then
-		message(player, "Les œufs s'achètent à la grande boutique")
-		return
-	end
 	if inventairePlein(p) then
 		message(player, "Inventaire plein : place ou vends un animal")
 		return
@@ -397,7 +399,7 @@ function demandes.lancer(player)
 	local p = s.profil
 	if inventairePlein(p) then
 		message(player, "Inventaire plein : place ou vends un animal")
-	elseif Chasse.lancer(player, s.terrain, p.force, p.canon, p.lancers == 0) then
+	elseif Chasse.lancer(player, s.terrain, p.force, p.canon, Economie.montre(p, "canon"), p.lancers == 0) then
 		tenir(player, nil)
 	end
 end
@@ -416,6 +418,16 @@ function demandes.acheterCanon(player)
 	if not player:GetAttribute("EnChasse") then
 		acheterBouton(player, "canon")
 	end
+end
+
+-- Remet un ancien haltère ou canon (genre : « haltere » ou « canon »). L'apparence seulement : Economie.montre.
+function demandes.equiper(player, genre, rang)
+	local p = sessions[player].profil
+	if player:GetAttribute("EnChasse") or (genre ~= "haltere" and genre ~= "canon") or not entier(rang, 1, p[genre]) then
+		return
+	end
+	p[genre .. "Mis"] = if rang == p[genre] then 0 else rang
+	changer(player)
 end
 
 function demandes.x2(player)

@@ -29,7 +29,8 @@ Limite : 8 demandes par seconde et par joueur. `diriger` a sa propre limite : 20
 | `x2` | | pendant l'entraînement et tant que l'offre `X2Offre` court : XP doublée `X2_DUREE` s |
 | `arreterHaltere` | | repose l'haltère ; on reprend en ressortant puis en revenant sur le tapis |
 | `remplacerZone` | enclos, décor | enclos ouvert ; pas en chasse ; décor débloqué ; cases libres ; prix |
-| `acheterOeuf` | | à 16 studs au plus d'un volume `Boutique` ; inventaire ; prix ; pas en chasse. Œuf de la zone atteinte |
+| `acheterOeuf` | | de partout ; inventaire ; prix ; pas en chasse. Œuf de la zone atteinte |
+| `equiper` | genre, rang | genre = `haltere` ou `canon` ; rang entier de 1 au meilleur possédé ; pas en chasse. **Apparence seulement** : gain, chance et vitesse restent ceux du meilleur. Acheter un objet le remet en avant |
 | `quotidienne` | | une fois par jour (date UTC) |
 | `reglage` | nom, valeur | `musique` : nombre, ramené entre 0 et 1 ; `voirAutres` : vrai ou faux. Tout autre nom ou type ignoré. Préférence d'écran, gardée dans le profil et renvoyée dans `etat` |
 
@@ -40,10 +41,9 @@ marche sur les boutons de son propre terrain (un achat par passage).
 ## Repères de la carte (CollectionService, bloc ou modèle, posés par `shared/Monde`)
 - `AllerCanon` : marcher dessus = `lancer` (un départ par passage).
 - `ZoneVente` : volume où `vendre` est accepté (8 studs de marge en hauteur, aucune sur les côtés).
-- `ZoneRayon` : cercle devant un étal, attribut `Rayon` (1 haltères, 2 canons). Client seulement (`Marche.client`) :
-  ouvre la boutique sur ce rayon en entrant, la ferme en sortant. Aucun achat n'en dépend.
+- `ZoneRayon` : cercle devant un étal, attribut `Rayon` (1 haltères, 2 canons, 3 œufs). Client seulement (`Marche.client`) :
+  ouvre la boutique (ou la boutique d'œufs) en entrant, la ferme en sortant. Aucun achat n'en dépend.
 - `Vendeur` : personnage d'un étal, animé par `Marche.client`.
-- `Boutique` : `acheterOeuf` est accepté à 16 studs au plus. La fenêtre s'ouvre par le bouton « Œufs » du HUD.
 
 ## `ReplicatedStorage.PasserVol` (client → serveur)
 Sans argument : « passer ». Raccourcit seulement l'attente en cours (entrée dans le canon, marche, tirage, écran
@@ -55,9 +55,9 @@ Tous les temps `debut` sont en `workspace:GetServerTimeNow()`. Dernière colonne
 | Événement | Données | Appel fait par `Main.client` |
 |---|---|---|
 | `versCanon` | `duree` (0,6 s). `EnChasse` vient de passer à vrai | écran noir fait dans `Main.client` ; il s'ouvre en 0,4 s à `entreeCanon` |
-| `entreeCanon` | `canon` (1-100), `zone` (rang), `zoneId`, `nom`, `duree` (4,4 s), `pied` (Vector3 au sol), `bouche` (CFrame de la racine dans le tube, regard = sens du tir), `origine` (= `Piste.aire(zone)`) | `Canon.entrer(data)` |
-| `jauge` | `phase = "lancer"`, `debut`, `periode`, `max = 20`, `duree` | `Jauge.montrer(data)` |
-| `jaugeFin` | `valeur` (1-20), `chance` (**au départ**, en zone 1) | `Jauge.fin(data)` |
+| `entreeCanon` | `canon` (1-100, celui que le joueur **montre**), `zone` (rang), `zoneId`, `nom`, `duree` (4,4 s), `pied` (Vector3 au sol), `bouche` (CFrame de la racine dans le tube, regard = sens du tir), `origine` (= `Piste.aire(zone)`) | `Canon.entrer(data)` |
+| `jauge` | `phase = "lancer"`, `debut`, `periode`, `max = 20`, `duree`, `faible` (vrai : un tir trop bas fait reculer d'une zone, trait rouge à 5) | `Jauge.montrer(data)` |
+| `jaugeFin` | `valeur` (1-20), `chance` (**au départ**, en zone 1), `court` (nom de la zone d'avant si le tir est trop faible, sinon nil) | `Jauge.fin(data)` |
 | `vol` | `depart` (racine dans le canon), `arrivee` (racine sur l'aire de la zone), `debut` (**dans le futur** : coup de feu), `duree`, `zone`, `zoneId`, `nom`, `origine`, `largeur` (studs), `rayon` (studs), `vitesse`, `canon`, `valeur`, `chance` (à l'arrivée, sans cerceau), `cerceaux = {{t, x, bonus}}` (trois) | `Vol.demarrer(data)` |
 | `cerceau` | `i`, `bonus` (somme depuis le départ), `chance` (à l'arrivée, avec ces cerceaux). Seulement si passé | `Vol.cerceau(data)` |
 | `atterrissage` | `aire`, `nid` (Vector3 au sol), `zone`, `zoneId`, `nom`, `chance`, `duree` (7 s, marche comprise), `premiere` (bool : expliquer), **`oeuf` (palier 1 à 5, déjà tiré)** ; l'animal n'est pas envoyé ici | `Cinematique.atterrissage(data)` |
@@ -72,15 +72,18 @@ Un module ou une fonction absente est ignoré : le serveur avance seul, la chass
   client l'anime (à lui de couper les contrôles). Pendant la jauge, le tirage et la révélation le serveur l'ancre
   (dans le tube à `bouche`, puis devant le nid). Le serveur repose lui-même le joueur à la fin de chaque étape.
 - **Trajectoire** : un seul vol continu au-dessus de la piste (`shared/Piste`), sans coupe. À l'instant t (secondes
-  depuis `debut`), avancée = `t / duree` de `depart` à `arrivee`, vers -Z. `duree` = `Economie.dureeVol(zone)` = 6 +
-  0,3 × zone (6,3 s à la zone 1, 27 s à la zone 70). La hauteur (arc) est libre côté client. Décalage latéral en studs
+  depuis `debut`), avancée = `t / duree` de `depart` à `arrivee`, vers -Z. `duree` = `Economie.dureeVol(zone, canon)` =
+  (6 + 0,3 × zone) / (1 + 0,02 × (canon − 1)), 6 s au moins (zone 70 : 27 s au canon 1, 9 s au canon 100). La hauteur (arc) est libre côté client. Décalage latéral en studs
   = `x * largeur`, par rapport à la droite `depart` → `arrivee` ; droite de l'écran = +X.
 - **Zones traversées** : `Piste.zoneA(position.Z)` ; nom, emoji, couleur dans `Progression.zone(i)`. Chance à montrer
   au-dessus de la zone k : `Economie.chanceLancer(canon, valeur, bonus, k)` (`bonus` : 0, puis celui du dernier `cerceau`).
 - **Latéral** : même calcul des deux côtés, `Economie.glisser(x, cible, dt)` (vitesse plafonnée `vitesse`, en
   largeurs par seconde). x part de 0. Au clavier : viser ±1 tant que la touche est tenue, viser **sa position
   actuelle** quand elle est lâchée. Au toucher : viser la position du doigt.
-- **Cerceaux** : trois au plus, à 30 %, 55 % et 80 % du vol, +5 %, +5 % et +10 % de la chance. Passé si l'écart
+- **Zone visée** : `Economie.zoneTir(zone, valeur)` : jauge à 5 ou moins sur 20 = une zone avant, une seule. Jamais au tout
+  premier lancer ni en zone 1.
+- **Cerceaux** : trois, à 30 %, 55 % et 80 % du vol. Bonus tiré par le serveur (`Economie.tirerBonus`) : +5 % (40 fois sur 100),
+  +10 % (27), +15 % (17), +20 % (10), +25 % (6). Une couleur par valeur. Passé si l'écart
   latéral à l'instant t est ≤ `rayon`. Le serveur valide avec les `diriger` reçus (ping rendu).
 - **Zone** : aire `Piste.aire(i)`, nid `Piste.nid(i)`. Il faut un sol **posé par le serveur** (DÉCOR) sous chaque aire
   et nid. Une zone est partagée : deux joueurs peuvent être au même nid.
@@ -89,7 +92,7 @@ Un module ou une fonction absente est ignoré : le serveur avance seul, la chass
 
 Autres événements : `etat`, `message`, `horsLigne`, **`vente` {`total`}** → `Hud.vente(data)`,
 `achat` (`palier`, `affiche`, `haltere`, `canon`, `oeuf`, `cadeau`, `objectif`).
-`etat` : `animaux`, `palier`, `themes`, `index`, `force`, `haltere`, `canon`, `affiche`, `meilleurRevenu`,
+`etat` : `animaux`, `palier`, `themes`, `index`, `force`, `haltere`, `canon`, `haltereMontre`, `canonMontre`, `affiche`, `meilleurRevenu`,
 `lancers`, `quotidienne`. `index["e;t;m"] = true` pour chaque variante déjà obtenue.
 
 Attribut `Affiche` du joueur (niveau) : lu par `client/Visiteurs` pour le nombre de visiteurs de son propre zoo
@@ -134,7 +137,7 @@ Entraînement : aucune demande. Quand la racine du propriétaire est sur le tapi
 ×2 : le serveur pose `X2Offre` (heure limite) toutes les `X2_ATTENTE` s, puis `X2Fin` si le joueur touche le rond.
 
 ## Attributs du joueur
-`Argent`, `Revenu`, `Force` (niveau), `ForceXp`, `ForceBesoin`, `ForceGain` (xp par levée), `Haltere`, `Canon`,
+`Argent`, `Revenu`, `Force` (**niveau** 0 à 690 ; à l'écran : `Progression.force(niveau)`, 0 à 1 000 000), `ForceXp`, `ForceBesoin` (0 au maximum), `ForceGain` (xp par levée), `Haltere`, `Canon`,
 `Zone` (la plus loin atteinte), `Entraine`, `EntraineDebut`, `Terrain` (1 à 4), `EnChasse`, **`EnMain`** (« e;t;m » ou « »),
 `ObjectifGenre`, `ObjectifFait`, `ObjectifTotal`, `ObjectifPrix`.
 Boutons (tag `BoutonAchat`, galet rond, achat à 5,2 studs du centre) : `Achat`, `Nom`, `Prix`, `Bloque`. La carte au-dessus
@@ -142,12 +145,13 @@ Boutons (tag `BoutonAchat`, galet rond, achat à 5,2 studs du centre) : `Achat`,
 Supprimés des zoos : stand à œufs, point de vente, invite du canon.
 
 ## Objectifs courts
-`Reglages.OBJECTIFS`, en boucle sans fin (lancer 1, gagner 5 niveaux, acheter 1 objet, passer 2 cerceaux) : comptés et
+`Reglages.OBJECTIFS`, en boucle sans fin (lancer 1, gagner 5 niveaux, acheter 1 objet, passer 2 cerceaux ; au maximum, « niveau » et « achat » deviennent un lancer) : comptés et
 payés par le serveur (15 s de revenu, 40 $ au moins), affichés par le HUD avec les attributs `Objectif…`.
 
 ## Progression (`shared/Progression.luau`)
-`HALTERES[1..100] = {id, nom, gain, prix}`, `CANONS[1..100] = {id, nom, chance, prix}`, `zone(i)`, `forceZone(i)`,
-`multZone(i)`, `xpNiveau(n)`, `zoneMax(force)`. Niveaux et argent sans plafond de jeu (1e300 : limite technique).
+`HALTERES[1..100] = {id, nom, gain, prix}`, `CANONS[1..100] = {id, nom, chance, vitesse, prix}`, `zone(i)`, `forceZone(i)`,
+`multZone(i)`, `xpNiveau(n)`, `zoneMax(force)`. Force : `NIVEAU_MAX` = 690 (zone 70), montrée de 0 à 1 000 000 en ligne droite : une zone = 14 493.
+Argent sans plafond de jeu (1e300 : limite technique).
 Formules (chiffres dans `Reglages`) : xp du niveau n = 20 × 1,027^n × (1 + n / 47)^2,82 ; gain = 10 × 1,2^(i-1) par levée
 d'une seconde ; prix = base (40 ou 150) × 2,9^(i-2) × (i-1)^3,35 ; canon : chance × 1,08^(i-1) ; zone i au niveau
 10 × (i-1), revenus × 3^(i-1). Affiche : revenu × 1,1 à chaque niveau, prix 500 × 1,6^n, sans fin : c'est elle qui fait
@@ -160,24 +164,24 @@ toujours 20 à la jauge, trois cerceaux, toutes les scènes passées, la meilleu
 
 | Zone | Borne (chance parfaite) | Idéal (médiane) | Idéal le plus rapide | Normal (médiane) |
 |---|---|---|---|---|
-| 2 | 13 s | 3 min | 39 s | 26 s |
-| 3 | 32 s | 7 min | 2 min | 2 min |
-| 5 | 2 min | 11 min | 6 min | 10 min |
-| 7 | 4 min | 24 min | 17 min | 25 min |
-| 10 | 11 min | 54 min | 48 min | 72 min |
-| 15 | 39 min | 3,0 h | 2,7 h | 3,6 h |
-| 20 | 1,8 h | 7,2 h | 6,6 h | 8,3 h |
-| 25 | 4,0 h | 15 h | 14 h | 17 h |
-| 30 | 8,0 h | 27 h | 26 h | 32 h |
-| 40 | 26 h | 75 h | 75 h | 88 h |
-| 50 | 70 h | 184 h | 180 h | 212 h |
-| 60 | 164 h | 400 h | 396 h | 459 h |
-| 65 | 243 h | 573 h | 571 h | 659 h |
-| 70 | 351 h | 814 h | 805 h | 931 h |
+| 2 | 9 s | 35 s | 22 s | 22 s |
+| 3 | 23 s | 2 min | 86 s | 2 min |
+| 5 | 78 s | 7 min | 5 min | 8 min |
+| 7 | 3 min | 17 min | 14 min | 21 min |
+| 10 | 8 min | 51 min | 40 min | 63 min |
+| 15 | 30 min | 2,9 h | 2,4 h | 3,3 h |
+| 20 | 82 min | 6,8 h | 5,8 h | 7,7 h |
+| 25 | 3,1 h | 13 h | 13 h | 16 h |
+| 30 | 6,3 h | 25 h | 24 h | 29 h |
+| 40 | 21 h | 70 h | 68 h | 82 h |
+| 50 | 55 h | 169 h | 166 h | 198 h |
+| 60 | 131 h | 366 h | 357 h | 435 h |
+| 65 | 194 h | 529 h | 516 h | 623 h |
+| 70 | 281 h | 742 h | 735 h | 872 h |
 
-Premier achat au bout de 8 s, premier œuf du canon à 15 s (idéal) ou 80 s (normal). 14 jours = 336 h : même la borne ne les
-passe pas. Un joueur normal à 2 h par jour atteint la zone 20 en 4 jours et la zone 30 en 16 jours. Sans plafond : en restant à la
-zone 70, le revenu fait ×3,5 en 100 h, ×6 en 300 h et ×15 en 1000 h.
+Premier achat au bout de 5 s, premier œuf du canon à 30 s (idéal) ou 81 s (normal). La borne (281 h) tient en 12 jours sans
+dormir ; l'idéal en demande 31. Un joueur normal à 2 h par jour atteint la zone 20 en 4 jours et la zone 30 en 15 jours. Sans plafond : en restant à la
+zone 70, le revenu fait ×3 en 100 h, ×5 en 300 h et ×12 en 1000 h.
 
 ## Sauvegarde
 DataStore `TycoonZoo_v1`, clé `User_<id>`, **version 3**. Toutes les 60 s, au départ (3 essais) et à la fermeture.
@@ -200,6 +204,6 @@ L'effet est gardé dans la sauvegarde.
 | Code | Effet |
 |---|---|
 | `/codes` | rappelle la liste |
-| `/max` | force 690 (zone 70), haltère 100, canon 100, tous les enclos, affiche 18 (20 visiteurs), 1e60 $, tutoriel passé |
-| `/force 50` | ajoute 50 niveaux (10 000 au plus en tout) |
+| `/max` | force 1 000 000 (zone 70), haltère 100, canon 100, tous les enclos, affiche 18 (20 visiteurs), 1e60 $, tutoriel passé |
+| `/force 100000` | ajoute 100 000 de force (1 000 000 au plus en tout, un niveau au moins) |
 | `/argent 10M` | ajoute 10 millions ; accepte `5000`, `2,5K`, `10M`, `1e12` |

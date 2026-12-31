@@ -53,6 +53,7 @@ return {
 	HALTERE_PRIX = 40, -- prix du deuxième
 	CANON_CHANCE = 1.08, -- chaque canon : chance × 1,08
 	CANON_PRIX = 150,
+	CANON_VITESSE = 0.02, -- chaque canon : + 2 % de vitesse de vol (canon 100 : presque × 3)
 	-- Rabais des premiers achats (objets 2 à 10, haltères et canons) : sans lui le 3e haltère demandait 4 minutes.
 	PRIX_DEBUT = { 0.5, 0.12, 0.15, 0.2, 0.3, 0.4, 0.55, 0.7, 0.85 },
 	-- Rond « ×2 » pendant l'entraînement : gratuit, les levées vont deux fois plus vite un instant.
@@ -62,6 +63,7 @@ return {
 	PRIX_CROISSANCE = 2.9, -- objet i : base × CROISSANCE^(i-2) × (i-1)^PUISSANCE
 	PRIX_PUISSANCE = 3.35,
 	FORCE_PAR_ZONE = 10, -- niveaux de force entre deux zones
+	FORCE_AFFICHEE = 1e6, -- force montrée au dernier niveau utile (zone 70) ; les niveaux restent le calcul interne
 	ZONE_REVENU = 3, -- chaque zone : revenus × 3
 	DECOR_CRISTAL_ZONE = 5, -- zone à atteindre pour le décor d'enclos Cristal
 
@@ -87,14 +89,16 @@ return {
 
 	-- Lancer : jauge de 1 à JAUGE_MAX, il faut taper tout en haut. chance × (1 + valeur / JAUGE_MAX).
 	JAUGE_MAX = 20,
+	JAUGE_FAIBLE = 5, -- jusqu'à cette valeur, le tir est trop faible : on se pose une zone avant la sienne
 	TEMPS_LANCER = 10, -- sans réponse : le coup part avec la valeur 1
 	PERIODE_LANCER = 2.2, -- aller-retour du curseur ; il reste 0,11 s sur « 20 »
 	-- Mise en scène (secondes).
 	DUREE_NOIR = 0.6, -- écran noir avant de se retrouver devant son canon
 	DUREE_ENTREE = 4.4, -- le personnage grimpe et se glisse dans le canon
 	PAUSE_TIR = 1.3, -- entre la valeur de la jauge et le coup de feu
-	VOL_BASE = 6, -- durée du vol = BASE + PAR_ZONE × zone d'arrivée (Economie.dureeVol) : on voit tout passer
+	VOL_BASE = 6, -- durée du vol = (BASE + PAR_ZONE × zone d'arrivée) / vitesse du canon (Economie.dureeVol)
 	VOL_PAR_ZONE = 0.3,
+	VOL_MIN = 6, -- jamais plus court : les trois cerceaux doivent rester atteignables
 	DUREE_MARCHE = 7, -- atterrissage un poing au sol, il lève la tête, puis marche jusqu'au nid
 	PASSAGE_MIN = 0.5, -- avant cela, « passer » attend
 	PAUSE_PRISE = 0.3, -- entre le tirage et l'écran d'adoption
@@ -102,7 +106,15 @@ return {
 	VOL_LARGEUR = 30, -- studs entre l'axe et le bord
 	VOL_VITESSE = 1.6, -- largeurs par seconde, au plus
 	DIRIGER_PAR_SECONDE = 20,
-	CERCEAUX = { { part = 0.3, bonus = 0.05 }, { part = 0.55, bonus = 0.05 }, { part = 0.8, bonus = 0.1 } }, -- part du vol
+	CERCEAUX = { 0.3, 0.55, 0.8 }, -- où ils sont, en part du vol
+	-- Bonus de chaque cerceau, tiré au hasard par le serveur : plus il est gros, plus il est rare (poids sur 100).
+	CERCEAU_BONUS = {
+		{ bonus = 0.05, poids = 40 },
+		{ bonus = 0.10, poids = 27 },
+		{ bonus = 0.15, poids = 17 },
+		{ bonus = 0.20, poids = 10 },
+		{ bonus = 0.25, poids = 6 },
+	},
 	CERCEAU_RAYON = 0.24, -- en largeurs (7,2 studs)
 	CERCEAU_TOLERANCE = 0.06, -- marge rendue au joueur pour le réseau
 	OEUF_NID_ECHELLE = 1.4,
@@ -147,5 +159,4 @@ return {
 	SAUVEGARDE_INTERVALLE = 60,
 	ACTIONS_PAR_SECONDE = 8,
 	ATTENTE_TERRAIN = 5, -- un arrivant attend qu'un zoo se libère avant d'être expulsé
-	DISTANCE_INTERACTION = 16,
 }
