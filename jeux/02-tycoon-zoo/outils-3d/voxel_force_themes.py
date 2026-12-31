@@ -1029,3 +1029,32 @@ def _(t):
     for s in G:
         t.anneau(.24, .47, "cyan*" if s > 0 else "magenta*", 2, x=s * .4)
     t.trait(-.2, -.25, .2, .25, .1, "blanc*", 2)
+
+
+# ================================================================== 101-103 canons uniques de la boutique (shared/Boutique.luau)
+@T("Porte-Bonheur", "croix", "or orf", "or", "vert vertf or", "damier", "couronne:or", "trefles:vertc* halo:orc* crete:or", "roues", "vertf or", eclat="orc*")
+def _(t):  # trèfle à quatre feuilles
+    for k in range(4):
+        a = (k + .5) / 4 * math.tau
+        for d in (-.27, .27):
+            t.rond(math.sin(a) * .62 + math.cos(a) * d, math.cos(a) * .62 - math.sin(a) * d, .36, "vertc" if d > 0 else "vert", 1)
+    t.anneau(.98, 1.2, "or")
+    t.rond(0, 0, .2, "orc*", 2)
+
+
+@T("Phénix", "face", "or orf", "or", "rougef feu* or", "flammes", "flammes:lave*", "plumes:orange crete:feu* cornes:or yeux_cote:cyan*", "nuage", "lave braise", eclat="feu*")
+def _(t):  # soleil et tête d'oiseau de feu
+    t.etoile(10, .72, 1.4, "lave")
+    t.etoile(10, .6, 1.15, "braise*", 1, rot=1 / 20)
+    t.rond(0, 0, .55, "or", 1)
+    t.poly([(-.28, .2), (.28, .2), (0, -.45)], "rougef", 2)
+    t.rond(0, .1, .16, "cyan*", 2)
+
+
+@T("Stellaire", "croix", "nuit cyan", "cyan*", "nuitf violet cyan*", "nebuleuse", "soleil:cyan*", "orbites:rose* etoiles:orc* ailes:cyan* halo:orc*", "socle", "nuitf violet", eclat="blanc*")
+def _(t):
+    t.rond(0, 0, 1.1, "nuitf")
+    t.anneau(.95, 1.2, "or", 1)
+    t.etoile(8, .3, 1.35, "violet", 1)
+    t.etoile(4, .24, 1.3, "cyan*", 2)
+    t.rond(0, 0, .25, "blanc*", 3)

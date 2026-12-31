@@ -16,7 +16,7 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Creature = require(Shared:WaitForChild("Creature"))
-local Especes = require(Shared:WaitForChild("Especes"))
+local Economie = require(Shared:WaitForChild("Economie"))
 local Reglages = require(Shared:WaitForChild("Reglages"))
 local Variantes = require(Shared:WaitForChild("Variantes"))
 local Audio = require(script.Parent:WaitForChild("Audio"))
@@ -46,8 +46,8 @@ Ui.ROSE = rgb(235, 70, 150)
 Ui.GRIS = rgb(140, 142, 160)
 Ui.OR = rgb(255, 206, 40)
 
-function Ui.envoyer(nom: string, a: any, b: any)
-	Ui.action:FireServer(nom, a, b)
+function Ui.envoyer(nom: string, a: any, b: any, c: any)
+	Ui.action:FireServer(nom, a, b, c)
 end
 
 function Ui.reduit(): boolean
@@ -326,12 +326,15 @@ end
 
 -- Couleur d'un animal { e, t, m } : sa matière, sinon son rang.
 function Ui.couleurAnimal(a): Color3
-	return if a.m ~= "normal" then Variantes.MATIERES[a.m].couleur else Reglages.RARETES[Especes.parId[a.e].rang].couleur
+	return if a.m ~= "normal" then Variantes.MATIERES[a.m].couleur else Economie.rarete(a).couleur
 end
 
 -- « Légendaire • Grand • Or » ; la taille est toujours dite, même « Normal »
 function Ui.varianteAnimal(a): string
-	local mots = { Reglages.RARETES[Especes.parId[a.e].rang].nom, Variantes.TAILLES[a.t].nom }
+	if Economie.rarete(a) == Reglages.UNIQUE then
+		return "Unique"
+	end
+	local mots = { Economie.rarete(a).nom, Variantes.TAILLES[a.t].nom }
 	if a.m ~= "normal" then
 		table.insert(mots, Variantes.MATIERES[a.m].nom)
 	end
@@ -385,7 +388,7 @@ local contenu: ScrollingFrame? = nil
 local remplissage: ((ScrollingFrame) -> ())? = nil
 local fermable = true
 local titreOuvert: string? = nil
-local LARGEUR, HAUTEUR = 660, 460 -- au plus
+local LARGEUR, HAUTEUR = 760, 540 -- au plus
 
 -- Titre de la fenêtre ouverte, nil sinon.
 function Ui.ouverte(): string?
@@ -399,6 +402,7 @@ function Ui.fermer(force: boolean?)
 	end
 	fenetre, contenu, remplissage = nil, nil, nil
 	GuiService.SelectedObject = nil
+	GuiService.TouchControlsEnabled = true
 	f:Destroy()
 	if voile then
 		voile:Destroy()
@@ -429,7 +433,7 @@ end
 -- Redessine la fenêtre ouverte (après un nouvel état).
 function Ui.rafraichir()
 	local c, f = contenu, remplissage
-	if not c or not f then
+	if not c or not f or UserInputService:GetFocusedTextBox() then -- on n'efface pas un champ en cours de frappe
 		return
 	end
 	local rang = table.find(boutons(), GuiService.SelectedObject)
@@ -517,6 +521,7 @@ function Ui.ouvrir(titre: string, remplir: (ScrollingFrame) -> (), bloquante: bo
 	local liste = Ui.nouveau("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }, c)
 	Ui.nouveau("UIPadding", { PaddingRight = UDim.new(0, 12), PaddingLeft = UDim.new(0, 4), PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 6) }, c)
 	fenetre, contenu, remplissage = f, c, remplir
+	GuiService.TouchControlsEnabled = false -- joystick et saut passaient devant les boutons d'achat
 	-- hauteur ajustée au contenu (les longues listes défilent)
 	local function ajuster()
 		local echelle = f:FindFirstChildOfClass("UIScale")

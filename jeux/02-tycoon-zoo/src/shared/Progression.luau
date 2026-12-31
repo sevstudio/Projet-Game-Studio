@@ -93,7 +93,8 @@ end
 
 -- Multiplicateur de revenu des animaux de la zone i.
 function Progression.multZone(i: number): number
-	return Reglages.ZONE_REVENU ^ (i - 1)
+	local debut = Reglages.DEBUT_BONUS ^ (1 - (i - 1) / (Reglages.DEBUT_ZONES - 1)) -- fond jusqu'à × 1
+	return Reglages.ZONE_REVENU ^ (i - 1) * math.max(1, debut)
 end
 
 -- Xp pour passer du niveau n au suivant.

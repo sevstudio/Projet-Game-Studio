@@ -42,7 +42,9 @@ local ecritures = 0 -- sauvegardes en cours : BindToClose les attend
 local function neuf()
 	return {
 		v = VERSION, argent = 0, force = 0, forceXp = 0, haltere = 1, canon = 1, haltereMis = 0, canonMis = 0, affiche = 0, palier = 0, meilleurRevenu = 0,
-		themes = { "prairie", "prairie" }, animaux = {}, ecartes = {}, prochainId = 1,
+		rebirths = 0, enclos3 = false, meilleurAnimal = 0, recordArgent = 0, recordForce = 0,
+		chances = {}, recus = {}, calendrier = 0, dons = 0, donsJour = "", -- voir shared/Boutique, server/Achats et server/Admin
+		themes = { "prairie", "prairie", "prairie" }, animaux = {}, ecartes = {}, prochainId = 1,
 		lancers = 0, objectif = 1, objectifFait = 0, index = {}, quotidienne = "", horodatage = 0, musique = 1, voirAutres = true, session = JETON, verrou = 0,
 	}
 end

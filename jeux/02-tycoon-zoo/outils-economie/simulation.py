@@ -73,8 +73,13 @@ class Jeu:
         rabais = debut[i - 2] if i - 2 < len(debut) else 1
         return base * self.p["PRIX_CROISSANCE"] ** (i - 2) * (i - 1) ** self.p["PRIX_PUISSANCE"] * rabais
 
-    def capacite(self, palier):
-        places = [self.p["CAPACITE_DEPART"], 0]
+    # revenu d'une zone, coup de pouce du début compris (Progression.multZone)
+    def valeur(self, zone):
+        d = self.p["DEBUT_BONUS"] ** (1 - (zone - 1) / (self.p["DEBUT_ZONES"] - 1))
+        return self.p["ZONE_REVENU"] ** (zone - 1) * max(1, d)
+
+    def capacite(self, palier, enclos3=False):
+        places = [self.p["CAPACITE_DEPART"], 0, self.p["ENCLOS3_PLACES"] * enclos3]
         for _, z, n in self.p["PALIERS"][:palier]:
             places[int(z) - 1] = n
         return int(sum(places))
@@ -106,9 +111,9 @@ class Jeu:
                 h += 1
             while argent >= self.affiche(aff):
                 aff += 1
-            animal = self.parfait * p["ZONE_REVENU"] ** (zone - 1)
+            animal = self.parfait * self.valeur(zone)
             objectifs = 4 * p["OBJECTIF_SECONDES"] / 13
-            revenu = animal * (self.capacite(palier) * p["AFFICHE_MULT"] ** aff * (1 + objectifs) + p["VENTE_SECONDES"] / 13)
+            revenu = animal * (self.capacite(palier, argent >= p["ENCLOS3_PRIX"]) * p["AFFICHE_MULT"] ** aff * (1 + objectifs) + p["VENTE_SECONDES"] / 13)
             d = max(0.5, min((self.xp[force] - xp) / self.gain[h], 30 if t > H else 1))
             t, argent, xp = t + d, argent + revenu * d, xp + self.gain[h] * d
             while xp >= self.xp[force]:
@@ -121,24 +126,27 @@ class Jeu:
     # style : serie (lancers rapprochés en arrivant dans une zone), serie_zone, court et long (secondes d'entraînement
     # entre deux lancers, pendant puis après la série), canon, affiche et oeufs (part de l'argent qu'on y met ; oeufs : ceux de la boutique, posés ou vendus aussitôt), scene
     # (secondes d'un lancer hors vol), jauge et cerceaux (tirages).
-    def jouer(self, style, graine, limite, continuer=False):
+    def jouer(self, style, graine, limite, continuer=False, rebirths=0, garde=None, but=NB_ZONES):
+        # rebirths : tours déjà faits ; garde : (canon, palier, enclos 3) gardés du tour d'avant ; but : zone où s'arrêter
         p, hasard = self.p, random.Random(graine)
-        s = dict(t=0.0, argent=0.0, force=0, xp=0.0, zone=1, h=0, c=0, aff=0, palier=0, objectif=0, fait=0, record=0.0, oeufs=0)
-        animaux, passage, premiers, dans_zone, lancers = [p["RARETES"][1][0]], {1: 0.0}, {}, 0, 0
+        s = dict(t=0.0, argent=0.0, force=0, xp=0.0, zone=1, h=0, c=0, aff=0, palier=0, objectif=0, fait=0, record=0.0, oeufs=0, e3=False)
+        s["c"], s["palier"], s["e3"] = garde or (0, 0, False)
+        bonus, gain = p["REBIRTH_MULT"] ** rebirths, [g * p["REBIRTH_XP"] ** rebirths for g in self.gain]
+        animaux, passage, premiers, dans_zone, lancers = [p["RARETES"][1][0] * self.valeur(1)], {1: 0.0}, {}, 0, 0
         objectifs = (("lancer", 1), ("niveau", 5), ("achat", 1), ("cerceau", 2))
 
         def revenu():
-            return sum(animaux) * p["AFFICHE_MULT"] ** s["aff"]
+            return sum(animaux) * p["AFFICHE_MULT"] ** s["aff"] * bonus
 
         def adopter(chance):
             oeuf = hasard.choices(self.contenu, [o[0] * chance ** o[1] for o in p["OEUFS"]])[0]
-            valeur = p["ZONE_REVENU"] ** (s["zone"] - 1)
+            valeur = self.valeur(s["zone"])
             for poids, mults in zip(oeuf, self.mults):
                 valeur *= hasard.choices(mults, poids)[0]
             animaux.append(valeur)
             s["record"] = max(s["record"], revenu())
             animaux.sort(reverse=True)
-            while len(animaux) > self.capacite(s["palier"]):
+            while len(animaux) > self.capacite(s["palier"], s["e3"]):
                 s["argent"] += animaux.pop() * p["VENTE_SECONDES"]
 
         def progresser(genre, n):
@@ -155,6 +163,10 @@ class Jeu:
                 if s["palier"] < len(p["PALIERS"]) and a >= p["PALIERS"][s["palier"]][0]:
                     s["argent"] -= p["PALIERS"][s["palier"]][0]
                     s["palier"] += 1
+                    continue
+                if not s["e3"] and a >= p["ENCLOS3_PRIX"]:
+                    s["argent"], s["e3"] = a - p["ENCLOS3_PRIX"], True
+                    premiers["enclos3"] = (s["zone"], s["t"])
                     continue
                 if s["h"] < NB_OBJETS - 1 and a >= self.halteres[s["h"] + 1]:
                     s["h"] += 1
@@ -181,14 +193,14 @@ class Jeu:
             while duree > 1e-9:
                 d, r = duree, revenu()
                 if entraine:
-                    d = min(d, max(1, (self.xp[s["force"]] - s["xp"]) / self.gain[s["h"]]))
+                    d = min(d, max(1, (self.xp[s["force"]] - s["xp"]) / gain[s["h"]]))
                 if s["h"] < NB_OBJETS - 1 and self.halteres[s["h"] + 1] > s["argent"]:
                     d = min(d, max(1, (self.halteres[s["h"] + 1] - s["argent"]) / r))
                 s["t"] += d
                 s["argent"] += r * d
                 duree -= d
                 if entraine:
-                    s["xp"] += self.gain[s["h"]] * d
+                    s["xp"] += gain[s["h"]] * d
                     while s["xp"] >= self.xp[s["force"]]:
                         s["xp"] -= self.xp[s["force"]]
                         s["force"] += 1
@@ -197,14 +209,14 @@ class Jeu:
                             s["zone"], dans_zone = self.zone(s["force"]), 0
                             passage[s["zone"]] = s["t"]
                 acheter()
-                if s["zone"] == NB_ZONES and not continuer:
+                if s["zone"] >= but and not continuer:
                     return
 
         releves = []
-        while s["t"] < limite and (s["zone"] < NB_ZONES or continuer):
+        while s["t"] < limite and (s["zone"] < but or continuer):
             en_serie = dans_zone < style["serie"] + style["serie_zone"] * s["zone"]
             passer(style["court"] if en_serie else style["long"] * (1 + 0.3 * s["zone"]), True)
-            if s["zone"] == NB_ZONES and not continuer:
+            if s["zone"] >= but and not continuer:
                 break
             passer(style["scene"] + self.vol(s["zone"], s["c"] + 1), False)
             dans_zone, lancers = dans_zone + 1, lancers + 1
@@ -289,6 +301,17 @@ def tableau():
         print(f"zone 70 + {plus} h : revenu {ici:.2e} $/s")
 
 
+# Un joueur normal qui fait tous ses rebirths dès qu'il peut : durée de chaque tour.
+def tours(graine):
+    jeu, garde, total, lignes = Jeu(lire()), None, 0.0, []
+    for n in range(8):
+        but = min(NB_ZONES, int(jeu.p["REBIRTH_ZONE"] + n * jeu.p["REBIRTH_PAS"]))
+        r = jeu.jouer(NORMAL, graine + n, 8000 * H, rebirths=n, garde=garde, but=but)
+        garde, total = (r["c"], r["palier"], r["e3"]), total + r["t"]
+        lignes.append((but, r["t"], total, r["premiers"].get("enclos3"), r["argent"]))
+    return lignes
+
+
 def controle():
     jeu = Jeu(lire())
     print("xpNiveau(0, 100, 690) =", jeu.xp[0], jeu.xp[100], jeu.xp[690])
@@ -299,4 +322,10 @@ def controle():
 
 
 if __name__ == "__main__":
-    controle() if sys.argv[1:] == ["controle"] else tableau()
+    if sys.argv[1:] == ["controle"]:
+        controle()
+    elif sys.argv[1:] == ["rebirths"]:
+        for but, t, total, e3, argent in tours(1):
+            print("zone", but, ": tour", heures(t), "; total", heures(total), "; enclos 3", e3, f"; argent {argent:.1e}")
+    else:
+        tableau()

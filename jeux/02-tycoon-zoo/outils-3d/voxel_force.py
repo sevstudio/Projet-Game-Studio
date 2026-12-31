@@ -151,7 +151,7 @@ class Grille(V["Vox"]):
 THEMES = []
 _g = {"THEMES": THEMES, "G": G, "ARC": ARC, "math": math, "hasard": lambda i, j, k=0: hasard(i, j, k)}
 exec(compile((_ICI / "voxel_force_themes.py").read_text(encoding="utf-8"), "voxel_force_themes.py", "exec"), _g)
-assert len(THEMES) == 100 and len({t["nom"] for t in THEMES}) == 100, len(THEMES)
+assert len(THEMES) == 103 and len({t["nom"] for t in THEMES}) == 103, len(THEMES)
 
 
 # ------------------------------------------------------------------ haltères
@@ -553,6 +553,43 @@ def bougies(v, c):
     for t in (8, 15, 22):
         v.box("", (-1.5, t, 10), (1.5, t + 3, 16), c)
         v.ell("", (0, t + 1.5, 17.5), (1.2, 1.2, 2), "feu*")
+
+
+# accessoires des trois canons uniques de la boutique
+@extra
+def trefles(v, c):
+    for s in G:
+        for t in (10, 21):
+            for k in range(4):
+                a = (k + 0.5) / 4 * math.tau
+                v.ell("", (s * 12, t + math.sin(a) * 2.6, 3 + math.cos(a) * 2.6), (1.6, 2.3, 2.3), c, p=2)
+            v.ell("", (s * 13.4, t, 3), (1.2,) * 3, "or")
+
+
+@extra
+def plumes(v, c):
+    for s in G:
+        for k, (l, coul) in enumerate(((22, "lave"), (20, c), (17, "braise*"), (13, "feu*"))):  # ailes en éventail
+            a = math.radians(66 - k * 24)
+            v.seg("", (s * 8, 14 - k * 1.5, 5), (s * (8 + math.cos(a) * l), 9 - k * 2, 5 + math.sin(a) * l), 2.6, 0.8, coul)
+    for k in (-1, 0, 1):  # queue
+        v.seg("", (k * 4, 2, 6), (k * 9, -9, 13 + 3 * (k == 0)), 2.4, 0.6, "feu*" if k == 0 else c)
+
+
+@extra
+def orbites(v, c):
+    for pente, coul in ((0.45, c), (-0.45, "cyan*")):
+        v.forme("", (-20, 4, -20), (20, 34, 20), lambda x, t, z, p=pente: 16.5 <= math.hypot(x, z) <= 18.6 and abs(t - 19 - p * x) < 1, coul)
+    for x, z, r, coul in ((15, 9.5, 3.2, "or"), (-14, 11, 2.6, "turq")):
+        v.ell("", (x, 19 + x * 0.45, z), (r,) * 3, coul)
+
+
+@extra
+def etoiles(v, c):
+    for x, t, z, r in ((0, 6, 19, 3.4), (-7, 13, 16, 2.2), (7, 13, 16, 2.2)):
+        for k in range(5):
+            a = k / 5 * math.tau
+            v.seg("", (x, t, z), (x + math.sin(a) * r * 1.7, t, z + math.cos(a) * r * 1.7), r * 0.5, 0.5, c)
 
 
 def affut(i):

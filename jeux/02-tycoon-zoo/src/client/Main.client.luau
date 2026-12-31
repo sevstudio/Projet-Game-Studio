@@ -8,7 +8,8 @@
 
 local Ui = require(script.Parent.Ui)
 local Hud = require(script.Parent.Hud)
-local Fenetres = require(script.Parent.Fenetres)
+local Boutiques = require(script.Parent.Boutiques)
+local Administration = require(script.Parent.Administration)
 local Jauge = require(script.Parent.Jauge)
 local Revelation = require(script.Parent.Revelation)
 local Decor = require(script.Parent.Decor)
@@ -17,6 +18,7 @@ local Inventaire = require(script.Parent.Inventaire)
 require(script.Parent.Animaux)
 require(script.Parent.Visiteurs)
 require(script.Parent.Tutoriel)
+require(script.Parent.Pseudos)
 local Parametres = require(script.Parent.Parametres)
 
 local TweenService = game:GetService("TweenService")
@@ -113,7 +115,19 @@ function evenements.revelation(data)
 end
 
 function evenements.horsLigne(data)
-	Fenetres.horsLigne(data)
+	Hud.horsLigne(data)
+end
+
+function evenements.chance(data)
+	Boutiques.chance(data)
+end
+
+function evenements.rebirth(data)
+	Boutiques.faitRebirth(data)
+end
+
+function evenements.admins(liste)
+	Administration.liste(liste)
 end
 
 function evenements.vente(data)

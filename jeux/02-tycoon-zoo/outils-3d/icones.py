@@ -1,5 +1,5 @@
 """
-Rôle    : les huit icônes d'interface (assets/icones/<nom>.png, 512×512, fond transparent) : formes low-poly
+Rôle    : les icônes d'interface (assets/icones/<nom>.png, 512×512, fond transparent) : formes low-poly
           en ombrage « dessin animé », rendues couche par couche, puis cernées d'un gros contour noir.
           Usage (Blender) : g = {"__file__": p}; exec(open(p, encoding="utf-8").read(), g); g["icones"](dossier_temp)
           Travaille dans la scène « Zoo » seulement.
@@ -249,10 +249,80 @@ def boutique(i):
     i.patte((0, -1.22, -0.68), 0.46, BLANC)
 
 
-ICONES = dict(argent=argent, index=index, reserve=reserve, cadeau=cadeau, oeuf=oeuf, patte=patte, force=force, boutique=boutique)
+def gemme(i):  # boutique en Robux
+    for k, (r0, r1, z0, z1, rgb) in enumerate(((0.15, 1.95, -2.0, 0.5, (190, 70, 250)), (1.95, 1.25, 0.5, 1.45, (222, 140, 255)))):
+        if k:
+            i.couche()
+        bm = bmesh.new()
+        bmesh.ops.create_cone(bm, cap_ends=True, segments=8, radius1=r0, radius2=r1, depth=z1 - z0)
+        i._poser(bm, rgb, i.M((0, 0, (z0 + z1) / 2), (0, 0, 22.5)))
+    i.eclat((-0.85, -1.75, -0.1), (0.24, 0.2, 0.8), r=(0, 24, 0))
+
+
+def chance(i):  # trèfle à quatre feuilles
+    i.boite((0.75, 0.2, -1.75), (0.36, 0.36, 1.9), (30, 130, 60), r=(0, -28, 0), b=0.1)
+    for k in range(4):
+        i.couche()
+        a = math.radians(45 + 90 * k)
+        for d in (-0.5, 0.5):
+            x, z = math.sin(a) * 1.25 + math.cos(a) * d, math.cos(a) * 1.25 - math.sin(a) * d
+            i.boule((x, 0, z), (1.6, 0.8, 1.6), VERT)
+        i.boule((math.sin(a) * 0.75, -0.1, math.cos(a) * 0.75), (1.2, 0.7, 1.2), VERT)
+    i.couche()
+    i.boule((0, -0.45, 0), (0.75, 0.4, 0.75), ORC)
+
+
+def calendrier(i):
+    i.boite((0, 0, -0.2), (3.7, 0.6, 3.6), BLANC, b=0.14)
+    i.boite((0, -0.06, 1.15), (3.8, 0.72, 1.05), ROUGE, b=0.14)
+    i.couche()
+    for x in (-1.0, 1.0):
+        i.cylindre((x, -0.1, 1.75), 0.22, 1.0, GRIS)
+    i.couche()
+    for n in range(6):
+        i.boite(((n % 3 - 1) * 1.05, -0.36, -0.2 - (n // 3) * 1.0), (0.72, 0.2, 0.68), VERT if n < 4 else (206, 212, 230), b=0.06)
+    i.couche()
+    i.boite((1.05, -0.5, -1.2), (0.95, 0.24, 0.9), OR, b=0.08)
+
+
+def rebirth(i):  # deux flèches qui tournent
+    for k in range(2):
+        if k:
+            i.couche()
+        rgb = ((190, 70, 250), (70, 190, 255))[k]
+        n, r0, r1 = 14, 1.15, 1.95
+        for j in range(n):
+            a = math.radians(180 * k + 20 + j * 9.2)
+            i.boite((math.cos(a) * 1.55, 0, math.sin(a) * 1.55), (0.8, 0.6, 0.4), rgb, r=(0, -math.degrees(a), 0), b=0)
+        a = math.radians(180 * k + 20 + n * 9.2 + 4)
+        bm = bmesh.new()
+        bmesh.ops.create_cone(bm, cap_ends=True, segments=3, radius1=1.05, radius2=1.05, depth=0.7)
+        c, t = Vector((math.cos(a) * 1.55, 0, math.sin(a) * 1.55)), Vector((-math.sin(a), 0, math.cos(a)))
+        y = Vector((0, 1, 0))
+        m = Matrix((t.cross(y), t, y.copy())).transposed().to_4x4()
+        i._poser(bm, rgb, Matrix.Translation(c + t * 0.35) @ m)
+    i.couche()
+    i.boule((0, -0.1, 0), (1.15, 0.6, 1.45), ORC, oeuf=0.14)
+
+
+def admin(i):  # couronne
+    i.boite((0, 0, -1.2), (3.6, 1.6, 0.9), OR, b=0.14)
+    for x, h, r in ((-1.45, 2.0, -14), (0, 2.6, 0), (1.45, 2.0, 14)):
+        bm = bmesh.new()
+        bmesh.ops.create_cone(bm, cap_ends=True, segments=4, radius1=1.0, radius2=0.1, depth=h)
+        i._poser(bm, OR, i.M((x, 0, -0.8 + h / 2), (0, r, 0)) @ Matrix.Rotation(math.radians(45), 4, "Z"))
+    i.couche()
+    for x, z in ((-1.75, 1.3), (0, 2.0), (1.75, 1.3)):
+        i.boule((x, 0, z), (0.72, 0.72, 0.72), ORC)
+    for x, rgb in ((-1.1, BLEU), (0, ROUGE), (1.1, BLEU)):
+        i.boule((x, -0.85, -1.2), (0.6, 0.36, 0.56), rgb)
+
+
+ICONES = dict(argent=argent, index=index, reserve=reserve, cadeau=cadeau, oeuf=oeuf, patte=patte, force=force, boutique=boutique,
+              gemme=gemme, chance=chance, calendrier=calendrier, rebirth=rebirth, admin=admin)
 # lacet, tangage de caméra
 VUES = dict(argent=(22, 0.62), index=(-18, 0.22), reserve=(30, 0.5), cadeau=(30, 0.45), oeuf=(0, 0.15), patte=(14, 0.12),
-            force=(24, 0.3), boutique=(-16, 0.25))
+            force=(24, 0.3), boutique=(-16, 0.25), gemme=(10, 0.3), chance=(10, 0.15), calendrier=(-16, 0.22), rebirth=(0, 0.12), admin=(12, 0.3))
 ROTATIONS = dict(index=(0, 8, 0), force=(0, -32, 0), patte=(0, 12, 0), oeuf=(0, 14, 0), argent=(0, -8, 0))
 
 
@@ -334,13 +404,13 @@ def icones(temp, lesquelles=None):
     bords = {n: rendre(sc, n, temp) for n in lesquelles or ICONES}
     assert max(bords.values()) < 0.01, ("icône coupée par le bord", bords)
     # planche de contrôle sur fond gris
-    planche = np.zeros((1024, 2048, 4), np.float32)
+    planche = np.zeros((2048, 2048, 4), np.float32)
     planche[:] = (0.45, 0.48, 0.56, 1)
     for n, nom in enumerate(ICONES):
         f = SORTIE / f"{nom}.png"
         if f.exists():
             a = V["lire"](f)
-            y, x = (1 - n // 4) * 512, n % 4 * 512
+            y, x = (3 - n // 4) * 512, n % 4 * 512
             dessus(planche[y:y + 512, x:x + 512], a[..., :3], a[..., 3])
     V["ecrire"](planche, temp / "planche_icones.png")
     return bords

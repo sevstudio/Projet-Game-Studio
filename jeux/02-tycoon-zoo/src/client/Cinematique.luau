@@ -192,7 +192,7 @@ local function eclore(s, data, scene: Vector3, fin: number, depart: Vector3, lev
 	local fete = rang + (if data.t ~= "normal" then 1 else 0) + (if data.m ~= "normal" then 1 else 0) + (if data.t == "enorme" then 2 else 0)
 	local creux = scene + HAUT * CREUX
 	local nid = Blocs.village(s.dossier, "v_nid", CFrame.new(scene))
-	local oeuf = Nid.oeuf(s.dossier, espece.zone, data.oeuf, true)
+	local oeuf = Nid.oeuf(s.dossier, espece.zone, data.oeuf, true, if espece.mult then data.e else nil)
 	-- sa matière arrive pendant l'œuf : sinon l'animal se révèle gris le temps du chargement
 	task.spawn(function()
 		local m = Creature.creer(data.e, 1, CFrame.identity, nil, data.t, data.m)

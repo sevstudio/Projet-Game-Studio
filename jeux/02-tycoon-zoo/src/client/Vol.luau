@@ -62,7 +62,7 @@ end
 -- En haut, du texte seulement : la chance en très gros, puis la zone survolée. Au centre : la ligne d'altitude.
 local function tableauDeBord(s, data)
 	local haut = Ui.nouveau("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.045), Size = UDim2.new(0.7, 0, 0, 150), BackgroundTransparency = 1, ZIndex = 7 }, s.gui)
-	local chance = etiquette(haut, "×" .. fois(Economie.chanceLancer(data.canon, data.valeur, 0, 1)), 78, BLANC, UDim2.new(), UDim2.new(1, 0, 0, 78))
+	local chance = etiquette(haut, "×" .. fois(Economie.chanceLancer(data.canon, data.valeur, 0, 1, data.plus)), 78, BLANC, UDim2.new(), UDim2.new(1, 0, 0, 78))
 	etiquette(haut, "CHANCE", 22, BLANC, UDim2.fromOffset(0, 74), UDim2.new(1, 0, 0, 24))
 	local premiere = Progression.zone(1)
 	local nom = etiquette(haut, Ui.majuscules(premiere.nom), 40, premiere.couleur:Lerp(BLANC, 0.2), UDim2.fromOffset(0, 100), UDim2.new(1, 0, 0, 44))
@@ -325,7 +325,7 @@ function Vol.demarrer(data)
 	local bulleConseil = nil
 
 	-- une zone de plus : nom, halo et traînées à sa couleur, gains qui s'envolent
-	local zone, dernierGain, chanceDite, coteGain = 0, 0, Economie.chanceLancer(data.canon, data.valeur, 0, 1), 1
+	local zone, dernierGain, chanceDite, coteGain = 0, 0, Economie.chanceLancer(data.canon, data.valeur, 0, 1, data.plus), 1
 	local function franchir(i: number)
 		local premiereZone = zone == 0
 		zone = i
@@ -354,7 +354,7 @@ function Vol.demarrer(data)
 		if premiereZone then
 			return
 		end
-		local chance = Economie.chanceLancer(data.canon, data.valeur, vol.bonus, i)
+		local chance = Economie.chanceLancer(data.canon, data.valeur, vol.bonus, i, data.plus)
 		coteGain = -coteGain
 		gain(s, ("🍀 +%d %%"):format(math.floor((chance / chanceDite - 1) * 100 + 0.5)), z.couleur:Lerp(BLANC, 0.25), coteGain)
 		gain(s, "💰 ×" .. Format.nombre(Progression.multZone(i)), OR, -coteGain)
@@ -483,8 +483,8 @@ function Vol.demarrer(data)
 		-- écran
 		local avance = math.clamp((Piste.DEBUT_Z - ici.Z) / Piste.LONGUEUR, 0, data.zone - 1) -- en zones, à virgule
 		local bas = math.floor(avance) + 1
-		local c0 = Economie.chanceLancer(data.canon, data.valeur, vol.bonus, bas)
-		local c1 = Economie.chanceLancer(data.canon, data.valeur, vol.bonus, math.min(bas + 1, data.zone))
+		local c0 = Economie.chanceLancer(data.canon, data.valeur, vol.bonus, bas, data.plus)
+		local c1 = Economie.chanceLancer(data.canon, data.valeur, vol.bonus, math.min(bas + 1, data.zone), data.plus)
 		bord.chance.Text = "×" .. fois(c0 + (c1 - c0) * (avance % 1)) -- elle monte sans arrêt
 		local vue = workspace.CurrentCamera:WorldToViewportPoint(ici)
 		bord.ligne.Visible = ouvert and not posee

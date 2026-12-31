@@ -11,7 +11,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 local Reglages = require(Shared.Reglages)
 local Economie = require(Shared.Economie)
-local Progression = require(Shared.Progression)
 
 local Entrainement = {}
 
@@ -77,7 +76,7 @@ function Entrainement.pas(player: Player, s, tapis: BasePart?): number
 	end
 	s.levee += levees * Reglages.DUREE_LEVEE -- le rythme ne dérive pas de celui du client
 	local double = if t <= (player:GetAttribute("X2Fin") or 0) then 2 else 1
-	return Economie.entrainer(s.profil, Progression.HALTERES[s.profil.haltere].gain * math.min(levees, 3) * double)
+	return Economie.entrainer(s.profil, Economie.gainLevee(s.profil) * math.min(levees, 3) * double)
 end
 
 return Entrainement

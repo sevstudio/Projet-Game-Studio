@@ -12,6 +12,7 @@ local Format = require(script.Parent.Format)
 local Progression = require(script.Parent.Progression)
 local Especes = require(script.Parent.Especes)
 local Variantes = require(script.Parent.Variantes)
+local Boutique = require(script.Parent.Boutique)
 
 return function()
 	local function egal(a, b, quoi)
@@ -126,10 +127,10 @@ return function()
 	local simple, fou = Economie.tirerAnimal(4, 1, 0, 0, 0), Economie.tirerAnimal(4, 5, 0.9999, 0.9999, 0.9999)
 	egal(simple.e .. simple.t .. simple.m, "singenormalnormal", "le plus courant de la forêt")
 	egal(fou.e .. fou.t .. fou.m, "gorilleenormearcenciel", "le plus rare de la forêt")
-	egal(Economie.revenuAnimal(fou), 25 * 10 * 15 * 27, "revenu : rang × taille × matière × zone")
+	egal(Economie.revenuAnimal(fou), 25 * 10 * 15 * Progression.multZone(4), "revenu : rang × taille × matière × zone")
 	-- (canon, jauge, bonus, zone)
-	egal(Economie.chanceLancer(1, 20, 0, 1), 2, "jauge au maximum : chance doublée")
-	assert(Economie.chanceLancer(1, 20, 0, 2) > Economie.chanceLancer(1, 20, 0, 1), "la chance monte avec la zone")
+	egal(Economie.chanceLancer(1, 20, 0, 1, 1), 2, "jauge au maximum : chance doublée")
+	assert(Economie.chanceLancer(1, 20, 0, 2, 1) > Economie.chanceLancer(1, 20, 0, 1, 1), "la chance monte avec la zone")
 	for i, part in Reglages.CERCEAUX do
 		local avant = if i > 1 then Reglages.CERCEAUX[i - 1] else 0
 		assert((part - avant) * Reglages.VOL_MIN * Reglages.VOL_VITESSE > 1.7, "cerceau hors de portée")
@@ -181,7 +182,7 @@ return function()
 	assert(Economie.visiteurs(1, 1) > Economie.visiteurs(0, 1), "l'affiche amène des visiteurs")
 	egal(Economie.visiteurs(900, 1), Reglages.VISITEURS_MAX, "visiteurs plafonnés")
 	local function tuto(lancers, z, force, entraine, palier, affiche)
-		return Economie.etapeTuto({ lancers = lancers, palier = palier or 0, affiche = affiche or 0, animaux = if z then { a1 = { z = z } } else {} }, force, entraine)
+		return Economie.etapeTuto({ rebirths = 0, lancers = lancers, palier = palier or 0, affiche = affiche or 0, animaux = if z then { a1 = { z = z } } else {} }, force, entraine)
 	end
 	egal(tuto(0, nil, 0, false), "lancer", "tuto 1")
 	egal(tuto(1, 0, 0, false), "poser", "tuto 2")
@@ -204,15 +205,24 @@ return function()
 	egal(Economie.juger(0.5, 0.5, 0.4), "parfait", "centre")
 	egal(Economie.juger(0.9, 0.5, 0.4), "rate", "hors zone")
 	egal(Economie.gainHorsLigne(10, 100), 500, "hors ligne 50 %")
-	egal(Economie.gainHorsLigne(10, 1e9), 72000, "hors ligne plafonné à 4 h")
+	egal(Economie.gainHorsLigne(10, 1e9), 216000, "hors ligne plafonné à 12 h")
 	egal(Economie.gainHorsLigne(10, -5), 0, "horloge en arrière")
 	egal(Economie.borne(0 / 0), 0, "NaN")
 	egal(Economie.borne(math.huge), 1e300, "infini")
-	egal(Economie.capacite(0, 1), 3, "zone 1 de départ")
-	egal(Economie.capacite(0, 2), 0, "zone 2 fermée")
-	egal(Economie.capacite(3, 2), 5, "zone 2 agrandie")
+	egal(Economie.capacite({ palier = 0 }, 1), 7, "zone 1 de départ")
+	egal(Economie.capacite({ palier = 0 }, 2), 0, "zone 2 fermée")
+	egal(Economie.capacite({ palier = 3 }, 2), 5, "zone 2 agrandie")
+	egal(Economie.capacite({ palier = 10 }, 3), 0, "enclos 3 : à part des paliers")
+	egal(Economie.capacite({ palier = 0, enclos3 = true }, 3), Reglages.ENCLOS3_PLACES, "enclos 3 acheté")
+	-- coup de pouce du début
+	egal(Progression.multZone(1), 5, "× 5 en zone 1")
+	assert(math.abs(Progression.multZone(15) / 3 ^ 14 - 1) < 1e-9 and Progression.multZone(70) == 3 ^ 69, "plus de bonus dès la zone 15")
+	for i = 2, 70 do
+		assert(Progression.multZone(i) > 2 * Progression.multZone(i - 1), "chaque zone rapporte au moins le double")
+	end
 	local profil = Economie.nettoyer({
 		argent = 0 / 0, force = 2.5, forceXp = 0 / 0, haltere = 999, canon = 0, haltereMis = 500, canonMis = 5, lancers = 0, objectif = 0, objectifFait = 0, meilleurRevenu = 0, affiche = 0, palier = 0, horodatage = 0, prochainId = 1,
+		rebirths = 0, enclos3 = false, meilleurAnimal = 0, recordArgent = 0, recordForce = 0, calendrier = 0, dons = 0, chances = { ["2"] = 60, x = 1 },
 		themes = { "inconnu" }, ecartes = {}, musique = 7,
 		animaux = { a7 = { e = "lapin", t = "geant", z = 2 }, a2 = { e = "disparu", p = 1, z = 1 } },
 	})
@@ -229,9 +239,58 @@ return function()
 	egal(profil.animaux.a7.z, 0, "enclos fermé : retour dans l'inventaire")
 	egal(profil.prochainId, 8, "identifiant suivant")
 	egal(Economie.revenu(profil), 0, "inventaire : aucun revenu")
-	egal(Economie.revenuPossede(profil), 1, "inventaire compté pour le prix des œufs")
+	egal(Economie.revenuPossede(profil), 5, "inventaire compté pour le prix des œufs")
 	profil.meilleurRevenu = 100
 	egal(Economie.prixOeuf(profil), 12000, "prix d'œuf sur le meilleur revenu")
+	-- animaux uniques
+	profil.animaux.a9 = { e = "u_lion", t = "normal", m = "normal", z = 1 }
+	Economie.majUniques(profil)
+	egal(Economie.revenu(profil), 50, "unique : × 10 le meilleur animal normal")
+	profil.animaux.a7.m = "arcenciel"
+	Economie.majUniques(profil)
+	egal(Economie.revenu(profil), 750, "unique : il suit le joueur")
+	profil.animaux.a7 = nil
+	Economie.majUniques(profil)
+	egal(Economie.revenu(profil), 750, "unique : vendre son meilleur animal ne le baisse pas")
+	-- rebirth
+	profil.animaux.a8 = { e = "lapin", t = "normal", m = "normal", z = 0 }
+	profil.argent, profil.palier, profil.canon, profil.force = 1e9, 4, 30, 89
+	egal(Economie.peutRebirth(profil), false, "rebirth : pas avant la zone 10")
+	profil.force = 90
+	egal(Economie.peutRebirth(profil), true, "rebirth : dès la zone 10")
+	Economie.rebirth(profil)
+	egal(profil.argent + profil.force + profil.haltere, 1, "rebirth : argent, force et haltères remis à zéro")
+	egal(profil.animaux.a8, nil, "rebirth : animaux normaux perdus")
+	egal(profil.palier + profil.canon, 34, "rebirth : enclos et canons gardés")
+	egal(Economie.revenu(profil), 5 * 10 * 1.5, "rebirth : unique gardé, revenu × 1,5")
+	egal(Economie.gainLevee(profil), 12, "rebirth : xp × 1,2")
+	egal(Economie.zoneRebirth(1), 15, "deuxième rebirth plus loin")
+	egal(Economie.zoneRebirth(500), 70, "rebirth : jamais au-delà de la dernière zone")
+	-- chance des achats
+	egal(profil.chances["2"], 60, "chance temporaire gardée")
+	egal(profil.chances.x, nil, "chance abîmée retirée")
+	egal(Economie.chancePlus({}, {}, true), 1, "aucun achat : chance inchangée")
+	egal(Economie.chancePlus({ chance2 = true, chance10 = true, canon101 = true, canon103 = true }, { ["2"] = 5, ["5"] = 0 }, true), 2 * 10 * 15 * 2, "chances multipliées, meilleur canon seulement")
+	egal(Economie.chancePlus({ chance2 = true, canon103 = true }, {}, false), 2, "le canon ne compte pas en boutique")
+	Economie.ajouterChance(profil, 5, 30)
+	egal(Economie.chanceTemps(profil.chances), 5, "la plus forte chance d'abord")
+	for _, o in Boutique.ANIMAUX do
+		assert(Especes.parId[o.cle].mult, "animal unique inconnu : " .. o.cle)
+	end
+	egal(#Boutique.CALENDRIER, 7, "sept jours")
+	for n = 20000, 20030 do
+		local o = Boutique.duJour(n)
+		assert(o[1] ~= o[2] and o[2] ~= o[3] and o[1] ~= o[3] and o[3], "trois offres différentes par jour")
+	end
+	for _, chance in { 1, 150, 1e5 } do -- les % montrés avant un achat font bien 100
+		for _, liste in { Economie.chancesVariantes(chance) } do
+			local total = 0
+			for _, v in liste do
+				total += v
+			end
+			assert(math.abs(total - 100) < 1e-6, "chances des variantes : total " .. total)
+		end
+	end
 	-- anciennes sauvegardes
 	local v1 = { v = 1, argent = 5, force = 15, forceXp = 50, zoneForce = 4, animaux = { a1 = { e = "gelee", p = 1, z = 1 }, a2 = { e = "poussin", p = 1, z = 1 } } }
 	Economie.migrer(v1)

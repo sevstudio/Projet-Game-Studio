@@ -20,6 +20,7 @@ local Construction = require(Shared.Construction)
 local Voxel = require(Shared.Voxel)
 local Blocs = require(Shared.Blocs)
 local Creature = require(Shared.Creature)
+local Monde = require(Shared.Monde)
 local Carte = require(script.Parent.Carte)
 
 local C = Voxel.C
@@ -40,6 +41,7 @@ local DOS = CFrame.Angles(0, math.pi, 0) -- les modèles du quartier regardent v
 local ZONES = {
 	{ x1 = -42, x2 = -6, z1 = 74, z2 = 150, bouton = Vector3.new(-14, 0, 66) },
 	{ x1 = 6, x2 = 42, z1 = 74, z2 = 150, bouton = Vector3.new(14, 0, 66) },
+	Monde.ENCLOS3, -- derrière les deux autres : seul son bouton se voit tant qu'il n'est pas acheté
 }
 
 local function bouton(dossier, position: Vector3, achat: string, nom: string, prix: number, rang: number?)
@@ -118,7 +120,7 @@ local function repere(dossier, tag: string, cf: CFrame, i: number, attribut: str
 end
 
 -- rang : le meilleur, il donne l'xp ; montre : celui qu'on voit.
-local function coinHaltere(dossier, o: Vector3, i: number, rang: number, montre: number)
+local function coinHaltere(dossier, o: Vector3, i: number, rang: number, montre: number, gain: number)
 	local c = o + COIN_HALTERE
 	-- la surface d'effet : BasePart directe du zoo (contrat : nom, tag, attributs)
 	local tapis = Voxel.brique(dossier, "ZoneForce", V(11, 0.4, 11), c + V(0, 0.4, 0), rgb(110, 220, 66))
@@ -144,7 +146,7 @@ local function coinHaltere(dossier, o: Vector3, i: number, rang: number, montre:
 	local pied = CFrame.new(c + V(9.6, 0.25, 1.5)) * CFrame.Angles(0, 0.3, 0)
 	Blocs.village(m, "v_panneau_haltere", pied * DOS)
 	local f = Blocs.texte(m, V(6, 2, 1.5), pied * CFrame.new(0, 3.75, 0))
-	local t = Construction.ecrire(f, Enum.NormalId.Front, h.nom .. "\n+" .. Format.nombre(h.gain) .. " XP par levée\nPlus de force = plus loin", C.jaune)
+	local t = Construction.ecrire(f, Enum.NormalId.Front, h.nom .. "\n+" .. Format.nombre(gain) .. " XP par levée\nPlus de force = plus loin", C.jaune)
 	t.Size = UDim2.fromScale(1, 0.84) -- trois lignes : le cadre du panneau mordait la dernière
 end
 
@@ -198,7 +200,7 @@ local function animal(dossier, o: Vector3, zone, id: string, a, rang: number)
 	modele:SetAttribute("Min", min)
 	modele:SetAttribute("Max", max)
 	local label = Construction.etiquette(modele.PrimaryPart, e.nom .. "\n" .. Format.nombre(Economie.revenuAnimal(a)) .. " $/s", taille.Y * 0.6 + 1, 60)
-	label.TextColor3 = if a.m == "normal" then Reglages.RARETES[e.rang].couleur else Variantes.MATIERES[a.m].couleur
+	label.TextColor3 = if a.m == "normal" then Economie.rarete(a).couleur else Variantes.MATIERES[a.m].couleur
 	CollectionService:AddTag(modele, "Animal")
 end
 
@@ -251,8 +253,8 @@ function Zoo.construire(dossier: Folder, i: number, profil, proprietaire: Player
 	enseigne.Text = "Zoo de " .. proprietaire.DisplayName .. "\n" .. Format.nombre(Economie.revenu(profil)) .. " $/s"
 
 	local haltere, canon = Economie.montre(profil, "haltere"), Economie.montre(profil, "canon")
-	partie(dossier, parties, "haltere", profil.haltere .. ":" .. haltere, function(d)
-		coinHaltere(d, o, i, profil.haltere, haltere)
+	partie(dossier, parties, "haltere", profil.haltere .. ":" .. haltere .. ":" .. profil.rebirths, function(d)
+		coinHaltere(d, o, i, profil.haltere, haltere, Economie.gainLevee(profil))
 	end)
 	partie(dossier, parties, "canon", canon, function(d)
 		repere(d, "PlaceCanon", Carte.canon(i), i, "Canon", canon)
@@ -271,10 +273,10 @@ function Zoo.construire(dossier: Folder, i: number, profil, proprietaire: Player
 	-- Zones
 	local presents = {}
 	for z, zone in ZONES do
-		local capacite = Economie.capacite(profil.palier, z)
+		local capacite = Economie.capacite(profil, z)
 		local milieu = Vector3.new((zone.x1 + zone.x2) / 2, 0, (zone.z1 + zone.z2) / 2)
 		local theme = if capacite > 0 then profil.themes[z] else "ferme"
-		local panneau = partie(dossier, parties, "zone" .. z, theme, function(d)
+		local panneau = partie(dossier, parties, "zone" .. z, if z == 3 and capacite == 0 then nil else theme, function(d)
 			if capacite == 0 then
 				chantier(d, o, zone, z)
 				return nil
@@ -299,7 +301,7 @@ function Zoo.construire(dossier: Folder, i: number, profil, proprietaire: Player
 				local a = profil.animaux[id]
 				local nom = "animal:" .. id
 				presents[nom] = true
-				partie(dossier, parties, nom, ("%d %s %s %s"):format(z, a.e, a.t, a.m), function(d)
+				partie(dossier, parties, nom, ("%d %s %s %s %s"):format(z, a.e, a.t, a.m, tostring(a.r)), function(d)
 					animal(d, o, zone, id, a, k - 1)
 				end)
 			end
@@ -314,9 +316,12 @@ function Zoo.construire(dossier: Folder, i: number, profil, proprietaire: Player
 	-- Palier suivant
 	local palier = Reglages.PALIERS[profil.palier + 1]
 	partie(dossier, parties, "boutonPalier", if palier then profil.palier else nil, function(d)
-		local nom = if Economie.capacite(profil.palier, palier.zone) == 0 then "Ouvrir l'enclos " .. palier.zone
+		local nom = if Economie.capacite(profil, palier.zone) == 0 then "Ouvrir l'enclos " .. palier.zone
 			else ("Enclos %d : %d places"):format(palier.zone, palier.places)
 		bouton(d, o + ZONES[palier.zone].bouton, "palier", nom, palier.prix)
+	end)
+	partie(dossier, parties, "boutonEnclos3", if profil.enclos3 then nil else true, function(d)
+		bouton(d, o + ZONES[3].bouton, "enclos3", "Ouvrir l'enclos 3", Reglages.ENCLOS3_PRIX)
 	end)
 end
 

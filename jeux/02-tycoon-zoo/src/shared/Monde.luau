@@ -26,10 +26,25 @@ local V = Vector3.new
 
 local Monde = {}
 
-Monde.VERSION = 7 -- à augmenter quand le décor fixe change : une place enregistrée avant sera reconstruite
+Monde.VERSION = 9 -- à augmenter quand le décor fixe change : une place enregistrée avant sera reconstruite
 
 Monde.LARGEUR = 90
 Monde.LONGUEUR = 160
+
+-- Troisième enclos d'un zoo, dans le repère du terrain (server/Zoo le construit une fois acheté) : derrière les
+-- deux autres, au bout de l'allée. Mêmes mesures qu'eux, les meshes sont les mêmes.
+Monde.ENCLOS3 = { x1 = -18, x2 = 18, z1 = 170, z2 = 246, bouton = V(0, 0, 155) }
+
+-- Cet endroit est-il pris par un troisième enclos ? Le décor du fond s'écarte.
+local function enclos3(x: number, z: number): boolean
+	for i = 1, 4 do
+		local dx = x - (i - 2.5) * Monde.LARGEUR
+		if math.abs(dx) < 24 and z > 150 and z < 254 then
+			return true
+		end
+	end
+	return false
+end
 
 -- Origine d'un terrain : milieu de sa façade, au sol. +Z va vers le fond.
 function Monde.origine(i: number): Vector3
@@ -206,7 +221,7 @@ local function terrain(d: Instance, i: number, rng: Random)
 		local x = if k % 2 == 0 then -25 else 25
 		Voxel.deco(m, "Damier", V(36, 0.2, 16), o + V(x, 0.14, 12 + (k // 2) * 32), C.herbe).CanQuery = false
 	end
-	for k = 0, 14 do
+	for k = 0, 16 do -- jusqu'au troisième enclos
 		Voxel.brique(m, "Allee", V(10, 0.3, 10), o + V(0, 0.15, 5 + k * 10), if k % 2 == 0 then C.sable else C.creme)
 	end
 	for _, x in { -Monde.LARGEUR / 2, Monde.LARGEUR / 2 } do
@@ -215,7 +230,9 @@ local function terrain(d: Instance, i: number, rng: Random)
 			Voxel.buisson(m, o + V(x, 0, z), 0.8)
 		end
 	end
-	Voxel.barriere(m, o + V(-45, 0, Monde.LONGUEUR), o + V(45, 0, Monde.LONGUEUR), C.blanc)
+	for _, cote in { -1, 1 } do -- ouverte au milieu : on va jusqu'au troisième enclos
+		Voxel.barriere(m, o + V(cote * 45, 0, Monde.LONGUEUR), o + V(cote * 7, 0, Monde.LONGUEUR), C.blanc)
+	end
 	for _, z in { 12, 68 } do
 		lampadaire(m, o + V(-8, 0, z))
 		lampadaire(m, o + V(5.5, 0, z))
@@ -379,10 +396,12 @@ local function rue(d: Instance, rng: Random)
 		end
 	end
 
-	boutique(d, V(-118, 0.25, -93))
+	for _, x in { -118, 118 } do -- le même marché de chaque côté
+		boutique(d, V(x, 0.25, -93))
+	end
 
-	-- fontaine à l'œuf géant, en face de la boutique
-	local c = V(105, 0.2, -86)
+	-- fontaine à l'œuf géant, à gauche des canons
+	local c = V(-104, 0.2, -138)
 	Blocs.village(place, "v_fontaine", CFrame.new(c))
 	Blocs.mur(place, V(25, 6, 25), CFrame.new(c + V(0, 3, 0)))
 	Voxel.oeuf(place, c + V(0, 10.6, 0), C.orPur, C.blanc, 2.6, true)
@@ -393,12 +412,10 @@ local function rue(d: Instance, rng: Random)
 			Voxel.anime(Voxel.deco(place, "Jet", V(0.9, 0.9, 0.9), q + V(-math.cos(a) * h * 0.7, 1 + h * 1.3 - h * h * 0.15, -math.sin(a) * h * 0.7), C.eauClaire), "Flotte", h, { Ampleur = 0.5 })
 		end
 	end
-	for _, x in { 84, 126 } do
-		banc(place, CFrame.new(x, 0.2, -86) * CFrame.Angles(0, if x > 105 then math.pi / 2 else -math.pi / 2, 0))
+	for _, dz in { -17, 17 } do
+		banc(place, CFrame.new(c + V(0, 0, dz)) * CFrame.Angles(0, if dz > 0 then 0 else math.pi, 0))
 	end
-	arbre(place, V(136, 0.2, -104), 3, 1, rng)
-	arbre(place, V(136, 0.2, -66), 3, 1, rng)
-	for _, x in { -58, 61, 160 } do
+	for _, x in { -58, 58 } do
 		for z = -58, -98, -8 do
 			Voxel.buisson(place, V(x, 0.2, z), 0.9)
 			Voxel.fleur(place, V(x + 3, 0.2, z + 4), nil, rng)
@@ -411,19 +428,19 @@ local function rue(d: Instance, rng: Random)
 	stand(place, "p_barbe", V(-46, 0.2, -64), 0.8)
 	stand(place, "p_ballons", V(46, 0.2, -64), -0.8)
 	stand(place, "p_citron", V(-187, 0.2, -88), 0.4)
-	stand(place, "p_souvenir", V(148, 0.2, -66), -0.4)
+	stand(place, "p_souvenir", V(187, 0.2, -88), -0.4)
 	stand(place, "p_hotdog", V(-190, 0.2, -62), 0.4)
 	stand(place, "p_donut", V(190, 0.2, -62), -0.4)
 
 	-- « Aller au canon » : on marche dessus (le serveur lit le tag)
-	local p = V(0, 0.2, -62)
-	Voxel.brique(place, "Socle", V(20, 0.7, 20), p + V(0, 0.35, 0), C.orPur)
-	local plateforme = Voxel.brique(place, "AllerCanon", V(16, 0.5, 16), CFrame.new(p + V(0, 0.75, 0)) * LISIBLE, C.rouge)
+	local p = V(0, 0.2, -64)
+	Voxel.brique(place, "Socle", V(44, 0.7, 26), p + V(0, 0.35, 0), C.orPur)
+	local plateforme = Voxel.brique(place, "AllerCanon", V(22, 0.5, 40), CFrame.new(p + V(0, 0.75, 0)) * LISIBLE, C.rouge)
 	plateforme.TopSurface = Enum.SurfaceType.Smooth
 	CollectionService:AddTag(plateforme, "AllerCanon")
-	titre(plateforme, Enum.NormalId.Top, "🚀\nCANON", 14)
-	for _, x in { -9, 9 } do
-		for _, z in { -9, 9 } do
+	titre(plateforme, Enum.NormalId.Top, "🚀 CANON", 14)
+	for _, x in { -21, 21 } do
+		for _, z in { -12, 12 } do
 			Voxel.neon(place, "Borne", V(1.4, 3.4, 1.4), p + V(x, 1.7, z), C.jaune)
 		end
 	end
@@ -436,11 +453,32 @@ local function rue(d: Instance, rng: Random)
 	Voxel.barriere(place, V(117, 0, MUR + 3), V(BORD, 0, MUR + 3), C.blanc)
 
 	-- panneau de classement, à droite, tourné vers le départ
-	local cadre = CFrame.new(108, 0, -132) * CFrame.Angles(0, -0.5, 0)
+	local cadre = CFrame.new(108, 0, -140) * CFrame.Angles(0, -0.5, 0)
 	Blocs.village(d, "v_panneau_classement", cadre)
 	local classement = Blocs.texte(d, V(28.6, 13, 1.2), cadre * CFrame.new(0, 12, 0))
 	classement.Name = "Classement"
 	Construction.ecrire(classement, Enum.NormalId.Back, "Classement des zoos")
+
+	-- au milieu du quartier, de chaque côté de la vue : les records de tous les serveurs (server/Records)
+	for _, t in { { "TopArgent", "LES PLUS RICHES", -34, C.jaune }, { "TopForce", "LES PLUS FORTS", 34, C.orange } } do
+		local ici = CFrame.new(t[3] :: number, 0, -96) * CFrame.Angles(0, -math.sign(t[3] :: number) * 0.3, 0)
+		Blocs.village(d, "v_panneau_classement", ici, nil, 1.15)
+		Blocs.mur(d, V(33, 20, 3), ici * CFrame.new(0, 10, 0))
+		local ecran = Blocs.texte(d, V(32.9, 15, 1.4), ici * CFrame.new(0, 13.8, 0))
+		ecran.Name = t[1] :: string
+		local titreTop = Construction.ecrire(ecran, Enum.NormalId.Back, t[2] :: string, t[4] :: Color3)
+		titreTop.Size = UDim2.fromScale(1, 0.16)
+		for i = 1, 10 do
+			for _, colonne in { { "Nom", 0.04, 0.6, Enum.TextXAlignment.Left }, { "Valeur", 0.64, 0.32, Enum.TextXAlignment.Right } } do
+				local l = titreTop:Clone()
+				l.Name, l.Text = colonne[1] :: string .. i, ""
+				l.Position, l.Size = UDim2.fromScale(colonne[2] :: number, 0.09 + i * 0.081), UDim2.fromScale(colonne[3] :: number, 0.076)
+				l.TextXAlignment = colonne[4] :: Enum.TextXAlignment
+				l.TextColor3 = ({ C.jaune, rgb(214, 224, 240), rgb(236, 160, 96) })[i] or C.blanc
+				l.Parent = titreTop.Parent
+			end
+		end
+	end
 
 	local quartier = Voxel.modele(d, "Maisons")
 	for k, m in { { -240, -112, 0 }, { -205, -116, 0 }, { 215, -114, 0 }, { 252, -112, 0 }, { -222, 60, math.pi / 2 }, { 222, 60, -math.pi / 2 } } do
@@ -490,12 +528,13 @@ local function alentours(d: Instance, rng: Random)
 	Blocs.village(fond, "v_cascade", CFrame.new(0, 0.4, 0), false)
 	Voxel.ecume(fond, V(0, 58, FOND + 0.6), V(0, 0, -1), 38, 58, rng)
 	Voxel.ecume(fond, V(0, 113, FOND + 32.6), V(0, 0, -1), 38, 52, rng)
-	Voxel.mare(fond, V(0, 0, FOND - 55), 70, 44, C.gris, rng)
+	Voxel.mare(fond, V(0, 0, FOND - 26), 46, 40, C.gris, rng)
 	for _, x in { -290, -225, -155, -90, 90, 155, 225, 290 } do
-		colline(fond, V(x, 0, rng:NextNumber(232, 250)), rng:NextNumber(36, 52), rng:NextInteger(2, 4), rng)
+		local loin = if math.abs(x) < 200 then 278 else rng:NextNumber(232, 250) -- derrière les troisièmes enclos
+		colline(fond, V(x, 0, loin), rng:NextNumber(36, 48), rng:NextInteger(2, 4), rng)
 	end
 	semer(rng, 26, -310, 310, 170, 285, function(x, z)
-		return math.abs(x) < 46 and z > 200
+		return (math.abs(x) < 34 and z > 244) or enclos3(x, z)
 	end, function(p, i)
 		arbre(fond, p, i, rng:NextNumber(0.9, 1.3), rng)
 	end)
@@ -515,7 +554,7 @@ local function alentours(d: Instance, rng: Random)
 		taches(d, rng, 12, math.min(x * 185, x * 310), math.max(x * 185, x * 310), -160, 165, { C.herbeFonce, C.herbeClaire }, nil)
 	end
 	semer(rng, 60, -310, 310, -160, 285, function(x, z)
-		return (math.abs(x) < 200 and z > -124 and z < 165) or (math.abs(x) < 124 and z < 0) or (math.abs(x) < 46 and z > 200)
+		return (math.abs(x) < 200 and z > -124 and z < 165) or (math.abs(x) < 124 and z < 0) or (math.abs(x) < 34 and z > 244) or enclos3(x, z)
 	end, function(p, i)
 		if i % 3 == 0 then
 			Voxel.herbe(d, p, C.herbeFonce, rng)

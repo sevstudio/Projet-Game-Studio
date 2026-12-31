@@ -12,6 +12,7 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage.Shared
 local Creature = require(Shared.Creature) :: any
 local Economie = require(Shared.Economie)
+local Especes = require(Shared.Especes)
 local Piste = require(Shared.Piste)
 local Ui = require(script.Parent.Ui)
 
@@ -27,10 +28,11 @@ local PAS = 0.32 -- taille d'un voxel de coquille
 local HAUTEUR = 3.9
 
 -- Œuf de `palier` (1 à 5) de la zone, au centre du monde : Nid.poser le place. 3,9 studs de haut à l'échelle 1.
+-- unique : l'œuf de cet animal unique, à la place de celui de la zone.
 -- coquille : il va éclore ; on le double de voxels à ses couleurs, invisibles jusqu'à la casse.
 -- Rend { voxels = { p, repos (depuis le pied), n (-1 à 1 dans la coquille), vu }, modele, rel }.
-function Nid.oeuf(parent: Instance, zone: number, palier: number, coquille: boolean?): any
-	local m = Creature.oeuf(CFrame.identity, zone, palier, parent)
+function Nid.oeuf(parent: Instance, zone: number, palier: number, coquille: boolean?, unique: string?): any
+	local m = unique and Creature.oeufUnique(CFrame.identity, unique, parent) or Creature.oeuf(CFrame.identity, zone, palier, parent)
 	local boite, dim = m:GetBoundingBox()
 	m:ScaleTo(m:GetScale() * HAUTEUR / dim.Y)
 	boite, dim = m:GetBoundingBox()
@@ -46,6 +48,12 @@ function Nid.oeuf(parent: Instance, zone: number, palier: number, coquille: bool
 	local corps = roles.base or m.PrimaryPart
 	local clair, fonce = if roles.clair then roles.clair.Color else corps.Color, if roles.fonce then roles.fonce.Color else corps.Color
 	local rayon, centre = corps.Size / 2, corps.Position - pied
+	local base = corps.Color
+	if unique then -- un seul mesh, avec ses ailes et sa couronne : coquille aux couleurs de l'animal, à sa taille
+		local e = Especes.parId[unique]
+		base, clair, fonce = e.couleur, e.accent, e.accent
+		rayon, centre = V(1.4, 1.8, 1.4), V(0, 1.8, 0)
+	end
 	local function dedans(v: Vector3): boolean
 		local n = v / rayon
 		return n:Dot(n) <= 1
@@ -66,7 +74,7 @@ function Nid.oeuf(parent: Instance, zone: number, palier: number, coquille: bool
 						CastShadow = false,
 						Material = Enum.Material.Plastic,
 						Size = Vector3.one * PAS,
-						Color = if bas then clair elseif (ix * 7 + iy * 13 + iz * 5) % 11 == 0 then fonce else corps.Color,
+						Color = if bas then clair elseif (ix * 7 + iy * 13 + iz * 5) % 11 == 0 then fonce else base,
 						Transparency = 1,
 					}, parent)
 					table.insert(oeuf.voxels, { p = p, repos = centre + v, n = n, vu = false })

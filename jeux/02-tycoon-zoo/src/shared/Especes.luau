@@ -92,7 +92,18 @@ local THEMES = {
 	cristal = { nom = "Cristal", monde = 2, sol = rgb(120, 110, 200), cloture = rgb(130, 240, 240), decor = rgb(200, 120, 255) },
 }
 
-type Espece = { id: string, nom: string, zone: number, rang: number, haut: number, allure: string }
+-- Animaux uniques (shared/Boutique) : jamais tirés d'un œuf. mult : leur revenu, en fois celui du meilleur
+-- animal normal du joueur. Rang 4 ; zone 1 seulement pour les modèles de repli.
+local UNIQUES = {
+	{ "u_dodo", "Dodo Fidèle", 6, "trotte", 2, Color3.fromRGB(250, 240, 214), Color3.fromRGB(214, 60, 60) },
+	{ "u_axolotl", "Axolotl Barbe à Papa", 5.4, "trotte", 2, Color3.fromRGB(255, 170, 214), Color3.fromRGB(120, 226, 220) },
+	{ "u_kitsune", "Kitsune aux Neuf Flammes", 7.4, "vif", 3, Color3.fromRGB(246, 246, 252), Color3.fromRGB(214, 40, 52) },
+	{ "u_ours", "Ours Galaxie", 9, "lourd", 5, Color3.fromRGB(84, 44, 150), Color3.fromRGB(240, 70, 190) },
+	{ "u_dragon", "Dragon Couronné", 11, "vole", 7, Color3.fromRGB(250, 240, 246), Color3.fromRGB(235, 70, 160) },
+	{ "u_lion", "Lion Supernova", 11.5, "vif", 10, Color3.fromRGB(255, 160, 40), Color3.fromRGB(214, 50, 40) },
+}
+
+type Espece = { id: string, nom: string, zone: number, rang: number, haut: number, allure: string, mult: number?, couleur: Color3?, accent: Color3? }
 
 local liste: { Espece } = {}
 local parId: { [string]: Espece } = {}
@@ -103,6 +114,10 @@ for zone, trio in ZONES do
 		parId[espece.id] = espece
 		table.insert(liste, espece)
 	end
+end
+
+for _, e in UNIQUES do
+	parId[e[1]] = { id = e[1], nom = e[2], zone = 1, rang = 4, haut = e[3], allure = e[4], mult = e[5], couleur = e[6], accent = e[7] }
 end
 
 -- Especes[i] : la liste (zone z, rang r = Especes[(z - 1) * 3 + r]) ; Especes.parId[id].

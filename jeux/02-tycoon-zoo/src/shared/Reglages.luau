@@ -17,6 +17,7 @@ return {
 		{ nom = "Rare", base = 5, chance = 25, couleur = Color3.fromRGB(70, 160, 255) },
 		{ nom = "Légendaire", base = 25, chance = 5, couleur = Color3.fromRGB(255, 190, 40) },
 	},
+	UNIQUE = { nom = "Unique", couleur = Color3.fromRGB(255, 90, 220) }, -- rang 4 : boutique Robux et calendrier
 	-- Œufs, du plus simple au plus fou. Le palier est tiré d'abord : poids = chance × (chance du lancer) ^ pente.
 	-- L'animal ensuite : le poids de son rang est multiplié par rang ^ (rang - 1), ceux de la taille et de la
 	-- matière par variante ^ (place dans l'ordre - 1). L'œuf laisse deviner, sans promettre.
@@ -46,7 +47,7 @@ return {
 	XP_CROISSANCE = 1.027, -- xp du niveau n = BASE × CROISSANCE^n × (1 + n / DEMI)^PUISSANCE
 	XP_DEMI = 47,
 	XP_PUISSANCE = 2.86,
-	VITESSE_MARCHE = 28, -- studs par seconde (16 par défaut dans Roblox)
+	VITESSE_MARCHE = 31, -- studs par seconde (16 par défaut dans Roblox)
 	DUREE_LEVEE = 1, -- secondes ; l'xp tombe à la fin de chaque levée
 	HALTERE_GAIN = 10, -- xp par levée du premier haltère
 	HALTERE_CROISSANCE = 1.2,
@@ -65,6 +66,8 @@ return {
 	FORCE_PAR_ZONE = 10, -- niveaux de force entre deux zones
 	FORCE_AFFICHEE = 1e6, -- force montrée au dernier niveau utile (zone 70) ; les niveaux restent le calcul interne
 	ZONE_REVENU = 3, -- chaque zone : revenus × 3
+	DEBUT_BONUS = 5, -- coup de pouce du début : × 5 en zone 1, de moins en moins, plus rien dès la zone DEBUT_ZONES
+	DEBUT_ZONES = 15,
 	DECOR_CRISTAL_ZONE = 5, -- zone à atteindre pour le décor d'enclos Cristal
 
 	-- Objectifs courts, en boucle sans fin : récompense = SECONDES de revenu.
@@ -133,27 +136,46 @@ return {
 	INVENTAIRE_PLACES = 10,
 
 	-- Paliers d'enclos : boutons au sol successifs. zone = emplacement, places = capacité après achat.
-	CAPACITE_DEPART = 3,
+	ENCLOS = 3, -- nombre d'enclos
+	CAPACITE_DEPART = 7,
 	PALIERS = {
-		{ prix = 100, zone = 1, places = 5 },
+		{ prix = 100, zone = 1, places = 8 },
 		{ prix = 3e3, zone = 2, places = 3 },
 		{ prix = 60e3, zone = 2, places = 5 },
-		{ prix = 1.5e6, zone = 1, places = 8 },
+		{ prix = 1.5e6, zone = 1, places = 10 },
 		{ prix = 50e6, zone = 2, places = 8 },
-		{ prix = 5e9, zone = 1, places = 10 },
+		{ prix = 5e9, zone = 1, places = 12 },
 		{ prix = 1e12, zone = 2, places = 10 },
-		{ prix = 1e15, zone = 1, places = 12 },
+		{ prix = 1e15, zone = 1, places = 14 },
 		{ prix = 1e19, zone = 2, places = 12 },
-		{ prix = 1e24, zone = 1, places = 14 },
+		{ prix = 1e24, zone = 1, places = 16 },
 	},
+	-- Le troisième enclos, derrière les deux autres : un seul bouton, à part des paliers. Prix : ce qu'on a
+	-- en arrivant au milieu du jeu (zone 35, simulation.py).
+	ENCLOS3_PRIX = 3e27,
+	ENCLOS3_PLACES = 12,
+
+	-- Rebirth : on repart de zéro (argent, force, haltères, affiche, animaux normaux) contre un bonus d'argent
+	-- pour toujours. Le premier à la zone REBIRTH_ZONE, chaque suivant REBIRTH_PAS zones plus loin.
+	REBIRTH_ZONE = 10,
+	REBIRTH_PAS = 5,
+	REBIRTH_MULT = 1.5,
+	REBIRTH_XP = 1.2, -- l'xp aussi : chaque tour va plus vite que le précédent
 	DECOR_PART = 0.20, -- changer le décor d'une zone coûte 20 % du dernier palier de cette zone
 	DECOR_PRIX_MIN = 100, -- CHOIX DE NUIT
 
 	HORS_LIGNE_PART = 0.5,
-	HORS_LIGNE_MAX = 4 * 3600,
+	HORS_LIGNE_MAX = 12 * 3600,
 
-	QUOTIDIENNE_SECONDES = 120, -- CHOIX DE NUIT : cadeau du jour = 2 min de revenu (10 min sautait les premiers paliers)
-	QUOTIDIENNE_MIN = 500,
+	CADEAU_MIN = 500, -- au moins, pour un cadeau compté en secondes de revenu (calendrier, offres du jour)
+
+	-- Admins nommés par le créateur (server/Admin) : ils donnent seulement, avec ces limites.
+	ADMIN_DONS = 20, -- par jour
+	ADMIN_ARGENT_SECONDES = 6 * 3600, -- argent d'un don : au plus tant de revenu du receveur
+	ADMIN_ARGENT_MIN = 1e4,
+	ADMIN_NIVEAUX = 10, -- force d'un don : au plus une zone
+
+	PSEUDO_PORTEE = 100, -- studs : au-delà, le pseudo d'un joueur ne se voit plus
 
 	PLAFOND = 1e300,
 	SAUVEGARDE_INTERVALLE = 60,

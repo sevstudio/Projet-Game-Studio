@@ -146,6 +146,20 @@ function Creature.creer(espece: string, echelle: number, cf: CFrame, parent: Ins
 	return modele
 end
 
+-- Œuf d'un animal unique (Especes.UNIQUES) : il garde sa texture. nil si le modèle manque.
+function Creature.oeufUnique(cf: CFrame, espece: string, parent: Instance?): Model?
+	local sources = meshs("oeuf_" .. espece)
+	if not sources then
+		return nil
+	end
+	local modele = Instance.new("Model")
+	modele.Name = "Oeuf"
+	assembler(sources, 5.6, cf, modele)
+	modele.PrimaryPart = modele:FindFirstChildWhichIsA("BasePart")
+	modele.Parent = parent
+	return modele
+end
+
 -- Œuf d'une zone, palier 1 à 5. cf = point au sol.
 function Creature.oeuf(cf: CFrame, zone: number, palier: number, parent: Instance?): Model
 	local modele = Instance.new("Model")

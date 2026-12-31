@@ -7,8 +7,10 @@ Code : `src/server/Main.server.luau` (demandes), `Chasse.luau` (canon → jauge 
 ## L'animal
 `{ e, t, m }` : espèce (`Especes.parId[e]` : nom, zone, rang 1 à 3), taille (`normal`, `grand`, `petit`, `enorme`), matière
 (`normal`, `argent`, `or`, `emeraude`, `saphir`, `rubis`, `arcenciel`). Dans le profil et dans `etat.animaux[id]` : plus
-`z` = 0 (inventaire), 1 ou 2 (enclos). **`m` n'est plus une zone et il n'y a plus de poids `p`.**
-Revenu/s = `RARETES[rang].base` (1, 5, 25) × `TAILLES[t].mult` × `MATIERES[m].mult` × 3^(zone − 1) × 1,1^affiche.
+`z` = 0 (inventaire), 1, 2 ou 3 (enclos). **`m` n'est plus une zone et il n'y a plus de poids `p`.**
+Revenu/s = `RARETES[rang].base` (1, 5, 25) × `TAILLES[t].mult` × `MATIERES[m].mult` × 3^(zone − 1) × 1,1^affiche × 1,5^rebirths
+× coup de pouce du début (×5 en zone 1, plus rien dès la zone 15). Un animal **unique** (`u_…`, champ `r` = son revenu, posé par
+`Economie.majUniques`) rapporte `mult` fois le meilleur animal normal obtenu ; il ne se vend pas.
 Vente = 60 s de son revenu (sans l'affiche).
 
 ## `ReplicatedStorage.Action` (client → serveur)
@@ -22,20 +24,25 @@ Limite : 8 demandes par seconde et par joueur. `diriger` a sa propre limite : 20
 | `arreterJauge` | | phase en cours ; instant mesuré par le serveur (ping rendu ≤ 0,25 s) |
 | `diriger` | x | en vol seulement ; x = **position latérale visée**, -1 (gauche) à 1 (droite), 0 = axe |
 | `tenir` | id ou nil | animal de l'inventaire (z = 0) ; pas en chasse. nil : ranger |
-| `vendre` | id | animal de l'inventaire ; pas en chasse ; joueur dans un volume `ZoneVente` |
-| `placer` | id, enclos 0/1/2 | animal possédé ; capacité (0 : dix cases) ; pas en chasse |
+| `vendre` | id | animal possédé, pas unique ; pas en chasse. En inventaire : joueur dans un volume `ZoneVente`. Posé dans un enclos : de partout (fenêtre Zoo) |
+| `placer` | id, enclos 0 à 3 | animal possédé ; capacité (0 : dix cases) ; pas en chasse |
 | `placerMeilleurs` | | pas en chasse ; les autres tiennent dans les dix cases |
 | `acheterHaltere` / `acheterCanon` | | le suivant dans la liste ; argent ; pas en chasse |
 | `x2` | | pendant l'entraînement et tant que l'offre `X2Offre` court : XP doublée `X2_DUREE` s |
 | `arreterHaltere` | | repose l'haltère ; on reprend en ressortant puis en revenant sur le tapis |
 | `remplacerZone` | enclos, décor | enclos ouvert ; pas en chasse ; décor débloqué ; cases libres ; prix |
 | `acheterOeuf` | | de partout ; inventaire ; prix ; pas en chasse. Œuf de la zone atteinte |
-| `equiper` | genre, rang | genre = `haltere` ou `canon` ; rang entier de 1 au meilleur possédé ; pas en chasse. **Apparence seulement** : gain, chance et vitesse restent ceux du meilleur. Acheter un objet le remet en avant |
-| `quotidienne` | | une fois par jour (date UTC) |
+| `equiper` | genre, rang | genre = `haltere` ou `canon` ; rang entier de 1 au meilleur possédé, ou 101 à 103 pour un canon unique acheté ; pas en chasse. **Apparence seulement** : gain, chance et vitesse restent ceux du meilleur. Acheter un objet le remet en avant |
+| `quotidienne` | | une fois par jour (date UTC) : cadeau suivant de `Boutique.CALENDRIER` |
+| `acheterRobux` | clé | clé de `shared/Boutique` en vente ; offre du jour seulement si elle est du jour ; pass pas déjà possédé ; article à hasard refusé si `restreint`. N'ouvre que la fenêtre d'achat de Roblox |
+| `rebirth` | | force de la zone 10, puis 5 zones de plus à chaque fois ; pas en chasse |
+| `adminListe` | | créateur seulement : reçoit `admins` |
+| `adminNommer` / `adminRetirer` | pseudo / id | créateur seulement |
+| `adminDonner` | id, `argent` ou `force`, montant | admin ; joueur présent ; nombre fini et positif. Admin nommé : 20 dons par jour, 6 h de revenu ou une zone de force au plus |
 | `reglage` | nom, valeur | `musique` : nombre, ramené entre 0 et 1 ; `voirAutres` : vrai ou faux. Tout autre nom ou type ignoré. Préférence d'écran, gardée dans le profil et renvoyée dans `etat` |
 
 Supprimés : `vendreGroupe`, `premierOeuf`.
-Achats au sol (`palier`, `affiche`, `haltere`, `canon`) : **aucune demande du client**. Le serveur regarde qui
+Achats au sol (`palier`, `enclos3`, `affiche`, `haltere`, `canon`) : **aucune demande du client**. Le serveur regarde qui
 marche sur les boutons de son propre terrain (un achat par passage).
 
 ## Repères de la carte (CollectionService, bloc ou modèle, posés par `shared/Monde`)
@@ -93,7 +100,7 @@ Un module ou une fonction absente est ignoré : le serveur avance seul, la chass
 Autres événements : `etat`, `message`, `horsLigne`, **`vente` {`total`}** → `Hud.vente(data)`,
 `achat` (`palier`, `affiche`, `haltere`, `canon`, `oeuf`, `cadeau`, `objectif`).
 `etat` : `animaux`, `palier`, `themes`, `index`, `force`, `haltere`, `canon`, `haltereMontre`, `canonMontre`, `affiche`, `meilleurRevenu`,
-`lancers`, `quotidienne`. `index["e;t;m"] = true` pour chaque variante déjà obtenue.
+`lancers`, `quotidienne`, `calendrier` (cadeaux déjà pris), `enclos3`, `rebirths`, `passes[clé]`, `restreint`. `index["e;t;m"] = true` pour chaque variante déjà obtenue.
 
 Attribut `Affiche` du joueur (niveau) : lu par `client/Visiteurs` pour le nombre de visiteurs de son propre zoo
 (ceux des autres ne sont pas créés),
@@ -101,7 +108,7 @@ Attribut `Affiche` du joueur (niveau) : lu par `client/Visiteurs` pour le nombre
 Tutoriel : `Economie.etapeTuto(etat, force, entraine)`, déduit de l'état, rien n'est sauvegardé.
 
 ## Œufs, chance, tirage (`shared/Economie`)
-1. `chance = chanceZone(zone) × canon × (1 + jauge / 20) × (1 + bonus des cerceaux)`, `chanceZone(i)` = 1,04^(i − 1).
+1. `chance = chanceZone(zone) × canon × (1 + jauge / 20) × (1 + bonus des cerceaux) × chance achetée` (attribut `ChanceCanon`, ou `ChanceOeuf` pour un œuf de l'étal), `chanceZone(i)` = 1,04^(i − 1).
 2. Le palier de l'œuf (1 à 5) est tiré : poids de `Reglages.OEUFS` × chance^pente. Il est montré dès l'atterrissage.
 3. Dans l'œuf : rang de l'espèce, taille et matière, trois tirages. Plus le palier est haut, plus les rares pèsent.
    Un bel œuf promet donc sans garantir.
@@ -118,7 +125,20 @@ Fonctions : `chancesOeufs(chance)` (parts, total 1), `chances(chance)` (% des tr
 `unSur(chance, animal)` (« 1 sur N » de `{e, t, m}`), `especeDe(zone, rang)`, `tirerOeuf`, `tirerAnimal`.
 `Reglages.RARETES` a **trois** entrées (rangs). `DUREE_TIRAGE` et `DUREE_ADOPTION` ont **cinq** entrées (palier d'œuf) ;
 l'éclosion dure `ECLOSION_BASE + ECLOSION_PAS × oeuf`. Supprimés : `famille`, `tirerRarete`, `tirerPoids`.
-Aucun Robux dans la chance.
+Chance achetée = pass à vie multipliés entre eux × meilleure chance temporaire × (au canon) meilleur canon unique.
+**La chance se paie donc en Robux** : les % exacts, avant et après, sont montrés avant l'achat (`client/Boutiques`), et la vente est
+fermée dans les pays où `PolicyService` interdit les objets au hasard payants. À déclarer dans le questionnaire de maturité.
+
+## Boutique Robux (`shared/Boutique`, `server/Achats`)
+17 articles en vente sur l'univers 10797176989 : 6 pass (chance ×2, ×5, ×10 ; canons 101 à 103), 11 produits (5 animaux uniques,
+6 offres du jour). Numéros dans `Boutique.IDS`. Un produit est livré et **sauvegardé** avant de répondre à Roblox ; un reçu déjà
+livré ne donne rien de plus. Les pass sont relus chez Roblox à l'arrivée, jamais écrits dans la sauvegarde. Dans Studio, les pass
+du créateur ne sont pas comptés (Roblox les lui donne tous : chance ×1 500) ; `TestStudio` les simule.
+Événements : `chance {mult, duree?}` (sans durée = à vie), `rebirth {n}`, `admins {{id, nom}}`, `horsLigne {gain, secondes}`.
+
+## Classements (`server/Records`)
+`TycoonZooTopArgent_v1` et `TycoonZooTopForce_v1` (OrderedDataStore) : le plus d'argent et la plus grande force jamais atteints, tous
+serveurs réunis, admins exclus. Liste des admins : `TycoonZooAdmins_v1`.
 
 ## Coin haltère (devant le zoo, à gauche)
 Enfants directs de `workspace.Zoo<terrain>` :
@@ -138,7 +158,7 @@ Entraînement : aucune demande. Quand la racine du propriétaire est sur le tapi
 
 ## Attributs du joueur
 `Argent`, `Revenu`, `Force` (**niveau** 0 à 690 ; à l'écran : `Progression.force(niveau)`, 0 à 1 000 000), `ForceXp`, `ForceBesoin` (0 au maximum), `ForceGain` (xp par levée), `Haltere`, `Canon`,
-`Zone` (la plus loin atteinte), `Entraine`, `EntraineDebut`, `Terrain` (1 à 4), `EnChasse`, **`EnMain`** (« e;t;m » ou « »),
+`Zone` (la plus loin atteinte), `Rebirths`, `Admin` (`createur`, `admin` ou rien), `ChanceCanon`, `ChanceOeuf`, `ChanceTemps`, `ChanceReste` (secondes de jeu), `Entraine`, `EntraineDebut`, `Terrain` (1 à 4), `EnChasse`, **`EnMain`** (« e;t;m » ou « »),
 `ObjectifGenre`, `ObjectifFait`, `ObjectifTotal`, `ObjectifPrix`.
 Boutons (tag `BoutonAchat`, galet rond, achat à 5,2 studs du centre) : `Achat`, `Nom`, `Prix`, `Bloque`. La carte au-dessus
 (nom et prix) est dessinée par `client/Decor` ; un clic dessus envoie `acheterHaltere` ou `acheterCanon`. Animaux (tag `Animal`) : `Id`, `Min`, `Max`.
@@ -164,23 +184,23 @@ toujours 20 à la jauge, trois cerceaux, toutes les scènes passées, la meilleu
 
 | Zone | Borne (chance parfaite) | Idéal (médiane) | Idéal le plus rapide | Normal (médiane) |
 |---|---|---|---|---|
-| 2 | 9 s | 35 s | 22 s | 22 s |
-| 3 | 23 s | 2 min | 86 s | 2 min |
-| 5 | 78 s | 7 min | 5 min | 8 min |
-| 7 | 3 min | 17 min | 14 min | 21 min |
-| 10 | 8 min | 51 min | 40 min | 63 min |
-| 15 | 30 min | 2,9 h | 2,4 h | 3,3 h |
-| 20 | 82 min | 6,8 h | 5,8 h | 7,7 h |
-| 25 | 3,1 h | 13 h | 13 h | 16 h |
-| 30 | 6,3 h | 25 h | 24 h | 29 h |
-| 40 | 21 h | 70 h | 68 h | 82 h |
-| 50 | 55 h | 169 h | 166 h | 198 h |
-| 60 | 131 h | 366 h | 357 h | 435 h |
-| 65 | 194 h | 529 h | 516 h | 623 h |
-| 70 | 281 h | 742 h | 735 h | 872 h |
+| 2 | 8 s | 33 s | 20 s | 20 s |
+| 3 | 19 s | 2 min | 82 s | 2 min |
+| 5 | 63 s | 6 min | 4 min | 7 min |
+| 7 | 3 min | 16 min | 12 min | 19 min |
+| 10 | 7 min | 46 min | 36 min | 57 min |
+| 15 | 27 min | 2,8 h | 2,2 h | 3,0 h |
+| 20 | 78 min | 6,5 h | 5,7 h | 7,4 h |
+| 25 | 3,0 h | 13 h | 13 h | 16 h |
+| 30 | 6,2 h | 25 h | 24 h | 29 h |
+| 40 | 19 h | 69 h | 67 h | 82 h |
+| 50 | 52 h | 165 h | 164 h | 195 h |
+| 60 | 122 h | 357 h | 352 h | 430 h |
+| 65 | 180 h | 512 h | 504 h | 615 h |
+| 70 | 261 h | 726 h | 717 h | 866 h |
 
-Premier achat au bout de 5 s, premier œuf du canon à 30 s (idéal) ou 81 s (normal). La borne (281 h) tient en 12 jours sans
-dormir ; l'idéal en demande 31. Un joueur normal à 2 h par jour atteint la zone 20 en 4 jours et la zone 30 en 15 jours. Sans plafond : en restant à la
+Premier achat au bout de 1 s, premier œuf du canon à 30 s (idéal) ou 80 s (normal). La borne (261 h) tient en 11 jours sans
+dormir ; l'idéal en demande 30. Un joueur normal à 2 h par jour atteint la zone 20 en 4 jours et la zone 30 en 15 jours. Sans plafond : en restant à la
 zone 70, le revenu fait ×3 en 100 h, ×5 en 300 h et ×12 en 1000 h.
 
 ## Sauvegarde
@@ -195,7 +215,8 @@ Profil nettoyé au chargement (`Economie.nettoyer`) ; les animaux inconnus sont 
 Chargement raté en jeu publié : profil provisoire, rien n'est écrit, le joueur est prévenu.
 
 ## Test (Studio seulement)
-`game.ServerStorage.TestStudio:Invoke(joueur, champ, valeur)`, champ = `argent`, `force`, `palier`, `haltere`, `canon`.
+`game.ServerStorage.TestStudio:Invoke(joueur, champ, valeur)`, champ = `argent`, `force`, `palier`, `haltere`,
+`canon`, `rebirths`, `calendrier` ; `"article", clé` simule un achat payé ; `"demain"` fait revenir le cadeau du jour.
 
 ## Codes de triche (tchat, `server/Triche`)
 Pour essayer le jeu. Réservés au créateur de la place (dans Studio : tout le monde), vérifiés par le serveur ; refusés pendant une chasse.

@@ -1,7 +1,7 @@
 --[[
-	Rôle    : HUD, disposé comme la veille « œuf dans l'espace » : boutons à gauche, force et argent en
+	Rôle    : HUD, disposé comme la veille « œuf dans l'espace » : boutons à gauche sur deux colonnes, force et argent en
 	          bas à gauche, gros bouton CANON en bas au centre (remplacé par l'xp et ARRÊTER pendant
-	          l'entraînement), Œufs et Zoo ronds à droite, bannière du prochain achat en haut, billets
+	          l'entraînement), Œufs et Zoo à droite, bannière du prochain achat en haut, billets
 	          de la vente au milieu. Centre libre ; caché pendant la chasse et les cinématiques.
 	Origine : ÉCRIT
 	Auteur  : Romain Lesur
@@ -13,6 +13,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Economie = require(ReplicatedStorage.Shared.Economie)
 local Format = require(ReplicatedStorage.Shared.Format)
 local Progression = require(ReplicatedStorage.Shared.Progression)
 local Ui = require(script.Parent.Ui)
@@ -22,7 +23,8 @@ local Modeles = require(script.Parent.Modeles)
 local Hud = {}
 
 local joueur = Ui.joueur
-local VERT_ARGENT = Color3.fromRGB(130, 255, 90)
+local rgb = Color3.fromRGB
+local VERT_ARGENT = rgb(130, 255, 90)
 local petit = false -- écran de téléphone
 local CASES = 10 -- cases de l'inventaire (Inventaire.luau les remplit)
 
@@ -39,7 +41,7 @@ end
 local TAILLE, TAILLE_PETIT = 78, 54 -- ≥ 44 px
 
 local gauche = Ui.nouveau("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0, 0.5) }, hud)
-pile(gauche, 12, Enum.VerticalAlignment.Center, Enum.HorizontalAlignment.Left)
+local colonnes = Ui.nouveau("UIGridLayout", { FillDirectionMaxCells = 2, SortOrder = Enum.SortOrder.LayoutOrder, VerticalAlignment = Enum.VerticalAlignment.Center }, gauche)
 local droite = Ui.nouveau("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0.5) }, hud)
 pile(droite, 26, Enum.VerticalAlignment.Center, Enum.HorizontalAlignment.Right)
 
@@ -71,27 +73,42 @@ local function tuile(parent: Instance, ordre: number, icone: string, libelle: st
 	return b
 end
 
-tuile(gauche, 1, "boutique", "Boutique", Ui.ROSE, Fenetres.boutique)
-tuile(gauche, 2, "index", "Index", Ui.BLEU, Fenetres.index)
-local cadeau = tuile(gauche, 3, "cadeau", "Cadeau", Ui.ORANGE, function()
-	if Ui.etat and Ui.etat.quotidienne then
-		Ui.envoyer("quotidienne")
-	else
-		Ui.message("Cadeau déjà pris : reviens demain !")
+-- Les fenêtres de Boutiques et d'Administration ont besoin du HUD : elles se branchent après lui.
+local branches: { [string]: () -> () } = {}
+function Hud.brancher(ouvrir: { [string]: () -> () })
+	for nom, f in ouvrir do
+		branches[nom] = f
 	end
-end)
+end
+local function ouvrir(nom: string): () -> ()
+	return function()
+		branches[nom]()
+	end
+end
+
+tuile(gauche, 1, "gemme", "Premium", rgb(196, 60, 250), ouvrir("premium"))
+tuile(gauche, 2, "cadeau", "Offres", Ui.TURQUOISE, ouvrir("offres"))
+tuile(gauche, 3, "boutique", "Boutique", Ui.ROSE, Fenetres.boutique)
+local cadeau = tuile(gauche, 4, "calendrier", "Cadeaux", Ui.ORANGE, ouvrir("calendrier"))
+tuile(gauche, 5, "index", "Index", Ui.BLEU, Fenetres.index)
+local rebirth = tuile(gauche, 6, "rebirth", "Rebirth", Ui.VIOLET, ouvrir("rebirth"))
 tuile(droite, 1, "oeuf", "Œufs", Ui.VIOLET, Fenetres.stand, true)
 tuile(droite, 2, "patte", "Zoo", Ui.TURQUOISE, Fenetres.zoo, true)
+local admin = tuile(droite, 3, "admin", "Admin", Ui.OR, ouvrir("admin"), true)
 
-local pastille = Ui.texte(cadeau, "!", 18)
-pastille.AutomaticSize = Enum.AutomaticSize.None
-pastille.Position = UDim2.new(1, -17, 0, -9)
-pastille.Size = UDim2.fromOffset(26, 26)
-pastille.BackgroundTransparency = 0
-pastille.BackgroundColor3 = Ui.ROUGE
-pastille.ZIndex = 21
-pastille.Visible = false
-Ui.contour(pastille, 2)
+local function alerte(b: TextButton): TextLabel
+	local p = Ui.texte(b, "!", 18)
+	p.AutomaticSize = Enum.AutomaticSize.None
+	p.Position = UDim2.new(1, -17, 0, -9)
+	p.Size = UDim2.fromOffset(26, 26)
+	p.BackgroundTransparency = 0
+	p.BackgroundColor3 = Ui.ROUGE
+	p.ZIndex = 21
+	p.Visible = false
+	Ui.contour(p, 2)
+	return p
+end
+local pastille, pret = alerte(cadeau), alerte(rebirth)
 
 ------------------------------------------------------------------------------- Bas de l'écran
 
@@ -168,7 +185,7 @@ objectif.Size = UDim2.new(0.5, 0, 0, 20)
 -- Bannière bleue en haut : le premier haltère ou canon qu'on peut payer, acheté d'un toucher.
 local ACHATS = {
 	{ icone = "force", attribut = "Haltere", genre = "haltere", liste = Progression.HALTERES, demande = "acheterHaltere", effet = function(h)
-		return "+" .. Format.nombre(h.gain) .. " XP par levée"
+		return "+" .. Format.nombre(h.gain * Economie.bonusXp(Ui.etat)) .. " XP par levée"
 	end },
 	{ icone = "oeuf", attribut = "Canon", genre = "canon", liste = Progression.CANONS, demande = "acheterCanon", effet = function(k)
 		return "Chance ×" .. Format.chance(k.chance) .. "  Vol ×" .. Format.chance(k.vitesse)
@@ -263,6 +280,30 @@ Ui.nouveau("TextButton", { Text = "", BackgroundTransparency = 1, Position = for
 	Fenetres.zones()
 end)
 
+-- Chance des achats et des cadeaux, au-dessus de la bourse : « ×10  42:18 » (le temps restant de la temporaire).
+local chance = Ui.nouveau("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(0, -46), Size = UDim2.fromOffset(200, 40), Visible = false }, bourse)
+local trefle = Ui.nouveau("Frame", { BackgroundTransparency = 1, Size = UDim2.fromOffset(38, 38) }, chance)
+Ui.icone(trefle, "chance", 38)
+local chanceTexte = Ui.texte(chance, "", 22, VERT_ARGENT)
+chanceTexte.AutomaticSize = Enum.AutomaticSize.None
+chanceTexte.Position, chanceTexte.Size = UDim2.fromOffset(46, 4), UDim2.new(1, -46, 0, 32)
+chanceTexte.TextXAlignment = Enum.TextXAlignment.Left
+function Hud.placeChance(): UDim2
+	local p = trefle.AbsolutePosition + trefle.AbsoluteSize / 2 - Ui.gui.AbsolutePosition
+	return UDim2.fromOffset(p.X, p.Y)
+end
+function Hud.rebondChance()
+	Ui.rebond(chance, 1.4)
+end
+local function majChance()
+	local n, reste = joueur:GetAttribute("ChanceCanon") or 1, joueur:GetAttribute("ChanceReste") or 0
+	chance.Visible = n > 1
+	chanceTexte.Text = "×" .. Format.nombre(n) .. (if reste > 0 then ("   %d:%02d"):format(reste // 60, reste % 60) else "")
+end
+joueur:GetAttributeChangedSignal("ChanceCanon"):Connect(majChance)
+joueur:GetAttributeChangedSignal("ChanceReste"):Connect(majChance)
+majChance()
+
 -- « +X $ » : gros et brillant pour un vrai gain, plus discret pour le revenu de chaque seconde.
 local function plus(montant: number)
 	if not hud.Visible or Ui.reduit() then
@@ -310,6 +351,7 @@ function Hud.etat()
 		Ui.rebond(cadeau, 0.3)
 	end
 	pastille.Visible = dispo
+	pret.Visible = Economie.peutRebirth({ force = joueur:GetAttribute("Force") or 0, rebirths = Ui.etat.rebirths })
 end
 
 ------------------------------------------------------------------------------------- Billets
@@ -370,12 +412,13 @@ local function exact(n: number): string
 end
 
 -- Vente : les billets s'ajoutent un à un et le compteur du milieu monte jusqu'au total exact.
-function Hud.vente(data: { total: number })
+-- dejaLa : argent arrivé avant l'événement (absence) : aucun « +X $ » à remplacer.
+function Hud.vente(data: { total: number }, dejaLa: boolean?)
 	local total = data.total
 	if type(total) ~= "number" or total <= 0 then
 		return
 	end
-	vendu += total
+	vendu += if dejaLa then 0 else total
 	local t = Ui.texte(Ui.gui, "+0 $", 58, VERT_ARGENT)
 	t.AutomaticSize = Enum.AutomaticSize.None
 	t.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -410,6 +453,15 @@ function Hud.vente(data: { total: number })
 	end)
 end
 
+-- Argent gagné pendant l'absence : le compteur l'attend, « Récupérer » lance les billets.
+function Hud.horsLigne(data)
+	retenu += data.gain
+	Fenetres.horsLigne(data, function()
+		retenu = math.max(0, retenu - data.gain)
+		Hud.vente({ total = data.gain }, true)
+	end)
+end
+
 --------------------------------------------------------------------------- Tailles et places
 
 local function placer()
@@ -433,10 +485,13 @@ local function placer()
 	end
 	-- sur téléphone, les deux colonnes montent : l'argent et le bouton de saut sont dessous
 	gauche.Position = UDim2.new(0, 12, if petit then 0.36 else 0.42, 0)
-	gauche.Size = UDim2.fromOffset(cote, cote * 3 + 24)
+	local ecart = if petit then 12 else 16
+	colonnes.CellSize, colonnes.CellPadding = UDim2.fromOffset(cote, cote), UDim2.fromOffset(ecart, ecart)
+	gauche.Size = UDim2.fromOffset(cote * 2 + ecart, cote * 3 + 2 * ecart)
 	droite.Position = UDim2.new(1, -14, if petit and tactile then 0.3 else 0.42, 0)
-	droite.Size = UDim2.fromOffset(cote, cote * 2 + 26)
+	droite.Size = UDim2.fromOffset(cote, cote * 3 + 52)
 	echelleBourse.Scale = if petit then 0.7 else 1
+	bourse.Position = UDim2.new(0, if not tactile then 12 elseif petit then 104 else 170, 1, -10) -- à droite du joystick
 	banniere.Size = UDim2.fromOffset(if petit then 340 else 400, 62)
 end
 Ui.gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(placer)
@@ -485,6 +540,7 @@ RunService.RenderStepped:Connect(function(dt)
 		Ui.rebond(droite)
 	end
 	gauche.Visible, droite.Visible = complet, complet
+	admin.Visible = joueur:GetAttribute("Admin") ~= nil
 	objectif.Visible = complet and not entraine -- se superposait à la pancarte de l'haltère
 	arreter.Visible = entraine
 	force.Visible = entraine -- comme la référence : la barre d'xp prend la place du canon

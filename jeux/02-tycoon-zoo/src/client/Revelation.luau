@@ -50,11 +50,11 @@ end
 -- Le nom en gros, dessous sa rareté et sa taille, puis ce qu'il gagne : pas de cadre.
 local function presenter(parent: Instance, data, taille: number)
 	texte(parent, Ui.majuscules(Especes.parId[data.e].nom), taille, Ui.couleurAnimal(data), 1)
-	texte(parent, Ui.majuscules(Ui.varianteAnimal(data)), taille * 0.45, Reglages.RARETES[Especes.parId[data.e].rang].couleur, 2)
+	texte(parent, Ui.majuscules(Ui.varianteAnimal(data)), taille * 0.45, Economie.rarete(data).couleur, 2)
 	texte(parent, "+" .. Format.nombre(Economie.revenuAnimal(data)) .. " $/s", taille * 0.5, rgb(96, 255, 96), 3)
 end
 
--- Boutons « Enclos 1 / Enclos 2 / Garder sur soi » d'un animal qui vient d'arriver.
+-- Boutons « Enclos 1 à 3 / Garder sur soi » d'un animal qui vient d'arriver.
 local function placement(parent: Instance, id: string, apres: () -> ()): Frame
 	local rangee = Ui.rangee(parent, 52)
 	local function choix(libelle, couleur, zone, ordre)
@@ -72,13 +72,13 @@ local function placement(parent: Instance, id: string, apres: () -> ()): Frame
 			GuiService.SelectedObject = b
 		end
 	end
-	for z = 1, 2 do
-		local capacite = Ui.etat and Economie.capacite(Ui.etat.palier, z) or 0
+	for z = 1, Reglages.ENCLOS do
+		local capacite = Ui.etat and Economie.capacite(Ui.etat, z) or 0
 		if capacite > 0 and Economie.compter(Ui.etat, z) < capacite then
 			choix("Enclos " .. z, Ui.VERT, z, z)
 		end
 	end
-	choix("Garder sur soi", Ui.BLEU, 0, 3)
+	choix("Garder sur soi", Ui.BLEU, 0, Reglages.ENCLOS + 1)
 	return rangee
 end
 
@@ -97,6 +97,10 @@ end
 
 -- Ferme l'écran d'adoption sans rien ajouter (retour, mort, chasse interrompue).
 function Revelation.fermerEcran()
+	local annonce = Ui.gui:FindFirstChild("Annonce")
+	if annonce then
+		annonce:Destroy() -- le rappel du lancer d'avant
+	end
 	if ecran then
 		GuiService.SelectedObject = nil
 		ecran:Destroy()

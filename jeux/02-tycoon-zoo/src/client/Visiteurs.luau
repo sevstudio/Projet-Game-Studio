@@ -130,7 +130,7 @@ local function venir(i: number, betes: { Model })
 		local p = bete.PrimaryPart.Position - v.o
 		local cote = if p.X < 0 then -1 else 1
 		-- devant la clôture, ou le long de l'allée
-		local but = if math.random() < 0.5 then V(cote * entre(9, 36), 0, DEVANT + entre(-0.6, 0.4)) else V(cote * ALLEE, 0, math.clamp(p.Z + entre(-8, 8), 78, 146))
+		local but = if math.random() < 0.5 then V(cote * entre(9, 36), 0, DEVANT + entre(-0.6, 0.4)) else V(cote * ALLEE, 0, math.clamp(p.Z + entre(-8, 8), 78, 165))
 		ici = aller(v, ici, but, bete)
 	end
 	ici = aller(v, ici, V(v.couloir, 0, rue))

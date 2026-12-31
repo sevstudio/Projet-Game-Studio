@@ -210,6 +210,7 @@ local ACHAT = {
 	canon = { icone = "oeuf", demande = "acheterCanon", effet = "Animaux plus rares" },
 	affiche = { icone = "argent", effet = "Plus de visiteurs" },
 	palier = { icone = "patte", effet = "Plus de place" },
+	enclos3 = { icone = "patte", effet = "Un enclos de plus" },
 }
 local cartes: { [Instance]: { gui: BillboardGui, fond: TextButton } } = {}
 

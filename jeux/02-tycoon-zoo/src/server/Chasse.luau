@@ -131,7 +131,7 @@ local function avancerVol(player: Player, c, t: number)
 		if cerceau and jusque == cerceau.t then
 			if math.abs(v.x - cerceau.x) <= Reglages.CERCEAU_RAYON + Reglages.CERCEAU_TOLERANCE then
 				c.bonus += cerceau.bonus
-				envoyer(player, "cerceau", { i = v.prochain, bonus = c.bonus, chance = Economie.chanceLancer(c.canon, c.valeur, c.bonus, c.zone) })
+				envoyer(player, "cerceau", { i = v.prochain, bonus = c.bonus, chance = Economie.chanceLancer(c.canon, c.valeur, c.bonus, c.zone, c.plus) })
 				cerceauPasse(player)
 			end
 			v.prochain += 1
@@ -185,15 +185,15 @@ local function volPuisNid(player: Player, c)
 	local aire, nid = Piste.aire(c.zone), Piste.nid(c.zone)
 	local zone = Progression.zone(c.zone)
 	c.bonus = 0
-	c.chance = Economie.chanceLancer(c.canon, c.valeur, 0, c.zone)
-	envoyer(player, "jaugeFin", { valeur = c.valeur, chance = Economie.chanceLancer(c.canon, c.valeur, 0, 1), court = if c.court then zone.nom else nil })
+	c.chance = Economie.chanceLancer(c.canon, c.valeur, 0, c.zone, c.plus)
+	envoyer(player, "jaugeFin", { valeur = c.valeur, chance = Economie.chanceLancer(c.canon, c.valeur, 0, 1, c.plus), court = if c.court then zone.nom else nil })
 
 	local duree = Economie.dureeVol(c.zone, c.canon)
 	local cerceaux = semerCerceaux(duree)
 	local debut = workspace:GetServerTimeNow() + Reglages.PAUSE_TIR
 	envoyer(player, "vol", {
 		depart = Carte.bouche(c.terrain).Position, arrivee = aire.Position + DEBOUT, debut = debut, duree = duree,
-		zone = c.zone, zoneId = zone.id, nom = zone.nom, origine = aire, canon = c.canon, valeur = c.valeur, chance = c.chance,
+		zone = c.zone, zoneId = zone.id, nom = zone.nom, origine = aire, canon = c.canon, valeur = c.valeur, chance = c.chance, plus = c.plus,
 		cerceaux = cerceaux, largeur = Reglages.VOL_LARGEUR, rayon = Reglages.CERCEAU_RAYON * Reglages.VOL_LARGEUR, vitesse = Reglages.VOL_VITESSE,
 	})
 	c.racine.Anchored = false
@@ -203,7 +203,7 @@ local function volPuisNid(player: Player, c)
 	end
 	avancerVol(player, c, duree)
 	c.vol = nil
-	c.chance = Economie.chanceLancer(c.canon, c.valeur, c.bonus, c.zone)
+	c.chance = Economie.chanceLancer(c.canon, c.valeur, c.bonus, c.zone, c.plus)
 
 	-- l'œuf d'abord, selon la chance ; son contenu ensuite. Le nid montre l'œuf dès l'arrivée
 	c.oeuf = Economie.tirerOeuf(c.chance, alea:NextNumber())
@@ -296,13 +296,13 @@ end
 -------------------------------------------------------------------------------- Le départ
 
 -- La zone est la plus loin permise par la force (une de moins si le tir est trop faible).
--- canon : le meilleur possédé, il donne chance et vitesse ; montre : celui qu'on voit.
-function Chasse.lancer(player: Player, terrain: number, force: number, canon: number, montre: number, premiere: boolean): boolean
+-- canon : le meilleur possédé, il donne chance et vitesse ; montre : celui qu'on voit ; plus : chance des achats.
+function Chasse.lancer(player: Player, terrain: number, force: number, canon: number, montre: number, plus: number, premiere: boolean): boolean
 	local r = racine(player)
 	if enCours[player] or not r then
 		return false
 	end
-	local c = { terrain = terrain, racine = r, force = force, canon = canon, premiere = premiere, zone = Progression.zoneMax(force), phase = "entree" }
+	local c = { terrain = terrain, racine = r, force = force, canon = canon, plus = plus, premiere = premiere, zone = Progression.zoneMax(force), phase = "entree" }
 	enCours[player] = c
 	player:SetAttribute("EnChasse", true)
 	envoyer(player, "versCanon", { duree = Reglages.DUREE_NOIR })

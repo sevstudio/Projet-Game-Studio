@@ -34,6 +34,7 @@ end
 function codes.max(p)
 	p.force, p.forceXp = Progression.NIVEAU_MAX, 0
 	p.haltere, p.canon, p.palier = #Progression.HALTERES, #Progression.CANONS, #Reglages.PALIERS
+	p.enclos3 = true
 	p.affiche = math.max(p.affiche, Reglages.VISITEURS_MAX - Reglages.VISITEURS_MIN)
 	p.argent = math.max(p.argent, ARGENT_MAX)
 	p.lancers = math.max(p.lancers, 2) -- le tutoriel est passé, tous les menus s'affichent

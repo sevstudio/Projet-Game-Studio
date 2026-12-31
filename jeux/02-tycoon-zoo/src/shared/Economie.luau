@@ -10,6 +10,7 @@ local Reglages = require(script.Parent.Reglages)
 local Especes = require(script.Parent.Especes)
 local Progression = require(script.Parent.Progression)
 local Variantes = require(script.Parent.Variantes)
+local Boutique = require(script.Parent.Boutique)
 
 local Economie = {}
 
@@ -20,14 +21,38 @@ function Economie.borne(n: number): number
 	return math.min(n, Reglages.PLAFOND)
 end
 
--- Revenu/s d'un animal { e = espèce, t = taille, m = matière }
+-- Rareté d'un animal { e } : l'une des trois, ou Unique.
+function Economie.rarete(a)
+	return Reglages.RARETES[Especes.parId[a.e].rang] or Reglages.UNIQUE
+end
+
+-- Revenu/s d'un animal { e = espèce, t = taille, m = matière } ; un unique porte le sien (r : majUniques).
 function Economie.revenuAnimal(a): number
 	local espece = Especes.parId[a.e]
+	if espece.mult then
+		return a.r or 0
+	end
 	return Reglages.RARETES[espece.rang].base * Variantes.TAILLES[a.t].mult * Variantes.MATIERES[a.m].mult * Progression.multZone(espece.zone)
 end
 
 function Economie.prixVente(a): number
 	return math.floor(Economie.revenuAnimal(a) * Reglages.VENTE_SECONDES)
+end
+
+-- Les uniques suivent le joueur : × le meilleur animal normal obtenu depuis le dernier rebirth, même vendu.
+function Economie.majUniques(profil)
+	for _, a in profil.animaux do
+		if not Especes.parId[a.e].mult then
+			profil.meilleurAnimal = math.max(profil.meilleurAnimal, Economie.revenuAnimal(a))
+		end
+	end
+	local base = math.max(profil.meilleurAnimal, Economie.revenuAnimal({ e = Economie.especeDe(1, 1), t = "normal", m = "normal" }))
+	for _, a in profil.animaux do
+		local mult = Especes.parId[a.e].mult
+		if mult then
+			a.r = Economie.borne(base * mult)
+		end
+	end
 end
 
 local function total(profil, places: boolean): number
@@ -37,7 +62,7 @@ local function total(profil, places: boolean): number
 			somme += Economie.revenuAnimal(a)
 		end
 	end
-	return Economie.borne(somme * Reglages.AFFICHE_MULT ^ profil.affiche)
+	return Economie.borne(somme * Reglages.AFFICHE_MULT ^ profil.affiche * Economie.multRebirth(profil.rebirths))
 end
 
 -- Seuls les animaux posés dans un enclos (z > 0) rapportent.
@@ -48,6 +73,51 @@ end
 -- Ce que rapporteraient tous les animaux possédés. Le prix des œufs suit son record (profil.meilleurRevenu).
 function Economie.revenuPossede(profil): number
 	return total(profil, false)
+end
+
+------------------------------------------------------------------------------------- Rebirth
+
+function Economie.multRebirth(n: number): number
+	return Reglages.REBIRTH_MULT ^ n
+end
+
+-- Zone à atteindre pour le rebirth suivant quand on en a déjà n.
+function Economie.zoneRebirth(n: number): number
+	return math.min(Reglages.REBIRTH_ZONE + n * Reglages.REBIRTH_PAS, Progression.NB_ZONES)
+end
+
+function Economie.peutRebirth(profil): boolean
+	return Progression.zoneMax(profil.force) >= Economie.zoneRebirth(profil.rebirths)
+end
+
+-- Repart de zéro. Restent : enclos et décors, canons, animaux uniques, index, achats, records, réglages.
+function Economie.rebirth(profil)
+	profil.rebirths += 1
+	for _, champ in { "argent", "force", "forceXp", "haltereMis", "affiche", "meilleurRevenu", "meilleurAnimal" } do
+		profil[champ] = 0
+	end
+	profil.haltere = 1
+	for id, a in profil.animaux do
+		if not Especes.parId[a.e].mult then
+			profil.animaux[id] = nil
+		end
+	end
+	Economie.majUniques(profil)
+end
+
+-- Multiplicateur d'xp des rebirths.
+function Economie.bonusXp(profil): number
+	return Reglages.REBIRTH_XP ^ profil.rebirths
+end
+
+-- Xp d'une levée, bonus des rebirths compris.
+function Economie.gainLevee(profil): number
+	return Progression.HALTERES[profil.haltere].gain * Economie.bonusXp(profil)
+end
+
+-- Cadeau compté en secondes de revenu.
+function Economie.cadeau(profil, secondes: number): number
+	return Economie.borne(math.floor(math.max(Reglages.CADEAU_MIN, Economie.revenu(profil) * secondes)))
 end
 
 -- Ajoute de l'xp au profil et rend le nombre de niveaux gagnés.
@@ -72,17 +142,29 @@ function Economie.visiteurs(affiche: number, animaux: number): number
 	return if animaux == 0 then 0 else math.min(Reglages.VISITEURS_MIN + affiche, Reglages.VISITEURS_MAX)
 end
 
+local function unPose(p): boolean
+	for _, a in p.animaux do
+		if a.z > 0 then
+			return true
+		end
+	end
+	return false
+end
+
 -- Étape du tutoriel, déduite de l'état : rien à sauvegarder, et l'ordre du joueur est toujours respecté.
 function Economie.etapeTuto(p, force: number, entraine: boolean): string?
 	if p.lancers == 0 then
 		return "lancer"
 	elseif p.lancers == 1 then
-		if Economie.compter(p, 0) > 0 and Economie.compter(p, 1) + Economie.compter(p, 2) == 0 then
+		if next(p.animaux) and not unPose(p) then
 			return "poser"
 		elseif force < Reglages.FORCE_PAR_ZONE then -- jusqu'à la zone 2 : le deuxième lancer va vraiment plus loin
 			return if entraine then "force" else "barre"
 		end
 		return if entraine then "arreter" else "relancer"
+	end
+	if p.rebirths > 0 then
+		return nil
 	end
 	return if p.palier == 0 then "palier" elseif p.affiche == 0 then "affiche" else nil
 end
@@ -121,9 +203,38 @@ function Economie.chanceZone(zone: number): number
 	return Reglages.CHANCE_ZONE ^ (zone - 1)
 end
 
--- « chance ×N » d'un lancer : canon (rang), valeur de la jauge (1 à JAUGE_MAX), somme des bonus de cerceaux, zone.
-function Economie.chanceLancer(canon: number, valeur: number, bonus: number, zone: number): number
-	return Economie.chanceZone(zone) * Progression.CANONS[canon].chance * (1 + valeur / Reglages.JAUGE_MAX) * (1 + bonus)
+-- Chance ajoutée par les achats et les cadeaux. passes : [clé] = true ; chances : [« mult »] = secondes restantes ;
+-- auCanon : les canons uniques comptent aussi (le meilleur seulement).
+function Economie.chancePlus(passes, chances, auCanon: boolean): number
+	local n, canon = Economie.chanceTemps(chances), 1
+	for _, o in Boutique.CHANCES do
+		n *= if passes[o.cle] then o.mult else 1
+	end
+	for _, o in Boutique.CANONS do
+		canon = if passes[o.cle] then math.max(canon, o.mult) else canon
+	end
+	return if auCanon then n * canon else n
+end
+
+-- La plus forte chance temporaire en cours (elle seule s'use), et ses secondes restantes.
+function Economie.chanceTemps(chances): (number, number)
+	local mult, reste = 1, 0
+	for m, secondes in chances do
+		if secondes > 0 and tonumber(m) > mult then
+			mult, reste = tonumber(m), secondes
+		end
+	end
+	return mult, reste
+end
+
+function Economie.ajouterChance(profil, mult: number, secondes: number)
+	profil.chances[tostring(mult)] = (profil.chances[tostring(mult)] or 0) + secondes
+end
+
+-- « chance ×N » d'un lancer : canon (rang), valeur de la jauge (1 à JAUGE_MAX), somme des bonus de cerceaux, zone,
+-- plus = chancePlus.
+function Economie.chanceLancer(canon: number, valeur: number, bonus: number, zone: number, plus: number): number
+	return plus * Economie.chanceZone(zone) * Progression.CANONS[canon].chance * (1 + valeur / Reglages.JAUGE_MAX) * (1 + bonus)
 end
 
 local function parts(poids: { number }): { number } -- total 1
@@ -196,6 +307,20 @@ function Economie.chances(chance: number): { number }
 		end
 	end
 	return c
+end
+
+-- Chances (en %) des tailles et des matières, tous œufs confondus. Deux listes dans l'ordre de Variantes.
+function Economie.chancesVariantes(chance: number): ({ number }, { number })
+	local tailles, matieres = {}, {}
+	for palier, part in Economie.chancesOeufs(chance) do
+		for i, p in CONTENU[palier].tailles do
+			tailles[i] = (tailles[i] or 0) + 100 * part * p
+		end
+		for i, p in CONTENU[palier].matieres do
+			matieres[i] = (matieres[i] or 0) + 100 * part * p
+		end
+	end
+	return tailles, matieres
 end
 
 -- « 1 sur N » de cet animal précis { e, t, m }, avec les chances réellement utilisées.
@@ -277,24 +402,27 @@ function Economie.compter(profil, zone: number): number
 	return n
 end
 
--- Capacité d'une zone d'après les paliers achetés (0 = zone pas encore ouverte).
-function Economie.capacite(palier: number, zone: number): number
+-- Capacité d'un enclos d'après les achats (0 = pas encore ouvert). p : profil ou état { palier, enclos3 }.
+function Economie.capacite(p, zone: number): number
+	if zone == 3 then
+		return if p.enclos3 then Reglages.ENCLOS3_PLACES else 0
+	end
 	local places = if zone == 1 then Reglages.CAPACITE_DEPART else 0
-	for i = 1, palier do
-		local p = Reglages.PALIERS[i]
-		if p.zone == zone then
-			places = p.places
+	for i = 1, p.palier do
+		local achat = Reglages.PALIERS[i]
+		if achat.zone == zone then
+			places = achat.places
 		end
 	end
 	return places
 end
 
-function Economie.prixDecor(palier: number, zone: number): number
-	local prix = 0
-	for i = 1, palier do
-		local p = Reglages.PALIERS[i]
-		if p.zone == zone then
-			prix = p.prix
+function Economie.prixDecor(p, zone: number): number
+	local prix = if zone == 3 then Reglages.ENCLOS3_PRIX else 0
+	for i = 1, p.palier do
+		local achat = Reglages.PALIERS[i]
+		if achat.zone == zone then
+			prix = achat.prix
 		end
 	end
 	return math.max(Reglages.DECOR_PRIX_MIN, math.floor(prix * Reglages.DECOR_PART))
@@ -383,7 +511,22 @@ function Economie.nettoyer(profil)
 	profil.haltere = math.max(1, entier(profil.haltere, #Progression.HALTERES))
 	profil.canon = math.max(1, entier(profil.canon, #Progression.CANONS))
 	profil.haltereMis = entier(profil.haltereMis, profil.haltere) -- 0 : le meilleur
-	profil.canonMis = entier(profil.canonMis, profil.canon)
+	if not Boutique.parCle["canon" .. tostring(profil.canonMis)] then -- canon unique : Main vérifie qu'il est à lui
+		profil.canonMis = entier(profil.canonMis, profil.canon)
+	end
+	profil.rebirths = entier(profil.rebirths, 1000)
+	profil.meilleurAnimal = Economie.borne(profil.meilleurAnimal)
+	profil.recordArgent = Economie.borne(profil.recordArgent)
+	profil.recordForce = entier(profil.recordForce, Progression.NIVEAU_MAX)
+	profil.calendrier = entier(profil.calendrier, 1e9)
+	profil.dons = entier(profil.dons, 1e9)
+	for mult, secondes in profil.chances do
+		if type(mult) ~= "string" or not tonumber(mult) or type(secondes) ~= "number" then
+			profil.chances[mult] = nil
+		else
+			profil.chances[mult] = Economie.borne(secondes)
+		end
+	end
 	profil.lancers = entier(profil.lancers, 1e12)
 	profil.objectif = math.max(1, entier(profil.objectif, 1e12))
 	profil.objectifFait = entier(profil.objectifFait, 1e12)
@@ -392,12 +535,12 @@ function Economie.nettoyer(profil)
 	profil.palier = entier(profil.palier, #Reglages.PALIERS)
 	profil.horodatage = entier(profil.horodatage, 1e12)
 	profil.musique = math.min(Economie.borne(profil.musique or 1), 1)
-	for z = 1, 2 do
+	for z = 1, Reglages.ENCLOS do
 		if not Especes.THEMES[profil.themes[z]] then
 			profil.themes[z] = "prairie"
 		end
 	end
-	local places = { 0, 0 }
+	local places = table.create(Reglages.ENCLOS, 0)
 	for id, a in profil.animaux do
 		-- le prochain identifiant ne doit réutiliser aucun ancien, même écarté
 		local n = tonumber(tostring(id):match("^a(%d+)$"))
@@ -411,12 +554,13 @@ function Economie.nettoyer(profil)
 		end
 		a.t = if Variantes.TAILLES[a.t] then a.t else "normal"
 		a.m = if Variantes.MATIERES[a.m] then a.m else "normal"
-		if (a.z == 1 or a.z == 2) and places[a.z] < Economie.capacite(profil.palier, a.z) then
+		if places[a.z] and places[a.z] < Economie.capacite(profil, a.z) then
 			places[a.z] += 1
 		else
 			a.z = 0
 		end
 	end
+	Economie.majUniques(profil)
 	return profil
 end
 

@@ -18,6 +18,7 @@ local Creature = require(Shared.Creature)
 local Economie = require(Shared.Economie)
 local Especes = require(Shared.Especes)
 local Format = require(Shared.Format)
+local Reglages = require(Shared.Reglages)
 local Ui = require(script.Parent.Ui)
 local Hud = require(script.Parent.Hud)
 local Poses = require(script.Parent.Poses)
@@ -193,6 +194,11 @@ local function dessinerVente(id: string?, a: any)
 		t.TextXAlignment = Enum.TextXAlignment.Center
 		return
 	end
+	if Especes.parId[a.e].mult then
+		local t = ligne(detail, Especes.parId[a.e].nom .. " est unique : il ne se vend pas.", 20, UDim2.new(), UDim2.fromScale(1, 1))
+		t.TextXAlignment = Enum.TextXAlignment.Center
+		return
+	end
 	local prix = Economie.prixVente(a)
 	local x = 2
 	if Hud.actions.AbsoluteSize.X > 400 then -- étroit : le portrait laisse la place au texte, l'animal est dans les mains
@@ -203,7 +209,7 @@ local function dessinerVente(id: string?, a: any)
 	ligne(detail, Ui.varianteAnimal(a), 14, UDim2.fromOffset(x, 25), UDim2.new(0.55, -x - 6, 0, 17), Ui.couleurAnimal(a):Lerp(Color3.new(1, 1, 1), 0.3))
 	ligne(detail, Format.nombre(Economie.revenuAnimal(a)) .. " $/s", 15, UDim2.fromOffset(x, 43), UDim2.new(0.55, -x - 6, 0, 18), VERT_ARGENT)
 	-- un légendaire ou une variante ne part pas sur un doigt qui glisse : deux appuis
-	local precieux = Especes.parId[a.e].rang == 3 or a.t ~= "normal" or a.m ~= "normal"
+	local precieux = Especes.parId[a.e].rang >= 3 or a.t ~= "normal" or a.m ~= "normal"
 	local sur = not precieux
 	local touche = if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then " (Y)" else ""
 	local b
@@ -234,8 +240,8 @@ local function dessinerActions(id: string, a: any)
 	local rangee = Ui.rangee(actions, 44)
 	rangee.Position = UDim2.new(0.44, 0, 0, 3)
 	rangee.Size = UDim2.new(0.56, -5, 0, 44)
-	for z = 1, 2 do
-		local places = Economie.capacite(Ui.etat.palier, z)
+	for z = 1, Reglages.ENCLOS do
+		local places = Economie.capacite(Ui.etat, z)
 		if places > 0 then
 			local n = Economie.compter(Ui.etat, z)
 			local libre = n < places
@@ -254,7 +260,7 @@ local function dessinerActions(id: string, a: any)
 	local ranger = Ui.bouton(rangee, "Ranger", Ui.BLEU, function()
 		tenir(nil)
 	end)
-	ranger.LayoutOrder = 3
+	ranger.LayoutOrder = Reglages.ENCLOS + 1
 	ranger.TextSize = 15
 end
 

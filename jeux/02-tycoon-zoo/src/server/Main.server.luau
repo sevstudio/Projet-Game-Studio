@@ -16,12 +16,16 @@ local Especes = require(Shared.Especes)
 local Economie = require(Shared.Economie)
 local Format = require(Shared.Format)
 local Progression = require(Shared.Progression)
+local Boutique = require(Shared.Boutique)
 local Carte = require(script.Parent.Carte)
 local Zoo = require(script.Parent.Zoo)
 local Chasse = require(script.Parent.Chasse)
 local Entrainement = require(script.Parent.Entrainement)
 local Profils = require(script.Parent.Profils)
 local Triche = require(script.Parent.Triche)
+local Achats = require(script.Parent.Achats)
+local Admin = require(script.Parent.Admin)
+local Records = require(script.Parent.Records)
 
 if RunService:IsStudio() then
 	require(Shared.Verifications)()
@@ -44,7 +48,7 @@ for i = 1, 4 do
 	dossiers[i].Parent = workspace
 end
 
--- sessions[player] = { profil, terrain, peutSauver, surBouton, surPlateforme, tenu, jetons, levee, repos }
+-- sessions[player] = { profil, terrain, peutSauver, surBouton, surPlateforme, tenu, jetons, levee, repos, passes, restreint }
 local sessions: { [Player]: any } = {}
 local occupes: { [number]: Player } = {}
 local alea = Random.new()
@@ -104,28 +108,36 @@ local function prixObjectif(profil): number
 end
 
 local function majAttributs(player: Player)
-	local p = sessions[player].profil
+	local s = sessions[player]
+	local p = s.profil
 	local but = objectif(p)
+	local temps, reste = Economie.chanceTemps(p.chances)
 	for nom, valeur in {
 		Argent = p.argent, Revenu = Economie.revenu(p),
-		Force = p.force, ForceXp = p.forceXp, ForceBesoin = if p.force < Progression.NIVEAU_MAX then Progression.xpNiveau(p.force) else 0, ForceGain = Progression.HALTERES[p.haltere].gain,
+		Force = p.force, ForceXp = p.forceXp, ForceBesoin = if p.force < Progression.NIVEAU_MAX then Progression.xpNiveau(p.force) else 0, ForceGain = Economie.gainLevee(p),
 		Haltere = p.haltere, Canon = p.canon, Zone = Progression.zoneMax(p.force), Affiche = p.affiche,
 		ObjectifGenre = but.genre, ObjectifFait = p.objectifFait, ObjectifTotal = but.total, ObjectifPrix = prixObjectif(p),
+		-- chance des achats et cadeaux : au canon, sur les œufs de la boutique, puis la part temporaire
+		ChanceCanon = Economie.chancePlus(s.passes, p.chances, true), ChanceOeuf = Economie.chancePlus(s.passes, p.chances, false),
+		ChanceTemps = temps, ChanceReste = math.ceil(reste), Rebirths = p.rebirths,
 	} do
 		player:SetAttribute(nom, valeur) -- n'envoie rien si la valeur n'a pas changé
 	end
 	p.meilleurRevenu = math.max(p.meilleurRevenu, Economie.revenuPossede(p))
+	p.recordArgent, p.recordForce = math.max(p.recordArgent, p.argent), math.max(p.recordForce, p.force)
 end
 
 local function envoyerEtat(player: Player)
-	local p = sessions[player].profil
+	local s = sessions[player]
+	local p = s.profil
 	majAttributs(player)
-	sessions[player].jour = jour()
+	s.jour = jour()
 	envoyer(player, "etat", {
 		animaux = p.animaux, palier = p.palier, themes = p.themes, index = p.index,
 		force = p.force, haltere = p.haltere, canon = p.canon, haltereMontre = Economie.montre(p, "haltere"), canonMontre = Economie.montre(p, "canon"), affiche = p.affiche, meilleurRevenu = p.meilleurRevenu,
 		lancers = p.lancers,
-		quotidienne = p.quotidienne ~= jour(),
+		quotidienne = p.quotidienne ~= jour(), calendrier = p.calendrier, enclos3 = p.enclos3, rebirths = p.rebirths,
+		passes = s.passes, restreint = s.restreint ~= false, -- true : pas de chance ni de canon à vendre
 		musique = p.musique, voirAutres = p.voirAutres,
 	})
 end
@@ -169,6 +181,7 @@ end
 -- Après tout changement du profil.
 local function changer(player: Player)
 	tenir(player, sessions[player].tenu) -- vendu ou posé : plus rien en main
+	Economie.majUniques(sessions[player].profil)
 	reconstruire(player)
 	envoyerEtat(player)
 end
@@ -198,7 +211,7 @@ local function ajouterAnimal(player: Player, animal, oeuf: number, chance: numbe
 	-- shortcut: tout l'index repart dans chaque « etat » (110 Ko au pire), n'envoyer que les nouveautés s'il pèse
 	p.index[table.concat({ a.e, a.t, a.m }, ";")] = true
 	changer(player)
-	envoyer(player, "revelation", { id = id, e = a.e, t = a.t, m = a.m, oeuf = oeuf, zone = Especes.parId[a.e].zone, chance = chance, chasse = chasse })
+	envoyer(player, "revelation", { id = id, e = a.e, t = a.t, m = a.m, r = a.r, oeuf = oeuf, zone = Especes.parId[a.e].zone, chance = chance, chasse = chasse })
 end
 
 Chasse.brancher(envoyer, function(player: Player, animal, oeuf: number, chance: number)
@@ -214,6 +227,29 @@ end, function(player: Player)
 	end
 end)
 
+------------------------------------------------------------------------------- Achats en Robux
+
+Achats.brancher(sessions, {
+	message = message,
+	livrer = function(player: Player, espece: string)
+		-- jamais refusé, même inventaire plein : c'est payé
+		ajouterAnimal(player, { e = espece, t = "normal", m = "normal" }, #Reglages.OEUFS)
+	end,
+	changer = function(player: Player, o)
+		local p = sessions[player].profil
+		if o.genre == "canon" then
+			p.canonMis = o.rang -- le nouveau se montre aussitôt
+			message(player, o.nom .. " : " .. o.mult .. "x plus de chance !")
+			envoyer(player, "achat", "canon")
+		elseif o.mult and o.genre ~= "animal" then
+			envoyer(player, "chance", { mult = o.mult, duree = o.duree }) -- sans durée : pour toujours
+		else
+			envoyer(player, "achat", "cadeau")
+		end
+		changer(player)
+	end,
+})
+
 ----------------------------------------------------------------------- Achats au sol
 
 local function acheterBouton(player: Player, achat: string)
@@ -224,6 +260,12 @@ local function acheterBouton(player: Player, achat: string)
 			return
 		end
 		p.palier += 1
+	elseif achat == "enclos3" then
+		if p.enclos3 or not payer(player, Reglages.ENCLOS3_PRIX) then
+			return
+		end
+		p.enclos3 = true
+		message(player, "Troisième enclos ouvert : +" .. Reglages.ENCLOS3_PLACES .. " places !")
 	elseif achat == "haltere" then
 		local suivant = Progression.HALTERES[p.haltere + 1]
 		if not suivant or not payer(player, suivant.prix) then
@@ -231,7 +273,7 @@ local function acheterBouton(player: Player, achat: string)
 		end
 		p.haltere += 1
 		p.haltereMis = 0 -- le nouveau se montre aussitôt
-		message(player, suivant.nom .. " : +" .. Format.nombre(suivant.gain) .. " XP par levée !")
+		message(player, suivant.nom .. " : +" .. Format.nombre(suivant.gain * Economie.bonusXp(p)) .. " XP par levée !")
 	elseif achat == "canon" then
 		local suivant = Progression.CANONS[p.canon + 1]
 		if not suivant or not payer(player, suivant.prix) then
@@ -262,12 +304,19 @@ end
 if RunService:IsStudio() then
 	local BORNES = {
 		argent = { 0, Reglages.PLAFOND }, force = { 0, Progression.NIVEAU_MAX }, palier = { 0, #Reglages.PALIERS },
-		haltere = { 1, #Progression.HALTERES }, canon = { 1, #Progression.CANONS },
+		haltere = { 1, #Progression.HALTERES }, canon = { 1, #Progression.CANONS }, rebirths = { 0, 1000 }, calendrier = { 0, 1e6 },
 	}
 	local outil = Instance.new("BindableFunction")
 	outil.Name = "TestStudio"
-	outil.OnInvoke = function(player: Player, champ: string, valeur: number): boolean
+	outil.OnInvoke = function(player: Player, champ: string, valeur: any): boolean
 		local s = sessions[player]
+		if s and champ == "article" then -- un article de shared/Boutique, comme s'il était payé
+			return Achats.simuler(player, valeur)
+		elseif s and champ == "demain" then -- le cadeau du calendrier revient
+			s.profil.quotidienne = ""
+			changer(player)
+			return true
+		end
 		if not s or not BORNES[champ] or type(valeur) ~= "number" or valeur ~= valeur then
 			return false
 		end
@@ -303,7 +352,7 @@ end
 function demandes.placer(player, id, zone)
 	local p = sessions[player].profil
 	local a = animal(player, id)
-	if player:GetAttribute("EnChasse") or not a or not entier(zone, 0, 2) or a.z == zone then
+	if player:GetAttribute("EnChasse") or not a or not entier(zone, 0, Reglages.ENCLOS) or a.z == zone then
 		return
 	end
 	if zone == 0 then
@@ -311,7 +360,7 @@ function demandes.placer(player, id, zone)
 			message(player, "Inventaire plein : vends un animal")
 			return
 		end
-	elseif Economie.compter(p, zone) >= Economie.capacite(p.palier, zone) then
+	elseif Economie.compter(p, zone) >= Economie.capacite(p, zone) then
 		message(player, "Enclos " .. zone .. " plein ou fermé")
 		return
 	end
@@ -329,10 +378,14 @@ end
 function demandes.vendre(player, id)
 	local p = sessions[player].profil
 	local a = animal(player, id)
-	if player:GetAttribute("EnChasse") or not a or a.z ~= 0 then
+	if player:GetAttribute("EnChasse") or not a then
+		return
+	elseif Especes.parId[a.e].mult then
+		message(player, "Un animal unique ne se vend pas")
 		return
 	end
-	if not dans(player, "ZoneVente", 0) then
+	-- posé dans un enclos : vendu depuis la fenêtre « Mon zoo » ; dans les mains : au marché
+	if a.z == 0 and not dans(player, "ZoneVente", 0) then
 		message(player, "Va dans la zone de vente")
 		return
 	end
@@ -346,11 +399,11 @@ end
 -- Une seule transaction, sans attente : les animaux passent dans l'inventaire puis le décor change.
 function demandes.remplacerZone(player, zone, theme)
 	local p = sessions[player].profil
-	if player:GetAttribute("EnChasse") or not entier(zone, 1, 2) or type(theme) ~= "string" then
+	if player:GetAttribute("EnChasse") or not entier(zone, 1, Reglages.ENCLOS) or type(theme) ~= "string" then
 		return
 	end
 	local t = Especes.THEMES[theme]
-	if not t or p.themes[zone] == theme or Economie.capacite(p.palier, zone) == 0 then
+	if not t or p.themes[zone] == theme or Economie.capacite(p, zone) == 0 then
 		return
 	end
 	if not Economie.decorOuvert(theme, p.force) then
@@ -362,7 +415,7 @@ function demandes.remplacerZone(player, zone, theme)
 		message(player, "Pas assez de cases libres pour les " .. dedans .. " animaux de cet enclos")
 		return
 	end
-	if not payer(player, Economie.prixDecor(p.palier, zone)) then
+	if not payer(player, Economie.prixDecor(p, zone)) then
 		return
 	end
 	for _, a in p.animaux do
@@ -387,7 +440,7 @@ function demandes.acheterOeuf(player)
 	if payer(player, Economie.prixOeuf(p)) then
 		envoyer(player, "achat", "oeuf")
 		local zone = Progression.zoneMax(p.force)
-		local chance = Economie.chanceZone(zone) * Reglages.CHANCE_ACHAT
+		local chance = Economie.chanceZone(zone) * Reglages.CHANCE_ACHAT * Economie.chancePlus(sessions[player].passes, p.chances, false)
 		local oeuf = Economie.tirerOeuf(chance, alea:NextNumber())
 		ajouterAnimal(player, Economie.tirerAnimal(zone, oeuf, alea:NextNumber(), alea:NextNumber(), alea:NextNumber()), oeuf, chance)
 	end
@@ -399,7 +452,7 @@ function demandes.lancer(player)
 	local p = s.profil
 	if inventairePlein(p) then
 		message(player, "Inventaire plein : place ou vends un animal")
-	elseif Chasse.lancer(player, s.terrain, p.force, p.canon, Economie.montre(p, "canon"), p.lancers == 0) then
+	elseif Chasse.lancer(player, s.terrain, p.force, p.canon, Economie.montre(p, "canon"), Economie.chancePlus(s.passes, p.chances, true), p.lancers == 0) then
 		tenir(player, nil)
 	end
 end
@@ -423,7 +476,9 @@ end
 -- Remet un ancien haltère ou canon (genre : « haltere » ou « canon »). L'apparence seulement : Economie.montre.
 function demandes.equiper(player, genre, rang)
 	local p = sessions[player].profil
-	if player:GetAttribute("EnChasse") or (genre ~= "haltere" and genre ~= "canon") or not entier(rang, 1, p[genre]) then
+	local unique = genre == "canon" and Boutique.parCle["canon" .. tostring(rang)]
+	if player:GetAttribute("EnChasse") or (genre ~= "haltere" and genre ~= "canon")
+		or not (entier(rang, 1, p[genre]) or (unique and sessions[player].passes[unique.cle])) then
 		return
 	end
 	p[genre .. "Mis"] = if rang == p[genre] then 0 else rang
@@ -448,17 +503,86 @@ function demandes.reglage(player, nom, valeur)
 	end
 end
 
+-- Cadeau suivant du calendrier, un par jour (UTC).
 function demandes.quotidienne(player)
 	local p = sessions[player].profil
-	if p.quotidienne == jour() then
+	if player:GetAttribute("EnChasse") or p.quotidienne == jour() then
 		return
 	end
+	local cadeau = Boutique.CALENDRIER[p.calendrier % #Boutique.CALENDRIER + 1]
 	p.quotidienne = jour()
-	local gain = math.floor(math.max(Reglages.QUOTIDIENNE_MIN, Economie.revenu(p) * Reglages.QUOTIDIENNE_SECONDES))
-	p.argent = Economie.borne(p.argent + gain)
-	message(player, "Cadeau du jour : +" .. Format.argent(gain))
-	envoyer(player, "achat", "cadeau")
+	p.calendrier += 1
+	if cadeau.animal and not p.index[cadeau.animal .. ";normal;normal"] then
+		ajouterAnimal(player, { e = cadeau.animal, t = "normal", m = "normal" }, #Reglages.OEUFS)
+	elseif cadeau.mult then
+		Economie.ajouterChance(p, cadeau.mult, cadeau.duree)
+		envoyer(player, "chance", { mult = cadeau.mult, duree = cadeau.duree })
+	else
+		local gain = Economie.cadeau(p, cadeau.secondes)
+		p.argent = Economie.borne(p.argent + gain)
+		message(player, "Cadeau du jour : +" .. Format.argent(gain))
+		envoyer(player, "achat", "cadeau")
+	end
 	envoyerEtat(player)
+end
+
+function demandes.acheterRobux(player, cle)
+	Achats.proposer(player, cle, os.time() // 86400)
+end
+
+function demandes.rebirth(player)
+	local p = sessions[player].profil
+	if player:GetAttribute("EnChasse") or not Economie.peutRebirth(p) then
+		return
+	end
+	Entrainement.arreter(player, sessions[player])
+	Economie.rebirth(p)
+	envoyer(player, "rebirth", { n = p.rebirths })
+	changer(player)
+end
+
+------------------------------------------------------------------------------ Administration
+
+local function repondre(player: Player, texte: string?)
+	if texte then
+		message(player, texte)
+	end
+	envoyer(player, "admins", Admin.liste(player))
+end
+
+function demandes.adminListe(player)
+	if Admin.rang(player.UserId) then
+		repondre(player)
+	end
+end
+
+function demandes.adminNommer(player, pseudo)
+	if Admin.rang(player.UserId) then
+		repondre(player, Admin.nommer(player, pseudo))
+	end
+end
+
+function demandes.adminRetirer(player, id)
+	if Admin.rang(player.UserId) then
+		repondre(player, Admin.retirer(player, id))
+	end
+end
+
+function demandes.adminDonner(player, id, genre, montant)
+	local cible = type(id) == "number" and Players:GetPlayerByUserId(id)
+	if cible and cible:GetAttribute("EnChasse") then
+		message(player, cible.DisplayName .. " est en plein lancer, réessaie après")
+		return
+	end
+	local texte, recu = Admin.donner(player, sessions[player], cible and sessions[cible], genre, montant, jour())
+	if texte then
+		message(player, texte)
+	end
+	if recu then
+		envoyer(cible, "achat", "cadeau")
+		message(cible, recu)
+		changer(cible)
+	end
 end
 
 -- Les meilleurs animaux dans les enclos ouverts, les autres dans l'inventaire.
@@ -478,13 +602,17 @@ function demandes.placerMeilleurs(player)
 		end
 		return i < j
 	end)
-	local places = { Economie.capacite(p.palier, 1), Economie.capacite(p.palier, 2) }
-	if #ids - places[1] - places[2] > Reglages.INVENTAIRE_PLACES then
+	local places, total = {}, 0
+	for z = 1, Reglages.ENCLOS do
+		places[z] = Economie.capacite(p, z)
+		total += places[z]
+	end
+	if #ids - total > Reglages.INVENTAIRE_PLACES then
 		message(player, "Trop d'animaux pour ton inventaire : vends-en d'abord")
 		return
 	end
 	local rang = 1
-	for z = 1, 2 do
+	for z = 1, Reglages.ENCLOS do
 		for _ = 1, places[z] do
 			if ids[rang] then
 				p.animaux[ids[rang]].z = z
@@ -498,7 +626,7 @@ function demandes.placerMeilleurs(player)
 	changer(player)
 end
 
-action.OnServerEvent:Connect(function(player: Player, nom: any, a: any, b: any)
+action.OnServerEvent:Connect(function(player: Player, nom: any, a: any, b: any, c: any)
 	local s = sessions[player]
 	if nom == "diriger" then
 		Chasse.diriger(player, a) -- sa propre limite de fréquence, pour ne pas vider le seau des autres
@@ -515,7 +643,7 @@ action.OnServerEvent:Connect(function(player: Player, nom: any, a: any, b: any)
 		return
 	end
 	s.jetons -= 1
-	demandes[nom](player, a, b)
+	demandes[nom](player, a, b, c)
 end)
 
 --------------------------------------------------------------------------- Arrivée et départ
@@ -582,10 +710,23 @@ local function arriver(player: Player)
 		end
 		return
 	end
-	sessions[player] = { profil = profil, terrain = terrain, peutSauver = peutSauver, jetons = Reglages.ACTIONS_PAR_SECONDE, dernier = os.clock() }
+	sessions[player] = { profil = profil, terrain = terrain, peutSauver = peutSauver, jetons = Reglages.ACTIONS_PAR_SECONDE, dernier = os.clock(), passes = {} }
 	player:SetAttribute("Terrain", terrain)
 	player:SetAttribute("EnChasse", false)
 	player:SetAttribute("EnMain", "")
+	player:SetAttribute("Admin", Admin.rang(player.UserId))
+	task.spawn(function() -- Roblox répond quand il peut : le zoo n'attend pas
+		local s = sessions[player]
+		Achats.arriver(player, s)
+		if sessions[player] ~= s then
+			return
+		end
+		local mis = Boutique.parCle["canon" .. tostring(s.profil.canonMis)]
+		if mis and not s.passes[mis.cle] then
+			s.profil.canonMis = 0
+		end
+		changer(player)
+	end)
 	if not peutSauver then
 		message(player, SANS_SAUVEGARDE)
 	end
@@ -629,6 +770,7 @@ local function partir(player: Player)
 	end
 	if s and s.peutSauver then
 		Profils.sauver(player, s.profil, true)
+		Records.ecrire(player, s.profil)
 	end
 end
 
@@ -726,7 +868,16 @@ task.spawn(function()
 	end
 end)
 
--- Revenus, classement, sauvegarde régulière.
+-- Classements de tous les serveurs et liste des admins, une fois par minute.
+task.spawn(function()
+	while true do
+		Admin.charger()
+		Records.afficher()
+		task.wait(Reglages.SAUVEGARDE_INTERVALLE)
+	end
+end)
+
+-- Revenus, chance temporaire, classement, sauvegarde régulière.
 local dernier = os.clock()
 local depuisSauvegarde = 0
 while true do
@@ -739,6 +890,13 @@ while true do
 		local ok, err = pcall(function() -- une erreur chez un joueur ne fige pas les autres
 			local revenu = Economie.revenu(s.profil)
 			s.profil.argent = Economie.borne(s.profil.argent + revenu * dt)
+			local mult, reste = Economie.chanceTemps(s.profil.chances)
+			if mult > 1 then -- ne s'use qu'en jeu
+				s.profil.chances[tostring(mult)] = math.max(0, reste - dt)
+				if reste <= dt then
+					message(player, "Ta chance ×" .. mult .. " est finie")
+				end
+			end
 			majAttributs(player)
 			table.insert(lignes, { nom = player.DisplayName, revenu = revenu })
 		end)
@@ -762,6 +920,7 @@ while true do
 			if s.peutSauver then
 				task.spawn(function()
 					local _, repris = Profils.sauver(player, s.profil)
+					Records.ecrire(player, s.profil)
 					if repris then
 						s.peutSauver = false
 						message(player, SANS_SAUVEGARDE)

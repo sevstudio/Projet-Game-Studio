@@ -35,6 +35,16 @@ function Carte.ecrireClassement(texte: string)
 	tableau.Text = texte
 end
 
+-- Tableau de tous les serveurs : genre = « Argent » ou « Force », lignes = { { nom, valeur } }.
+function Carte.ecrireTop(genre: string, lignes: { { nom: string, valeur: string } })
+	local cadre = workspace.Monde["Top" .. genre]:FindFirstChildOfClass("SurfaceGui")
+	for i = 1, 10 do
+		local l = lignes[i]
+		cadre["Nom" .. i].Text = i .. ". " .. (if l then l.nom else "…")
+		cadre["Valeur" .. i].Text = if l then l.valeur else ""
+	end
+end
+
 function Carte.construire()
 	local pose = workspace:FindFirstChild("Monde")
 	if not pose or not workspace:FindFirstChild("Carte") or pose:GetAttribute("Version") ~= Monde.signature() then

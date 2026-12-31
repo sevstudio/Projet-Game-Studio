@@ -21,6 +21,7 @@ local Variantes = require(Shared.Variantes)
 local ZONES = require(Shared.Zones)
 local Ui = require(script.Parent.Ui)
 local Modeles = require(script.Parent.Modeles)
+local Diorama = require(script.Parent.Diorama)
 
 local Fenetres = {}
 
@@ -77,11 +78,11 @@ local function gros(parent: Instance, texte: string, couleur: Color3, ordre: num
 	return b
 end
 
--- Œuf d'une zone (palier 1 à 5) qui tourne doucement.
-local function oeufTournant(parent: Instance, zone: number, palier: number, position: UDim2, taille: UDim2)
+-- Œuf d'une zone (palier 1 à 5), ou d'un animal unique, qui tourne doucement.
+local function oeufTournant(parent: Instance, zone: number, palier: number, position: UDim2, taille: UDim2, unique: string?)
 	local v = Ui.nouveau("ViewportFrame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = position, Size = taille, Ambient = rgb(180, 180, 190), LightDirection = Vector3.new(-1, -2, 1), ZIndex = 2 }, parent)
 	local monde = Ui.nouveau("WorldModel", {}, v)
-	local oeuf = Creature.oeuf(CFrame.new(), zone, palier, monde)
+	local oeuf = unique and Creature.oeufUnique(CFrame.new(), unique, monde) or Creature.oeuf(CFrame.new(), zone, palier, monde)
 	local camera = Ui.nouveau("Camera", { FieldOfView = 35 }, v)
 	v.CurrentCamera = camera
 	local centre, boite = oeuf:GetBoundingBox()
@@ -114,28 +115,35 @@ local function confirmer(titre: string, texte: string, oui: string, faire: () ->
 	end, false, Ui.ROUGE)
 end
 
--- Animal posé dans un enclos : portrait, revenu, bouton pour le reprendre.
+-- Animal posé dans un enclos : portrait, revenu, boutons pour le reprendre ou le vendre.
 local function carteAnimal(parent: Instance, id: string, a, ordre: number)
 	local couleur = Ui.couleurAnimal(a)
-	local carte = Ui.carte(parent, couleur:Lerp(Color3.new(), 0.45), 260, 62)
+	local carte = Ui.carte(parent, couleur:Lerp(Color3.new(), 0.45), 260, 112)
 	carte.LayoutOrder = ordre
 	local v = Ui.miniature(carte, a.e, false, a.t, a.m)
 	v.Position, v.Size = UDim2.fromOffset(3, 4), UDim2.fromOffset(54, 54)
 	for k, l in { { Especes.parId[a.e].nom, 16 }, { Ui.varianteAnimal(a), 13, clair(couleur) }, { Format.nombre(Economie.revenuAnimal(a)) .. " $/s", 15, rgb(140, 255, 100) } } do
-		etiquette(carte, l[1] :: string, l[2] :: number, UDim2.fromOffset(60, 4 + (k - 1) * 19), UDim2.new(1, -144, 0, 18), l[3] :: Color3?).TextXAlignment = Enum.TextXAlignment.Left
+		etiquette(carte, l[1] :: string, l[2] :: number, UDim2.fromOffset(62, 4 + (k - 1) * 19), UDim2.new(1, -68, 0, 18), l[3] :: Color3?).TextXAlignment = Enum.TextXAlignment.Left
 	end
-	local b = Ui.bouton(carte, "Reprendre", Ui.BLEU, function()
+	local rangee = Ui.rangee(carte, 40)
+	rangee.Position, rangee.Size, rangee.ZIndex = UDim2.fromOffset(8, 65), UDim2.new(1, -16, 0, 40), 2
+	local reprendre = Ui.bouton(rangee, "Reprendre", Ui.BLEU, function()
 		Ui.envoyer("placer", id, 0)
 	end)
-	b.AnchorPoint = Vector2.new(1, 0.5)
-	b.Position = UDim2.new(1, -6, 0.5, 0)
-	b.Size = UDim2.fromOffset(74, 46)
-	b.TextSize = 14
-	b.ZIndex = 2
+	reprendre.LayoutOrder, reprendre.TextSize = 1, 16
+	if not Especes.parId[a.e].mult then -- un unique ne se vend pas
+		local prix = Format.argent(Economie.prixVente(a))
+		local vendre = Ui.bouton(rangee, "Vendre " .. prix, Ui.VERT, function()
+			confirmer("Vendre ?", ("%s (%s)\nTu gagnes %s, mais il part pour toujours."):format(Especes.parId[a.e].nom, Ui.varianteAnimal(a), prix), "Vendre", function()
+				Ui.envoyer("vendre", id)
+			end, Fenetres.zoo, Ui.VERT)
+		end)
+		vendre.LayoutOrder, vendre.TextSize = 2, 16
+	end
 end
 
 local function confirmerDecor(zone: number, theme: string)
-	local prix = Economie.prixDecor(Ui.etat.palier, zone)
+	local prix = Economie.prixDecor(Ui.etat, zone)
 	confirmer("Changer l'enclos " .. zone .. " ?", ("Décor %s pour %s.\nLes %d animaux de l'enclos retournent dans ton inventaire (aucun n'est perdu)."):format(
 		Especes.THEMES[theme].nom, Format.argent(prix), Economie.compter(Ui.etat, zone)), "Remplacer", function()
 		Ui.envoyer("remplacerZone", zone, theme)
@@ -155,8 +163,8 @@ function Fenetres.zoo()
 				Ui.envoyer("placerMeilleurs")
 			end, Fenetres.zoo)
 		end)
-		for z = 1, 2 do
-			local capacite = Economie.capacite(etat.palier, z)
+		for z = 1, Reglages.ENCLOS do
+			local capacite = Economie.capacite(etat, z)
 			local theme = etat.themes[z]
 			local carte = Ui.carte(c, if capacite > 0 then COULEURS_THEME[theme] or Ui.VERT else Ui.GRIS, 580, 124)
 			carte.Size = UDim2.new(1, 0, 0, if capacite > 0 then 124 else 56)
@@ -179,9 +187,9 @@ function Fenetres.zoo()
 				local t = Especes.THEMES[id]
 				if id ~= theme then
 					local ouvert = Economie.decorOuvert(id, etat.force)
-					local b = Ui.bouton(rangee, t.nom .. "\n" .. (if ouvert then Format.argent(Economie.prixDecor(etat.palier, z)) else "Zone " .. Reglages.DECOR_CRISTAL_ZONE),
+					local b = Ui.bouton(rangee, t.nom .. "\n" .. (if ouvert then Format.argent(Economie.prixDecor(etat, z)) else "Zone " .. Reglages.DECOR_CRISTAL_ZONE),
 						-- décoration : rouge quand on peut la payer, grise sinon
-						if ouvert and (Ui.joueur:GetAttribute("Argent") or 0) >= Economie.prixDecor(etat.palier, z) then Ui.ROUGE else Ui.GRIS, function()
+						if ouvert and (Ui.joueur:GetAttribute("Argent") or 0) >= Economie.prixDecor(etat, z) then Ui.ROUGE else Ui.GRIS, function()
 							if ouvert then
 								confirmerDecor(z, id)
 							end
@@ -202,7 +210,7 @@ function Fenetres.zoo()
 				end
 				return i < j
 			end)
-			local liste = grille(c, UDim2.new(0.5, -5, 0, 62), 2 + z * 2)
+			local liste = grille(c, UDim2.new(0.5, -5, 0, 112), 2 + z * 2)
 			for k, id in ids do
 				carteAnimal(liste, id, etat.animaux[id], k)
 			end
@@ -241,7 +249,7 @@ function Fenetres.stand()
 		carte.LayoutOrder = 2
 		etiquette(carte, zone.emoji .. " Œuf de la zone " .. zone.nom, 24, UDim2.fromOffset(10, 6), UDim2.new(1, -20, 0, 28))
 		oeufTournant(carte, rang, 3, UDim2.new(0.13, 0, 0, 90), UDim2.new(0.24, 0, 0, 104))
-		for i, chance in Economie.chances(Economie.chanceZone(rang) * Reglages.CHANCE_ACHAT) do
+		for i, chance in Economie.chances(Economie.chanceZone(rang) * Reglages.CHANCE_ACHAT * (Ui.joueur:GetAttribute("ChanceOeuf") or 1)) do
 			local r = Reglages.RARETES[i]
 			local espece = Especes.parId[Economie.especeDe(rang, i)]
 			local connu = vus(etat.index, espece.id) > 0
@@ -267,7 +275,7 @@ local APERCU = 12
 local PAS = 190 -- d'une carte à la suivante
 local RAYONS = {
 	{ nom = "Haltères", genre = "haltere", mien = "Ton meilleur haltère compte toujours : montre celui que tu préfères.", icone = "force", couleur = Ui.TURQUOISE, liste = Progression.HALTERES, demande = "acheterHaltere", effet = function(h)
-		return "+" .. Format.nombre(h.gain) .. " XP"
+		return "+" .. Format.nombre(h.gain * Economie.bonusXp(Ui.etat)) .. " XP"
 	end },
 	{ nom = "Canons", genre = "canon", mien = "Ton meilleur canon compte toujours : montre celui que tu préfères.", icone = "oeuf", couleur = Ui.VIOLET, liste = Progression.CANONS, demande = "acheterCanon", effet = function(k)
 		return "Chance ×" .. Format.chance(k.chance) .. "  Vol ×" .. Format.chance(k.vitesse)
@@ -390,12 +398,14 @@ function Fenetres.zones()
 	end, false, Ui.ORANGE, "force")
 end
 
+local COULEURS_RANG = { rgb(96, 200, 78), rgb(46, 140, 250), rgb(255, 178, 30) } -- fond des cartes de l'index
 local zoneIndex: number? = nil -- gardées quand la fenêtre est redessinée
-local especeIndex = 1
+local especeIndex: number? = nil -- animal dont on regarde les variantes ; nil : la planche
 
--- À gauche les zones, au milieu les trois animaux de la zone, à droite les variantes de l'animal choisi.
+-- À gauche les zones ; à droite la planche illustrée de la zone choisie : ses trois animaux avec leur œuf, puis
+-- les variantes de l'animal choisi (d'après les index par biome de la veille du coffre).
 function Fenetres.index()
-	zoneIndex, especeIndex = nil, 1
+	zoneIndex, especeIndex = nil, nil
 	Ui.ouvrir("Index", function(c)
 		local etat = Ui.etat
 		if not etat then
@@ -411,11 +421,11 @@ function Fenetres.index()
 				parZone[e.zone] = (parZone[e.zone] or 0) + 1
 			end
 		end
-		local hauteur = math.min(316, Ui.gui.AbsoluteSize.Y * 0.96 - 96)
+		local hauteur = math.min(424, Ui.gui.AbsoluteSize.Y * 0.96 - 96)
 		local cadre = vide(c, hauteur)
-		-- téléphone : cartes basses, portrait à gauche, pour laisser les quatre tailles visibles
 		local bas = hauteur < 300
-		local hautCarte, pasTaille = if bas then 62 else 134, 27
+		local hautTitre = if bas then 28 else 48
+		local hautCarte = hauteur - 32 - hautTitre - (if bas then 14 else 72)
 		local _, regler = Ui.barre(Ui.nouveau("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 24) }, cadre), Ui.VERT, 22)
 		regler(total / #Especes, ("Découverts : %d / %d"):format(total, #Especes))
 
@@ -423,23 +433,37 @@ function Fenetres.index()
 		Ui.nouveau("UIListLayout", { Padding = UDim.new(0, 7), SortOrder = Enum.SortOrder.LayoutOrder }, liste)
 		Ui.nouveau("UIPadding", { PaddingLeft = UDim.new(0, 3), PaddingRight = UDim.new(0, 9), PaddingTop = UDim.new(0, 3), PaddingBottom = UDim.new(0, 3) }, liste)
 		local droite = Ui.nouveau("Frame", { BackgroundTransparency = 1, Position = UDim2.new(0.31, 6, 0, 32), Size = UDim2.new(0.69, -6, 1, -32) }, cadre)
+		local fondZone = droite:Clone() -- le tableau, derrière : refait seulement quand on change de zone
+		fondZone.ZIndex, fondZone.Parent = 0, cadre
+		Ui.contour(fondZone)
 
 		local onglets = {}
 		local montrer
+		local zoneFond = 0
+		-- Variantes d'un animal, par-dessus la planche : une ligne par taille, une pastille par matière.
 		local function detail(espece, connu: boolean)
-			local fiche = Ui.nouveau("Frame", { Name = "Fiche", BackgroundColor3 = Ui.CASE, BorderSizePixel = 0, Position = UDim2.fromOffset(3, hautCarte + 12), Size = UDim2.new(1, -6, 1, -hautCarte - 15) }, droite)
+			local fiche = Ui.nouveau("Frame", { Name = "Fiche", BackgroundColor3 = Ui.CASE, BorderSizePixel = 0, Position = UDim2.fromOffset(10, hautTitre + 4), Size = UDim2.new(1, -20, 1, -hautTitre - 14) }, droite)
 			Ui.contour(fiche)
-			etiquette(fiche, ("%s : %d / %d variantes"):format(if connu then espece.nom else "???", vus(etat.index, espece.id), NB_VARIANTES), 16, UDim2.fromOffset(8, 3), UDim2.new(1, -16, 0, 20))
-			-- une ligne par taille, une pastille par matière
+			local cote = if bas then 60 else 112
+			local v = Ui.miniature(fiche, espece.id, not connu)
+			v.Position, v.Size = UDim2.fromOffset(4, 2), UDim2.fromOffset(cote, cote)
+			etiquette(fiche, if connu then espece.nom else "???", if bas then 18 else 24, UDim2.fromOffset(cote + 8, if bas then 6 else 18), UDim2.new(1, -cote - 120, 0, if bas then 24 else 34)).TextXAlignment = Enum.TextXAlignment.Left
+			etiquette(fiche, ("%d / %d variantes"):format(vus(etat.index, espece.id), NB_VARIANTES), 17, UDim2.fromOffset(cote + 8, if bas then 32 else 56), UDim2.new(1, -cote - 120, 0, 22), rgb(140, 255, 100)).TextXAlignment = Enum.TextXAlignment.Left
+			local retour = Ui.bouton(fiche, "Retour", Ui.BLEU, function()
+				especeIndex = nil
+				montrer()
+			end)
+			retour.AnchorPoint, retour.Position, retour.Size, retour.ZIndex = Vector2.new(1, 0), UDim2.new(1, -8, 0, 8), UDim2.fromOffset(98, 44), 3
+			local pas = 1 / #TAILLES
+			local tableau = Ui.nouveau("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(8, cote + 6), Size = UDim2.new(1, -12, 1, -cote - 10) }, fiche)
 			for i, t in TAILLES do
-				local y = 25 + (i - 1) * pasTaille
-				etiquette(fiche, Variantes.TAILLES[t].nom, 14, UDim2.fromOffset(6, y + (pasTaille - 26) / 2), UDim2.new(0.17, -6, 0, 20)).TextXAlignment = Enum.TextXAlignment.Left
+				etiquette(tableau, Variantes.TAILLES[t].nom, 16, UDim2.new(0, 0, (i - 1) * pas, 0), UDim2.new(0.17, -6, pas, -6)).TextXAlignment = Enum.TextXAlignment.Left
 				for k, m in MATIERES do
 					local vu = etat.index[espece.id .. ";" .. t .. ";" .. m] == true
 					local matiere = Variantes.MATIERES[m]
-					local case = Ui.nouveau("Frame", { BackgroundColor3 = if vu then matiere.couleur else matiere.couleur:Lerp(Ui.FOND, 0.78), BorderSizePixel = 0, Position = UDim2.new(0.17 + (k - 1) * 0.83 / #MATIERES, 0, 0, y), Size = UDim2.new(0.83 / #MATIERES, -5, 0, pasTaille - 6) }, fiche)
-							Ui.contour(case, 2)
-					etiquette(case, if vu then matiere.nom else "?", 12, UDim2.fromOffset(1, 3), UDim2.new(1, -2, 1, -6))
+					local case = Ui.nouveau("Frame", { BackgroundColor3 = if vu then matiere.couleur else matiere.couleur:Lerp(Ui.FOND, 0.78), BorderSizePixel = 0, Position = UDim2.new(0.17 + (k - 1) * 0.83 / #MATIERES, 0, (i - 1) * pas, 0), Size = UDim2.new(0.83 / #MATIERES, -6, pas, -7) }, tableau)
+					Ui.contour(case, 2)
+					etiquette(case, if vu then matiere.nom else "?", 13, UDim2.fromOffset(1, 2), UDim2.new(1, -2, 1, -4))
 				end
 			end
 		end
@@ -450,31 +474,42 @@ function Fenetres.index()
 			for i, b in onglets do
 				b.BackgroundColor3 = if i == zoneIndex then Ui.OR elseif i <= max then ZONES[i].couleur:Lerp(Color3.new(), 0.25) else Ui.CASE
 			end
+			if zoneFond ~= zoneIndex then
+				zoneFond = zoneIndex :: number
+				local vieux = fondZone:FindFirstChild("Diorama")
+				if vieux then
+					vieux:Destroy()
+				end
+				Diorama.zone(fondZone, zoneFond, zoneFond <= max)
+			end
+			etiquette(droite, ("%s   %d / 3"):format(Ui.majuscules(ZONES[zoneFond].nom), parZone[zoneFond] or 0), if bas then 22 else 36, UDim2.fromOffset(8, 4), UDim2.new(1, -16, 0, hautTitre - 6), if parZone[zoneFond] == 3 then Ui.OR else nil)
+			if especeIndex then
+				local espece = Especes[(zoneFond - 1) * 3 + especeIndex]
+				detail(espece, vus(etat.index, espece.id) > 0)
+				return
+			end
+			local portrait = math.min(if bas then 86 else 148, hautCarte - 40)
 			for rang = 1, 3 do
-				local espece = Especes[(zoneIndex - 1) * 3 + rang]
+				local espece = Especes[(zoneFond - 1) * 3 + rang]
 				local connu = vus(etat.index, espece.id) > 0
 				local r = Reglages.RARETES[rang]
-				local carte = Ui.nouveau("TextButton", { Text = "", AutoButtonColor = true, BackgroundColor3 = if connu then r.couleur:Lerp(Color3.new(), 0.35) else Ui.CASE, BorderSizePixel = 0, Position = UDim2.new((rang - 1) / 3, 3, 0, 3), Size = UDim2.new(1 / 3, -6, 0, hautCarte) }, droite)
-				Ui.contour(carte, if rang == especeIndex then 4 else 3, if rang == especeIndex then Ui.OR else nil)
+				local carte = Ui.nouveau("TextButton", { Text = "", AutoButtonColor = true, BackgroundColor3 = if connu then COULEURS_RANG[rang] else Ui.CASE, BorderSizePixel = 0, Position = UDim2.new((rang - 1) / 3, 9, 0, hautTitre + (if bas then 4 else 26)), Size = UDim2.new(1 / 3, -18, 0, hautCarte) }, droite)
+				Ui.plots(carte, 24)
+				Ui.contour(carte, 4)
 				local v = Ui.miniature(carte, espece.id, not connu)
-				local nom = if connu then espece.nom else "???"
-				if bas then
-					v.Position, v.Size = UDim2.fromOffset(2, 8), UDim2.fromOffset(46, 46)
-					etiquette(carte, nom, 14, UDim2.fromOffset(48, 5), UDim2.new(1, -51, 0, 32))
-					etiquette(carte, r.nom, 13, UDim2.new(0, 48, 1, -22), UDim2.new(1, -51, 0, 17), clair(r.couleur))
-				else
-					v.AnchorPoint, v.Position, v.Size = Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 24), UDim2.fromOffset(88, 88)
-					etiquette(carte, nom, 16, UDim2.fromOffset(4, 3), UDim2.new(1, -8, 0, 20))
-					etiquette(carte, r.nom, 15, UDim2.new(0, 4, 1, -22), UDim2.new(1, -8, 0, 19), clair(r.couleur))
-				end
+				v.AnchorPoint, v.Position, v.Size = Vector2.new(0.5, 0), UDim2.new(0.5, 8, 0, 18), UDim2.fromOffset(portrait, portrait)
+				-- l'œuf devant, en bas à gauche
+				oeufTournant(carte, zoneFond, rang * 2 - 1, UDim2.new(0, portrait * 0.26, 1, -24 - portrait * 0.3), UDim2.fromOffset(portrait * 0.62, portrait * 0.7))
+				etiquette(carte, if connu then espece.nom else "???", if bas then 14 else 18, UDim2.fromOffset(4, 4), UDim2.new(1, -8, 0, if bas then 18 else 24))
+				etiquette(carte, r.nom, if bas then 14 else 18, UDim2.new(0, 4, 1, -25), UDim2.new(1, -8, 0, 21), clair(r.couleur))
 				carte.Activated:Connect(function()
 					Ui.son("CLIC", 1)
 					especeIndex = rang
 					montrer()
 				end)
-				if rang == especeIndex then
-					detail(espece, connu)
-				end
+			end
+			if not bas then
+				etiquette(droite, "Touche un animal pour voir ses variantes", 16, UDim2.new(0, 8, 1, -36), UDim2.new(1, -16, 0, 22))
 			end
 		end
 		for i, zone in ZONES do
@@ -485,7 +520,7 @@ function Fenetres.index()
 			etiquette(b, (parZone[i] or 0) .. " / 3", 13, UDim2.fromOffset(33, 23), UDim2.new(1, -37, 0, 16), if parZone[i] == 3 then Ui.OR else rgb(140, 255, 100)).TextXAlignment = Enum.TextXAlignment.Left
 			b.Activated:Connect(function()
 				Ui.son("CLIC", 1)
-				zoneIndex, especeIndex = i, 1
+				zoneIndex, especeIndex = i, nil
 				montrer()
 			end)
 			onglets[i] = b
@@ -497,9 +532,11 @@ function Fenetres.index()
 	end, false, Ui.VIOLET, "index")
 end
 
-function Fenetres.horsLigne(data)
+-- Argent gagné pendant l'absence. prendre : lance les billets, quelle que soit la façon dont la fenêtre se ferme.
+function Fenetres.horsLigne(data, prendre: () -> ())
+	local TITRE = "Pendant ton absence"
 	local compte = false
-	Ui.ouvrir("Pendant ton absence", function(c)
+	Ui.ouvrir(TITRE, function(c)
 		local h, m = data.secondes // 3600, data.secondes % 3600 // 60
 		Ui.texte(c, ("Tes animaux ont travaillé %d h %02d min !"):format(h, m), 21).LayoutOrder = 1
 		Ui.icone(vide(c, 78, 2), "argent", 78)
@@ -515,10 +552,19 @@ function Fenetres.horsLigne(data)
 			end)
 			TweenService:Create(n, TweenInfo.new(1.4, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), { Value = data.gain }):Play()
 		end
-		gros(c, "Super !", Ui.VERT, 4, function()
-			Ui.fermer()
+		gros(c, "Récupérer", Ui.VERT, 4, function()
+			Ui.fermer(true)
 		end)
-	end, false, Ui.VERT, "argent")
+	end, true, Ui.VERT, "argent")
+	task.spawn(function()
+		while Ui.ouverte() == TITRE do
+			task.wait(0.1)
+		end
+		prendre()
+	end)
 end
+
+-- Pour les autres fenêtres (Boutiques, Administration).
+Fenetres.outils = { etiquette = etiquette, gros = gros, grille = grille, vide = vide, confirmer = confirmer, oeufTournant = oeufTournant, pourcent = pourcent, clair = clair }
 
 return Fenetres
